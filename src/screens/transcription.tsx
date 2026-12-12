@@ -384,7 +384,7 @@ export function Transcription({ endpoint }: ScreenProps) {
         <Button onClick={go} disabled={!clip || busy || recorder.recording}>
           {busy ? <Loader2 className="animate-spin" /> : <Languages />}
           Transcribe
-          <Kbd className="ml-1 bg-primary-foreground/15 text-primary-foreground">⌘↵</Kbd>
+          <Kbd className="ml-1 bg-primary-foreground/15 text-primary-foreground max-md:hidden pointer-coarse:hidden">⌘↵</Kbd>
         </Button>
         {!clip && !recorder.recording && <span className="text-xs text-muted-foreground">Record or choose a clip first.</span>}
       </div>

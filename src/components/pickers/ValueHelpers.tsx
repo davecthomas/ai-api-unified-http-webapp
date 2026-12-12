@@ -84,7 +84,7 @@ export function QuickValues({ options, value, onPick }: { options: readonly Opti
           type="button"
           onClick={() => onPick(v)}
           className={cn(
-            "rounded-full border border-input px-2.5 py-0.5 text-xs transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+            "rounded-full border border-input px-2.5 py-0.5 text-xs transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 pointer-coarse:px-3 pointer-coarse:py-1.5 pointer-coarse:text-sm",
             v === value
               ? "border-primary bg-primary/10 text-foreground"
               : "text-muted-foreground hover:border-primary/40 hover:text-foreground",
@@ -118,7 +118,7 @@ export function TemplateChips({
             type="button"
             onClick={() => onPick(t.value, t)}
             className={cn(
-              "rounded-full border border-input px-2.5 py-0.5 text-xs transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+              "rounded-full border border-input px-2.5 py-0.5 text-xs transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 pointer-coarse:px-3 pointer-coarse:py-1.5 pointer-coarse:text-sm",
               t.value === value
                 ? "border-primary bg-primary/10 text-foreground"
                 : "text-muted-foreground hover:border-primary/40 hover:text-foreground",

@@ -12,9 +12,10 @@ import { EndpointForm } from "./EndpointForm";
 import { run } from "@/lib/runner";
 import { generate } from "@/lib/generate";
 import { useForms } from "@/stores/forms";
+import { cn } from "@/lib/utils";
 import type { EndpointSpec } from "@/endpoints/types";
 
-export function RequestPane({ endpoint }: { endpoint: EndpointSpec }) {
+export function RequestPane({ endpoint, switched = false }: { endpoint: EndpointSpec; switched?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [writing, setWriting] = useState(false);
   const resetForm = useForms((s) => s.resetForm);
@@ -44,8 +45,8 @@ export function RequestPane({ endpoint }: { endpoint: EndpointSpec }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-11 shrink-0 items-center gap-2 border-b px-4">
-        <span className="text-sm font-semibold">{Screen ? "Workspace" : "Request"}</span>
+      <div className={cn("flex h-11 shrink-0 items-center gap-2 border-b px-4", switched && Screen && "hidden")}>
+        {!switched && <span className="text-sm font-semibold">{Screen ? "Workspace" : "Request"}</span>}
         {!Screen && (
           <div className="ml-auto flex items-center gap-1.5">
             <Tooltip>
@@ -77,14 +78,14 @@ export function RequestPane({ endpoint }: { endpoint: EndpointSpec }) {
             <Button size="sm" onClick={send} disabled={busy}>
               {busy ? <Loader2 className="animate-spin" /> : <Send />}
               Send
-              <Kbd className="ml-1 bg-primary-foreground/15 text-primary-foreground">⌘↵</Kbd>
+              <Kbd className="ml-1 bg-primary-foreground/15 text-primary-foreground max-md:hidden pointer-coarse:hidden">⌘↵</Kbd>
             </Button>
           </div>
         )}
       </div>
       {/* A plain scroller rather than ScrollArea: a screen may fill the pane
           (h-full), which Radix's viewport wrapper would not let it do. */}
-      <div className="min-h-0 flex-1 overflow-y-auto p-5 [scrollbar-gutter:stable] [scrollbar-width:thin]">
+      <div className="min-h-0 flex-1 overflow-y-auto p-5 [scrollbar-gutter:stable] [scrollbar-width:thin] max-sm:p-4">
         {Screen ? (
           <Suspense fallback={<ScreenSkeleton />}>
             <Screen endpoint={endpoint} />

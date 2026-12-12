@@ -24,5 +24,9 @@ coverage/
 scratch/
 
 # ...except the console's own pictures: the classification cases and the
-# sample pictures for vision and speech-to-speech, served from public/assets/.
+# sample pictures for vision and speech-to-speech, served from public/assets/;
+# the app icons in public/; and the README's screenshots in docs/.
 !public/assets/**/*.png
+!public/*.png
+!docs/*.png
+!docs/*.jpg

@@ -162,6 +162,11 @@ export interface EndpointSpec {
   media?: "image" | "video" | "speech" | "fetch";
   /** A custom screen in place of the generic form. */
   screen?: ComponentType<ScreenProps>;
+  /**
+   * The screen shows its own results (a chat, a live session, a report), so
+   * on a narrow screen sending stays on it instead of moving to the response.
+   */
+  drawsInPlace?: boolean;
   /** Something richer than JSON after a 2xx. */
   after?: (body: Body, ctx: AfterContext) => ReactNode | void;
   /** Something drawn after generated media has downloaded. */

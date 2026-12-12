@@ -1,11 +1,51 @@
-# ai-api-unified-http-webapp 2.1.0
+<p align="center">
+  <img src="public/favicon.svg" width="88" height="88" alt="">
+</p>
 
-Browser console for
-[ai-api-unified-http](https://github.com/davecthomas/ai-api-unified-http).
-Every endpoint has a place in a sidebar grouped by capability. Each opens a
-form beside its response, every field editable, so you can exercise the
-service by hand without curl. Up to date with gateway **1.45.4** (library 4.12.0). The console
-reads the version of whatever it is pointed at and flags an older one.
+<h1 align="center">ai-api-unified-http-webapp 2.2.0</h1>
+
+<p align="center">
+  <strong>Web app sample showing use of the AI API Unified HTTP gateway.</strong><br>
+  Every endpoint of <a href="https://github.com/davecthomas/ai-api-unified-http">ai-api-unified-http</a> in one browser console:
+  pick an engine, a model, a voice; send; see the answer, the tokens, and the cost.
+</p>
+
+<p align="center">
+  <a href="https://github.com/davecthomas/ai-api-unified-http-webapp/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/davecthomas/ai-api-unified-http-webapp/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <img alt="Version 2.2.0" src="https://img.shields.io/badge/version-2.2.0-6366f1">
+  <a href="https://github.com/davecthomas/ai-api-unified-http"><img alt="Checked against gateway 1.45.5" src="https://img.shields.io/badge/gateway-1.45.5-0ea5e9"></a>
+  <a href="https://pypi.org/project/ai-api-unified/"><img alt="ai-api-unified 4.12.1" src="https://img.shields.io/badge/ai--api--unified-4.12.1-3776ab?logo=python&logoColor=white"></a>
+  <a href="https://github.com/davecthomas/ai-api-unified-http-webapp/commits/main"><img alt="Last commit" src="https://img.shields.io/github/last-commit/davecthomas/ai-api-unified-http-webapp"></a>
+  <br>
+  <img alt="React 19" src="https://img.shields.io/badge/React-19-149eca?logo=react&logoColor=white">
+  <img alt="TypeScript 7, strict" src="https://img.shields.io/badge/TypeScript-7%20strict-3178c6?logo=typescript&logoColor=white">
+  <img alt="Vite 8" src="https://img.shields.io/badge/Vite-8-646cff?logo=vite&logoColor=white">
+  <img alt="Tailwind CSS 4" src="https://img.shields.io/badge/Tailwind%20CSS-4-06b6d4?logo=tailwindcss&logoColor=white">
+  <img alt="shadcn/ui on Radix" src="https://img.shields.io/badge/shadcn%2Fui-Radix-111111?logo=shadcnui&logoColor=white">
+  <img alt="Works on phones, tablets, and desktops" src="https://img.shields.io/badge/layout-phone%20%C2%B7%20tablet%20%C2%B7%20desktop-22c55e">
+</p>
+
+<p align="center">
+  <img src="docs/console-desktop.jpg" width="74%" alt="The console on a desktop in the dark theme. The text-to-speech form has the Shimmer voice chosen, and the response shows an audio player and the JSON.">
+  &nbsp;
+  <img src="docs/console-phone.png" width="22%" alt="The console on a phone in the light theme. The Request and Response switch is open on the response: status, audio player, and JSON.">
+</p>
+
+[ai-api-unified](https://github.com/davecthomas/ai-api-unified) is one Python
+interface to OpenAI, Anthropic, Google, AWS Bedrock, and more, with a pricing
+registry, model lifecycle rules, cost attribution, and middleware.
+[ai-api-unified-http](https://github.com/davecthomas/ai-api-unified-http)
+puts it behind HTTP for callers that are not written in Python. This console
+lets you see what that gateway does without writing a client. Each endpoint opens a
+form beside its response. Fields whose values can be known are pickers: voices
+you can hear, models with their prices, sizes and lengths as buttons. Every
+response names the engine that answered and what the call cost. It is the
+browser counterpart of the terminal
+[sample app](https://github.com/davecthomas/sample-ai-api-unified): the same
+cases and screens, reached through the gateway instead of the library.
+
+Checked against gateway **1.45.5** (library 4.12.1). The console reads the
+version of whatever you point it at and flags an older one.
 
 Built with [React 19](https://react.dev), [TypeScript](https://www.typescriptlang.org)
 (strict), and [Vite](https://vite.dev). Components come from
@@ -16,7 +56,8 @@ primitives, styled with [Tailwind CSS v4](https://tailwindcss.com).
 [cmdk](https://cmdk.paco.me) drives the command palette. The layout follows
 the API consoles people already know (Stripe's, Vercel's, Anthropic's
 Workbench): a searchable left nav, a top bar naming the route, and request and
-response side by side in resizable panes.
+response side by side in resizable panes. On a phone the two become views
+behind a switch.
 
 ## Where this sits
 
@@ -45,14 +86,20 @@ response side by side in resizable panes.
                    OpenAI · Anthropic · Google · Bedrock · Voyage
 ```
 
-| Layer | Repo | Role |
-|---|---|---|
-| Console | [ai-api-unified-http-webapp](https://github.com/davecthomas/ai-api-unified-http-webapp) | This repo. Exercises every endpoint by hand. |
-| Service | [ai-api-unified-http](https://github.com/davecthomas/ai-api-unified-http) | Exposes the library over HTTP for non-Python callers. |
-| **Library** | **[ai-api-unified](https://github.com/davecthomas/ai-api-unified)** | **The product.** Everything above exists to show it working. |
+### Related repositories
+
+| Layer | Repository | Version checked against | Role |
+|---|---|---|---|
+| Console | [ai-api-unified-http-webapp](https://github.com/davecthomas/ai-api-unified-http-webapp) | **2.2.0** (this repo) | Exercises every gateway endpoint by hand, in a browser. |
+| Service | [ai-api-unified-http](https://github.com/davecthomas/ai-api-unified-http) | **1.45.5** | Exposes the library over HTTP, with an OpenAPI spec and generated TypeScript clients. |
+| **Library** | **[ai-api-unified](https://github.com/davecthomas/ai-api-unified)** ([PyPI](https://pypi.org/project/ai-api-unified/)) | **4.12.1**, the version the gateway pins | **The product.** Everything above exists to show it working. |
+| Sample | [sample-ai-api-unified](https://github.com/davecthomas/sample-ai-api-unified) | **0.13.0** | A terminal app (Textual) that calls the library directly. This console follows its screens and cases. |
 
 The layers are separate repos so each versions on its own, and so the service
-stays a lean wrapper rather than absorbing a sample consumer.
+stays a lean wrapper rather than absorbing a sample consumer. An older gateway
+still works: the badge in the sidebar turns amber below 1.45.5, and where a
+route or method is missing the console says so (before 1.45.2, for one, a
+browser cannot send `PUT` or `DELETE`, so those tabs print the `curl` command).
 
 ## Run
 
@@ -86,9 +133,9 @@ the top of the sidebar, or press ⌘K and choose *Connection settings*.
 make remote PROJECT=your-gcp-project-id
 ```
 
-The base URL is read from the deployment rather than pasted, because a Cloud
-Run URL carries a generated hash that nobody remembers and that changes if the
-service is recreated.
+`make remote` reads the base URL from the deployment rather than asking you to
+paste it, because a Cloud Run URL has a generated hash that nobody remembers
+and that changes if the service is recreated.
 
 The key is not fetched. A deployed key spends real provider credits, so
 `make remote` prints the command that reads it instead. Paste the key into the
@@ -117,8 +164,8 @@ never goes in the URL, where it would land in shell and browser history.
 
 ## What it exercises
 
-The sidebar groups endpoints by capability, each with its method. The open
-endpoint is kept in the URL hash, so a reload lands where you were and
+The sidebar groups endpoints by capability, each with its method. The URL
+hash holds the open endpoint, so a reload lands where you were and
 `#conversation` links straight to it.
 
 - **⌘K** opens a command palette that finds any endpoint by name, route, or
@@ -128,13 +175,13 @@ endpoint is kept in the URL hash, so a reload lands where you were and
 - Each endpoint keeps its own form values, so switching away and back keeps
   your edits. The reset button puts back the defaults.
 - The request and response panes resize, and the console remembers the
-  split. On a narrow screen they stack.
+  split. On a phone they become two views; see *Phones and tablets* below.
 - The response pane has three tabs: **Body**, the highlighted JSON with a copy
   button; **Request**, what was sent; and **cURL**, the same request for a
   shell with the key left as `$KEY`.
 - Dark and light themes, toggled from the top bar.
 
-**Pick, don't type.** A field whose values the gateway or the console can
+**Fields offer choices.** A field whose values the gateway or the console can
 know is a picker, labeled in words with its API name beside it in small type:
 
 - **Voices** are cards with each voice's name, gender, and accent, and a
@@ -143,18 +190,20 @@ know is a picker, labeled in words with its API name beside it in small type:
   compressed, lossless, or uncompressed, and the sample rate.
 - **Models** are a searchable list from `GET /v1/models` for the engine
   beside it, priced per million tokens, with deprecated models marked by
-  their shutdown date. Image, video, embedding, and speech-to-speech models
-  are named lists; picking a video or embedding model also sets its engine.
+  their shutdown date and retired ones left out. A model the library adds
+  appears the day the gateway pins that library, with no change to this page.
+  Image, video, embedding, and speech-to-speech models are named lists;
+  picking a video or embedding model also sets its engine.
 - **Sizes, lengths, and levels** are buttons or described cards: image size
   as Square, Landscape, Portrait (setting width and height), video length
   and aspect ratio, image quality, thinking level, retry policy, prompt cache.
 - **Bounded numbers** are sliders: temperature, top P, speaking rate,
   number of images. One-click values sit under token limits, timeouts,
   spend limits, and lifetimes.
-- **IDs this console was handed** are offered back by what they are:
-  the clip you just synthesized, the batch you submitted (with its engine
-  and model), the run grant, the user token, the profile. Paste any other ID
-  and it is taken as typed.
+- **IDs the gateway handed this console** come back as choices, named by
+  what they are: the clip you just synthesized, the batch you submitted (with
+  its engine and model), the run grant, the user token, the profile. Paste any
+  other ID and the console sends it as typed.
 - **Long fields** start from templates: JSON schemas that bring their own
   prompt, tool definitions, routers, batch rows, model profiles, and a row of
   example prompts on every prompt box.
@@ -211,24 +260,38 @@ alone (`thinking`, `temperature`, `retry_policy`, `request_timeout_seconds`,
 sit under a collapsed *More options*, so a form still opens on the fields that
 matter.
 
-**Model fields suggest from the gateway's own catalog.** Type an engine and the
-model field offers what `GET /v1/models` lists for it, with each model's price
-per million tokens and a *deprecated* mark where it applies. Retired models are
-left out. A model the library adds appears here the day the gateway pins that
-library, with no change to this page.
-
 **The response says who answered and what it cost.** Chips under its status name
 the engine and model that served the call, whether a fallback or the response
 cache did, the difficulty tier when routed, `usd_cost` and `usd_total`, tokens,
 cache writes, the thinking level, whether the engine applied the requested
 temperature, and the remaining rate-limit budget.
 
+### Phones and tablets
+
+The layout follows the width the workspace has, so a tablet with the sidebar
+open lays out like a phone:
+
+- Below 720 px of workspace (a phone, or a tablet with the sidebar open), the
+  request and response become two views behind a *Request | Response* switch.
+  Sending moves to the response, and its tab shows the status code. Screens
+  that show their own results (the chat, a live voice session,
+  Observability) stay put and mark the response unread instead.
+- Both views stay mounted, so a live voice session or a half-filled form
+  survives a look at the response.
+- The sidebar is a drawer that closes once you pick an endpoint, and a search
+  button stands in for ⌘K.
+- On a touch screen, buttons, tabs, and chips grow to finger size and keyboard
+  hints are hidden. Text fields use 16 px type, so iOS does not zoom the page
+  when you tap into one.
+- It installs to a home screen with its own icon and name
+  (`public/site.webmanifest`).
+
 ### Acting as: tags and attribution
 
 Gateway 1.45 takes a `tags` object on every route that calls a model, and the
 library writes each tag onto every event the call logs, cost events included,
 as `tag_<name>`. The *Acting as* panel picks a customer and a project, and
-every model call carries them as `customer_id` and `project_name`, the same
+every model call sends them as `customer_id` and `project_name`, the same
 two tags the sample console uses:
 
 ```json
@@ -298,20 +361,21 @@ The gateway status at the top of the sidebar reads `/healthz` and `/readyz`
 every 30 seconds and whenever the base URL changes. It shows the gateway and
 library versions and whether Redis is up.
 Without Redis, run grants, model profiles, user-token revocation, and cost
-rollups answer 503, and the badge says so before you send one. A gateway older
-than the one this console was checked against (`TARGET_GATEWAY` in
-`src/config/version.ts`) is flagged amber, since newer screens may answer 404
-or 422.
+rollups answer 503, and the badge says so before you send one. The badge turns
+amber for a gateway older than the one this console was checked against
+(`TARGET_GATEWAY` in `src/config/version.ts`), since newer screens may answer
+404 or 422.
 
 **Streaming renders as it arrives**, chunk by chunk with a running count.
 Buffering the whole SSE body first would show a finished answer and prove
-nothing about streaming. A terminal `error` event is shown as a failure even
-though the response began with 200 — the status line was already sent when the
+nothing about streaming. The console shows a terminal `error` event as a
+failure even though the response began with 200 — the status line was already sent when the
 stream broke.
 
 **The conversation tab is a chat, with a tool loop.** History lives in the
-page, because the service is stateless: each `conversation_token` is stored
-as the content of an assistant message in the position that turn happened,
+page, because the service is stateless: the page stores each
+`conversation_token` as the content of an assistant message in the position
+that turn happened,
 which is the contract the service expects, and the page never looks inside
 it. Send once, then ask "What is my favorite color?" to watch context carry
 across turns. The transcript fills the pane as a chat: your turns on the
@@ -330,7 +394,7 @@ survives switching to another endpoint and back.
   stop the loop and wait for the results you type.
 - **Fail-fast turn** sends one attempt with a 0.5-second deadline (or yours)
   and `retry_policy: "none"`, so a slow answer comes back as 504
-  `provider_timeout` instead of being retried twice by the SDK first.
+  `provider_timeout` instead of the SDK retrying it twice first.
 - **Files in a turn** go as media parts in the user message. Every later turn
   sends them again, and the provider bills them again.
 - A turn that fails leaves no trace in the history, so it can be sent again.
@@ -346,13 +410,13 @@ and OpenAI the same question, side by side, and counts the inputs they agree
 on. Type your own text to ask the case's question about it. Every input has
 its own run button, a running batch can be stopped, and a scoreboard totals
 answers, cost, and latency. Where a case's own rules settle the answer (a
-1920s phrase, a falling chart), the console carries an expected answer and
+1920s phrase, a falling chart), the console holds an expected answer and
 scores accuracy against it. Judgment calls, like whether a cat would knock
-something off a table, carry none, and the screen says the key is the
+something off a table, have none, and the screen says the key is the
 console's, not the sample's.
 
 The library's dedicated classifier engines (Gemini Decisions, OpenAI
-Decisions, Jev) report calibrated probabilities, but gateway 1.45.4 uses them
+Decisions, Jev) report calibrated probabilities, but gateway 1.45.5 uses them
 only inside routing and guardrails, with no route of their own, so these are
 hard answers from chat models and the tab says so. Pictures go to the model
 directly as media parts, where the sample describes them first because its
@@ -369,7 +433,7 @@ says so in a note when it is not five.
 
 *Compare two texts*, below it, embeds a pair in one call and shows their
 cosine similarity, the sample's similarity pair. The sample also embeds
-pictures; gateway 1.45.4's embeddings route takes text only.
+pictures; gateway 1.45.5's embeddings route takes text only.
 
 **Examples.** The structured tab has the sample's two examples, contact
 extraction and a trip plan, beside the default: one click fills the prompt
@@ -383,9 +447,9 @@ in Observability.
 **Voice, both directions.** The speech tab offers the voices and audio formats
 from `GET /v1/voices` as cards, each voice with a sample to hear. The gateway
 does not yet let a request choose the speech model (HD or standard); the
-console will offer it when `GET /v1/voices` lists models. After a clip plays, *Transcribe it back* sends it
-to `POST /v1/transcriptions` and scores how many of the words came back, the
-sample console's speech-to-text round trip. The transcription tab records
+console will offer it when `GET /v1/voices` lists models. After a clip plays,
+*Transcribe it back* sends it to `POST /v1/transcriptions` and scores how many
+of the words came back, the sample console's speech-to-text round trip. The transcription tab records
 from the microphone (the browser's own `audio/webm;codecs=opus`, or
 `audio/mp4` on Safari, sent as is) or takes a file, and shows which engine
 heard it and any that failed first. The audio travels base64 in JSON, so it
@@ -450,7 +514,7 @@ and Responses' `safety_identifier`.
 **The response cache.** `GET /v1/admin/cache`, with the admin key, draws the
 cache as two tables: hits, misses, hit rate, and dollars saved per operation,
 then each live entry's operation, model, age, time left, what a hit saves,
-and size. Only metadata: keys are hashes, and no prompt or answer is shown.
+and size. Only metadata: keys are hashes, and the tab shows no prompt or answer.
 Clearing goes through `DELETE`; against a gateway before 1.45.2, which does
 not admit it across origins, that tab prints the curl command with
 `$ADMIN_KEY` instead.
@@ -462,10 +526,10 @@ running them. The example router classifies with Google's Gemini Decisions
 engine and falls back to Claude.
 
 **Completions can carry files.** Pick images, PDFs, or text files, which are
-sent base64 under the gateway's 28 MiB media limit, or paste an `artifact_id`
-from the images tab, which costs the body nothing because the bytes never
-leave the server. Generate an image, paste its id, and ask about it: that
-round trip is the demo.
+sent base64 under the gateway's 28 MiB media limit, or pick a file this
+console generated (an image, a clip, a video), which costs the body nothing
+because the bytes never leave the server. Generate an image, pick it, and ask
+about it: that round trip is the demo.
 
 **A streamed turn shows its keepalives.** Only Claude streams a conversation
 turn natively; other engines send the turn whole when it is done, with an SSE
@@ -481,15 +545,15 @@ artifact downloads there is nothing to publish — `Content-Length` and the byte
 read are the whole answer — so the page counts it itself.
 
 **Tick "simulate a dropped transfer"** on the artifact tab to see the point of
-`Range`. The download is aborted at the halfway mark, resumed with
-`Range: bytes=N-`, and the two halves are rejoined and compared. Generation is
+`Range`. The console aborts the download at the halfway mark, resumes it with
+`Range: bytes=N-`, then rejoins the two halves and compares them. Generation is
 the expensive half and is already paid for by then, so a failed transfer has to
 be a re-download rather than a re-generation.
 
 **Batches take four tabs, because they are four calls.** Submit returns a
-`batch_id`; paste it into the status, results, and cancel tabs. The engine
-travels with it every time, since a batch lives in one provider's account and
-the id alone does not say which.
+`batch_id`, and the status, results, and cancel tabs offer it back with its
+engine and model filled in. The engine travels with it every time, since a
+batch lives in one provider's account and the id alone does not say which.
 
 **Clearing the key shows the real 401.** `GET /healthz` is always sent without
 one, so both the public and gated paths are visible.
@@ -497,8 +561,8 @@ one, so both the public and gated paths are visible.
 ## Configuration
 
 Nothing is configured at build time. The API base URL comes from the query
-string (`?base=`) or the Connection dialog, and the console remembers it. The
-keys are set in the same dialog. So one build can be served from anywhere and
+string (`?base=`) or the Connection dialog, and the console remembers it. You
+set the keys in the same dialog. So one build can be served from anywhere and
 pointed anywhere. Defaults are `http://localhost:8080`, `local-dev-key`, and
 `local-admin-key`, which match a service started with its own `make serve`.
 
@@ -513,7 +577,9 @@ the console was last checked against.
 `1.0.0` marked the console covering the service's full v1 surface. `2.0.0`
 rebuilt it on React, TypeScript, and Vite with a sidebar layout. It covers the
 same endpoints, but it now needs Node to build and is no longer a folder of
-static files. `2.1.0` turned typed fields into pickers.
+static files. `2.1.0` turned typed fields into pickers. `2.2.0` made it work
+on phones and tablets, and gave it a name, an icon, and a home-screen
+manifest.
 
 Bump **minor** when a screen or field is added, **patch** for fixes and copy
 changes, and **major** if the console stops working against a service version it
@@ -594,6 +660,9 @@ deduplicated.
 | `src/screens/` | The multi-call screens and the richer response renderers |
 | `public/pcm-worklet.js` | Microphone capture and resampling, on the audio thread |
 | `public/assets/` | The sample console's original pictures |
+| `public/favicon.svg`, `public/site.webmanifest` | The icon (with PNG sizes beside it) and the home-screen manifest |
+| `src/hooks/` | The workspace's measured width and the phone breakpoint |
+| `docs/` | The screenshots on this page |
 
 Adding an endpoint means adding an entry to `ENDPOINTS` in
 `src/endpoints/registry.ts` and its title and summary to `META` in

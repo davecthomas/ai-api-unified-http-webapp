@@ -1,17 +1,20 @@
 import * as React from "react";
 
-const MOBILE_BREAKPOINT = 768;
+// The exact complement of Tailwind's `md:` breakpoint (width >= 48rem), which
+// shows the desktop sidebar. Asking the same media query keeps the two in
+// step: comparing innerWidth to 768 disagreed with the CSS under page zoom,
+// where the viewport can be 767.8px wide and innerWidth rounds it up, leaving
+// neither the desktop sidebar nor the mobile drawer.
+const MOBILE_QUERY = "(width < 48rem)";
 
 export function useIsMobile() {
   const [isMobile, setIsMobile] = React.useState<boolean | undefined>(undefined);
 
   React.useEffect(() => {
-    const mql = window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT - 1}px)`);
-    const onChange = () => {
-      setIsMobile(window.innerWidth < MOBILE_BREAKPOINT);
-    };
+    const mql = window.matchMedia(MOBILE_QUERY);
+    const onChange = () => setIsMobile(mql.matches);
     mql.addEventListener("change", onChange);
-    setIsMobile(window.innerWidth < MOBILE_BREAKPOINT);
+    setIsMobile(mql.matches);
     return () => mql.removeEventListener("change", onChange);
   }, []);
 
