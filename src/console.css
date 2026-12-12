@@ -608,3 +608,11 @@ p.heard {
 .s2s-lines:empty {
   display: none;
 }
+
+.presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 1rem;
+  margin-bottom: 0.75rem;
+}

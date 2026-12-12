@@ -142,6 +142,38 @@ export const ENDPOINTS = [
   },
   {
     id: "structured",
+    // The sample console's two structured examples, plus the default.
+    presets: [
+      {
+        label: "Person",
+        values: {
+          prompt: "Extract the person: Jane Doe, age 34.",
+          response_schema: { type: "object", properties: { name: { type: "string" }, age: { type: "integer" } }, required: ["name", "age"] },
+        },
+      },
+      {
+        label: "Contact extraction",
+        values: {
+          prompt: "Extract the person's name, city, and profession from this text: 'Dr. Amara Okafor recently moved her cardiology practice to Lisbon.'",
+          response_schema: {
+            type: "object",
+            properties: { name: { type: "string" }, city: { type: "string" }, profession: { type: "string" } },
+            required: ["name", "city", "profession"],
+          },
+        },
+      },
+      {
+        label: "Trip plan",
+        values: {
+          prompt: "Plan a three-day trip to Kyoto for someone who loves food and gardens. Respond with the destination, number of days, and one activity per day.",
+          response_schema: {
+            type: "object",
+            properties: { destination: { type: "string" }, days: { type: "integer" }, activities: { type: "array", items: { type: "string" } } },
+            required: ["destination", "days", "activities"],
+          },
+        },
+      },
+    ],
     generate: { field: "prompt", ask: "Write two or three sentences of realistic text that mention one person by full name and age, such as a news item or a note." },
     group: "text",
     label: "POST /v1/structured",
