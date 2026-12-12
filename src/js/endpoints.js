@@ -12,12 +12,15 @@
 //   media      how a 2xx body is rendered: image, video, speech, fetch
 //   screen     a custom screen instead of the generic form (see screens/)
 //   after      draws something richer than the JSON after a 2xx
+//   generate   {field, ask}: a button that has a model write a sample input
 
 import { ENGINES, EMBED_ENGINES, shared, promptCache } from "./fields.js";
 import { observability } from "./screens/observability.js";
 import { conversation } from "./screens/conversation.js";
 import { costTable, offerGrantKey, offerUserToken } from "./screens/access.js";
 import { routeResult } from "./screens/route.js";
+import { classification } from "./screens/classification.js";
+import { related } from "./screens/related.js";
 
 export const GROUPS = [
   { id: "text", label: "Text" },
@@ -84,6 +87,7 @@ export const ENDPOINTS = [
   // --- Text ----------------------------------------------------------------
   {
     id: "completions",
+    generate: { field: "prompt", ask: "Write one short, interesting question or instruction for a chat model, answerable in a paragraph." },
     group: "text",
     label: "POST /v1/completions",
     method: "POST",
@@ -129,6 +133,7 @@ export const ENDPOINTS = [
   },
   {
     id: "structured",
+    generate: { field: "prompt", ask: "Write two or three sentences of realistic text that mention one person by full name and age, such as a news item or a note." },
     group: "text",
     label: "POST /v1/structured",
     method: "POST",
@@ -248,6 +253,24 @@ export const ENDPOINTS = [
       "usd_cost is what classifying cost. Send engine 'auto' on completions, " +
       "structured, or a turn to route and answer in one call instead.",
   },
+  {
+    id: "classification",
+    group: "text",
+    label: "Classification",
+    method: "POST",
+    tags: true,
+    profile: true,
+    screen: classification,
+  },
+  {
+    id: "related",
+    group: "text",
+    label: "Related & rank",
+    method: "POST",
+    tags: true,
+    profile: true,
+    screen: related,
+  },
 
   // --- Batches -------------------------------------------------------------
   {
@@ -316,6 +339,7 @@ export const ENDPOINTS = [
   // --- Images & video ------------------------------------------------------
   {
     id: "images",
+    generate: { field: "prompt", ask: "Write one vivid, concrete image-generation prompt of about 25 words: a subject, a setting, a style, and the light." },
     group: "media",
     label: "POST /v1/images",
     method: "POST",
@@ -339,6 +363,7 @@ export const ENDPOINTS = [
   },
   {
     id: "videos",
+    generate: { field: "prompt", ask: "Write one short video-generation prompt of about 25 words describing a single continuous shot with camera movement." },
     group: "media",
     label: "POST /v1/videos",
     method: "POST",
@@ -397,6 +422,7 @@ export const ENDPOINTS = [
   },
   {
     id: "speech",
+    generate: { field: "text", ask: "Write two natural spoken sentences, the kind a voice assistant might say, under 40 words." },
     group: "voice",
     label: "POST /v1/speech",
     method: "POST",

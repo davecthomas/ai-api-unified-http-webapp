@@ -1,4 +1,4 @@
-# ai-api-unified-http-webapp 1.7.0
+# ai-api-unified-http-webapp 1.8.0
 
 Browser console for
 [ai-api-unified-http](https://github.com/davecthomas/ai-api-unified-http). One
@@ -114,6 +114,8 @@ a reload lands where you were and `#conversation` links straight to it.
 | | `POST /v1/embeddings` | One input per line, optional `input_type` |
 | | `POST /v1/tokens/count` | Provider-side token count |
 | | `POST /v1/route` | Pick a difficulty tier for a prompt without answering it |
+| | Classification | The sample's eleven cases, asked through `/v1/structured`; compare engines |
+| | Related & rank | Five related sentences, embedded and ranked by cosine similarity |
 | Batches | `POST /v1/batches` | Submit many prompts as one job, at batch pricing |
 | | `GET /v1/batches/{id}` | Batch status and counts |
 | | `GET /v1/batches/{id}/results` | Per-request results, once ended |
@@ -260,6 +262,34 @@ that answered and its cost.
   sends them again, and the provider bills them again.
 - A turn that fails leaves no trace in the history, so it can be sent again.
 
+**Classification, the sample's cases.** The Classification tab asks one
+narrow question of a batch of inputs: which option fits, yes or no, or where
+it sits on a scale. The eleven cases are generated from the sample console's
+own definitions (slang by decade, bank statement rows, sarcasm, pager-worthy
+log lines, spice levels, pump health, and four picture cases with the
+sample's original pictures). Each input is one `POST /v1/structured` whose
+schema allows only the case's answers. *Compare engines* asks Claude, Gemini,
+and OpenAI the same question, side by side, and counts the inputs they agree
+on. Type your own text to ask the case's question about it.
+
+The library's dedicated classifier engines (Gemini Decisions, OpenAI
+Decisions, Jev) report calibrated probabilities, but gateway 1.45.1 uses them
+only inside routing and guardrails, with no route of their own, so these are
+hard answers from chat models and the tab says so. Pictures go to the model
+directly as media parts, where the sample describes them first because its
+classifier engines read only text.
+
+**Related & rank.** Type a phrase; a chat model writes five sentences related
+to it to different degrees (as a list, through `/v1/structured`), one
+`POST /v1/embeddings` embeds the phrase and all five, and the page ranks them
+by cosine similarity, with a bar each. It is a hands-on view of what
+embedding distance measures.
+
+**Generate a sample.** The completions, structured, images, videos, and speech
+tabs have a button that has Claude Haiku write a fresh input for the tab, as
+the sample's screens do. It is an ordinary tagged, priced call, and it shows
+in Observability.
+
 **Difficulty routing, classify only.** The route tab sends a router document
 and a prompt to `POST /v1/route`, and the answer names the tier, how it was
 chosen, the classifier's confidence, and the tier's candidates, without
@@ -360,6 +390,11 @@ no-cache`, so a reload never mixes an old module with a new one.
 | `src/js/tools.js` | The tools the page runs when a model calls them |
 | `src/js/stream.js` | Drawing the gateway's SSE streams as they arrive |
 | `src/js/fields.js` | Field declarations several tabs share |
+| `src/js/screens/classification.js` | Classification through structured output; compare engines |
+| `src/js/classification-cases.js` | The sample's cases, generated from its own definitions |
+| `src/js/screens/related.js` | Related & rank |
+| `src/js/generate.js` | The Generate-a-sample button |
+| `src/assets/` | The sample console's original pictures |
 
 Adding an endpoint means adding an entry to `ENDPOINTS` in
 `src/js/endpoints.js`. Each entry declares its fields and the form is built
