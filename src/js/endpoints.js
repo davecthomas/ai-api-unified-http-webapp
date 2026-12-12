@@ -26,6 +26,7 @@ import { related } from "./screens/related.js";
 import { transcription } from "./screens/transcription.js";
 import { speechToSpeech } from "./screens/speech-to-speech.js";
 import * as openai from "./screens/openai.js";
+import { cacheTables } from "./screens/cache.js";
 import { offerRoundTrip, speechCapabilities } from "./screens/speech.js";
 import { voiceSuggestions, formatSuggestions } from "./voice.js";
 
@@ -776,6 +777,38 @@ export const ENDPOINTS = [
   },
 
   // --- Service -------------------------------------------------------------
+  {
+    id: "cache",
+    admin: true,
+    group: "service",
+    label: "GET /v1/admin/cache",
+    method: "GET",
+    path: (v) => `/v1/admin/cache${v.limit ? `?limit=${v.limit}` : ""}`,
+    after: cacheTables,
+    fields: [{ name: "limit", type: "number", value: 100, optional: true, pathOnly: true, hint: "entries to list, up to 1000" }],
+    note:
+      "The response cache's counters and live entries, with the admin key. Send the same completion " +
+      "twice, then look here: the second is a hit, costs $0, and reports what it saved.",
+  },
+  {
+    id: "cache-clear",
+    admin: true,
+    group: "service",
+    label: "DELETE /v1/admin/cache",
+    method: "DELETE",
+    path: (v) => `/v1/admin/cache${v.operation ? `?operation=${encodeURIComponent(v.operation)}` : ""}`,
+    fields: [{
+      name: "operation",
+      type: "select",
+      options: [["", "(every operation)"], "completions", "structured_output", "conversation", "embeddings", "classification"],
+      value: "",
+      optional: true,
+      pathOnly: true,
+    }],
+    note:
+      "Clears this worker's cache, or one operation's entries. Gateway 1.45.1 does not admit DELETE " +
+      "across origins, so the browser refuses it; the page prints the curl command, with $ADMIN_KEY.",
+  },
   {
     id: "health",
     group: "service",
