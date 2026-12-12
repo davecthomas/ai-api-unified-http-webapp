@@ -14,6 +14,7 @@
 //   after      draws something richer than the JSON after a 2xx
 //   generate   {field, ask}: a button that has a model write a sample input
 //   afterMedia draws something after generated media has downloaded
+//   streamRender reads an SSE body in a format other than the gateway's own
 
 import { ENGINES, EMBED_ENGINES, shared, promptCache } from "./fields.js";
 import { observability } from "./screens/observability.js";
@@ -24,6 +25,7 @@ import { classification } from "./screens/classification.js";
 import { related } from "./screens/related.js";
 import { transcription } from "./screens/transcription.js";
 import { speechToSpeech } from "./screens/speech-to-speech.js";
+import * as openai from "./screens/openai.js";
 import { offerRoundTrip, speechCapabilities } from "./screens/speech.js";
 import { voiceSuggestions, formatSuggestions } from "./voice.js";
 
@@ -32,6 +34,7 @@ export const GROUPS = [
   { id: "batches", label: "Batches" },
   { id: "media", label: "Images & video" },
   { id: "voice", label: "Voice" },
+  { id: "openai", label: "OpenAI-compatible" },
   { id: "spend", label: "Spend" },
   { id: "access", label: "Access" },
   { id: "service", label: "Service" },
@@ -501,6 +504,105 @@ export const ENDPOINTS = [
     method: "WS",
     tags: true,
     screen: speechToSpeech,
+  },
+
+  // --- OpenAI-compatible --------------------------------------------------
+  {
+    id: "openai-chat",
+    group: "openai",
+    label: "POST /openai/v1/chat/completions",
+    method: "POST",
+    path: () => "/openai/v1/chat/completions",
+    tags: "metadata",
+    profile: true,
+    generate: { field: "message", ask: "Write one short, interesting question for a chat model, answerable in a paragraph." },
+    streamRender: (response, started, { request }) => openai.renderStream(response, started, { kind: "chat", request }),
+    after: openai.afterChat,
+    fields: [
+      { name: "model", type: "text", value: "claude:claude-haiku-5-5", suggest: () => openai.modelSuggestions("chat"), hint: "<engine>:<model>, a bare engine, or auto to route by difficulty" },
+      { name: "system", type: "text", value: "", optional: true, hint: "a system message" },
+      { name: "message", type: "textarea", value: "Explain in two sentences what an OpenAI-compatible endpoint lets a team do." },
+      { name: "stream", type: "checkbox", value: true, hint: "OpenAI's chunk stream, ending with [DONE]" },
+      { name: "include_usage", type: "checkbox", value: true, hint: "stream_options.include_usage: the usage chunk carries the outcome" },
+      {
+        name: "attach",
+        label: "attach files",
+        type: "file",
+        multiple: true,
+        accept: "image/png,image/jpeg,image/gif,image/webp,application/pdf,text/*,.md,.json,.xml,.csv",
+        optional: true,
+        hint: "sent as image_url and file parts, data URLs",
+      },
+      { name: "max_completion_tokens", type: "number", value: null, optional: true, more: true },
+      { name: "temperature", type: "number", value: null, optional: true, more: true, step: 0.1, hint: "0 to 2; the outcome says if the engine dropped it" },
+      { name: "reasoning_effort", type: "select", options: [["", "(not sent)"], "minimal", "low", "medium", "high"], value: "", optional: true, more: true },
+      { name: "include_reasoning", type: "checkbox", value: false, more: true, hint: "reasoning_content, where the provider returns it" },
+      { name: "user", type: "text", value: "", optional: true, more: true, hint: "attributes the call when no X-Caller-Id is sent" },
+      { name: "response_format", type: "json", value: "", optional: true, more: true, hint: '{"type": "json_schema", "json_schema": {...}} — runs buffered, then sent as chunks' },
+      { name: "tools", type: "json", value: "", optional: true, more: true, hint: "function tools, OpenAI's shape" },
+    ],
+    build: openai.buildChat,
+    note:
+      "OpenAI's request and response shapes, run through the same library calls as /v1/completions. " +
+      "The Acting-as tags go as OpenAI metadata, which the gateway turns into tags. The answer carries " +
+      "an ai_api_unified object beside OpenAI's fields: the engine and model that answered, and the cost.",
+  },
+  {
+    id: "openai-responses",
+    group: "openai",
+    label: "POST /openai/v1/responses",
+    method: "POST",
+    path: () => "/openai/v1/responses",
+    tags: "metadata",
+    profile: true,
+    streamRender: (response, started, { request }) => openai.renderStream(response, started, { kind: "responses", request }),
+    after: openai.afterResponses,
+    fields: [
+      { name: "model", type: "text", value: "claude:claude-haiku-5-5", suggest: () => openai.modelSuggestions("chat") },
+      { name: "instructions", type: "text", value: "Be brief.", optional: true },
+      { name: "input", type: "textarea", value: "What are two good uses for a model router?" },
+      { name: "stream", type: "checkbox", value: true, hint: "Responses events, ending with response.completed" },
+      { name: "max_output_tokens", type: "number", value: null, optional: true, more: true },
+      { name: "reasoning_effort", type: "select", options: [["", "(not sent)"], "minimal", "low", "medium", "high"], value: "", optional: true, more: true },
+      { name: "reasoning_summary", type: "checkbox", value: false, more: true, hint: 'reasoning: {"summary": "auto"} returns a reasoning item' },
+      { name: "text_format", type: "json", value: "", optional: true, more: true, hint: 'text.format: {"type": "json_schema", "name": ..., "schema": {...}}' },
+      { name: "tools", type: "json", value: "", optional: true, more: true, hint: "function tools only; built-in tools are a 400" },
+    ],
+    build: openai.buildResponses,
+    note:
+      "OpenAI's Responses API, which its SDKs and Agents SDK call by default. Each request is translated " +
+      "to the chat route, so routing, profiles, fallbacks, and the outcome object all apply. Nothing is " +
+      "stored: previous_response_id is a 400.",
+  },
+  {
+    id: "openai-embeddings",
+    group: "openai",
+    label: "POST /openai/v1/embeddings",
+    method: "POST",
+    path: () => "/openai/v1/embeddings",
+    profile: true,
+    after: openai.afterEmbeddings,
+    fields: [
+      { name: "model", type: "text", value: "google-gemini", suggest: () => openai.modelSuggestions("embeddings") },
+      { name: "input", type: "lines", value: "the cat sat on the mat\na feline rested on a rug" },
+      { name: "encoding_format", type: "select", options: ["float", "base64"], value: "float" },
+    ],
+    build: openai.buildEmbeddings,
+    note: "A string or a list of strings. Token arrays and dimensions are a 400: the engine's configured dimensions apply.",
+  },
+  {
+    id: "openai-models",
+    group: "openai",
+    label: "GET /openai/v1/models",
+    method: "GET",
+    profile: true,
+    path: () => "/openai/v1/models",
+    after: openai.afterModels,
+    fields: [],
+    note:
+      "Every id chat and embeddings accept: the configured models, auto, every engine bare, and " +
+      "<engine>:<model> for each model the main engines name. Ids the deployment's allow and deny " +
+      "lists refuse are left out.",
   },
 
   // --- Spend ---------------------------------------------------------------

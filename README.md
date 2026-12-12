@@ -1,4 +1,4 @@
-# ai-api-unified-http-webapp 1.10.0
+# ai-api-unified-http-webapp 1.11.0
 
 Browser console for
 [ai-api-unified-http](https://github.com/davecthomas/ai-api-unified-http). One
@@ -129,6 +129,10 @@ a reload lands where you were and `#conversation` links straight to it.
 | | `POST /v1/transcriptions` | Speech to text from the microphone or a file, falling back across engines |
 | | `GET /v1/speech-to-speech/capabilities` | A speech-to-speech model's voices, rates, and features |
 | | `WS /v1/speech-to-speech` | A live spoken conversation with Nova Sonic or OpenAI Realtime |
+| OpenAI-compatible | `POST /openai/v1/chat/completions` | OpenAI's chat shape, streamed or not, with files, tools, and `auto` |
+| | `POST /openai/v1/responses` | OpenAI's Responses API, streamed as its named events |
+| | `POST /openai/v1/embeddings` | OpenAI's embeddings shape, float or base64 |
+| | `GET /openai/v1/models` | Every model id the two routes accept, by engine |
 | Spend | Observability | Calls, errors, tokens, and spend by customer and project, from the page's own record |
 | | `GET /v1/costs/summary` | The gateway's spend rollups by user, team, project, key, or model |
 | Access | `POST /v1/run-grants` | Issue a run grant; then make turns with its key |
@@ -328,6 +332,18 @@ sides' words appear as they are spoken, with tool calls (the page answers
 - Each session is one cost event when it closes, tagged with the customer
   and project and with `speech_session_id`, and one line in Observability.
 
+**OpenAI-compatible routes.** An OpenAI SDK reaches the gateway by changing
+`base_url`, and these four tabs show what it gets back: OpenAI's own shapes,
+plus an `ai_api_unified` object naming the engine and model that answered and
+the cost. The model field suggests every id from `/openai/v1/models`
+(`<engine>:<model>`, a bare engine, or `auto` to route by difficulty). Chat
+streams OpenAI's chunks to `data: [DONE]`; Responses streams its named events
+to `response.completed`; the page counts each frame type and shows the
+outcome that rode on the last one. The Acting-as tags go as OpenAI
+`metadata`, which the gateway turns into tags. Under every answer, *The same
+call from the OpenAI Python SDK* prints the request as SDK code, attribution
+headers included.
+
 **Difficulty routing, classify only.** The route tab sends a router document
 and a prompt to `POST /v1/route`, and the answer names the tier, how it was
 chosen, the classifier's confidence, and the tier's candidates, without
@@ -437,6 +453,7 @@ no-cache`, so a reload never mixes an old module with a new one.
 | `src/js/screens/speech.js` | The round trip; the speech-to-speech voice table |
 | `src/js/screens/speech-to-speech.js` | The live speech-to-speech session |
 | `src/js/pcm-worklet.js` | Microphone capture and resampling, on the audio thread |
+| `src/js/screens/openai.js` | OpenAI-compatible requests, both stream formats, the SDK snippet |
 | `src/assets/` | The sample console's original pictures |
 
 Adding an endpoint means adding an entry to `ENDPOINTS` in
