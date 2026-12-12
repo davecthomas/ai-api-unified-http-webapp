@@ -83,7 +83,7 @@ function input(field, prefix, values) {
     return node;
   }
 
-  if (field.type === "engine" || field.type === "model") {
+  if (field.type === "engine" || field.type === "model" || field.suggest) {
     const listId = `${fieldId}_list`;
     const node = h("input", {
       id: fieldId,
@@ -139,6 +139,18 @@ function row(field, prefix, values) {
   );
 }
 
+// Fields with a suggest() function fill their list from it once rendered:
+// voices and formats from GET /v1/voices, for instance.
+function wireSuggestions(container, fields, prefix) {
+  for (const field of fields.filter((f) => f.suggest)) {
+    const list = container.querySelector(`#${id(prefix, field.name)}_list`);
+    if (!list) continue;
+    field.suggest().then((items) => {
+      list.replaceChildren(...items.map((i) => h("option", { value: i.value, label: i.label || "" })));
+    }).catch(() => {});
+  }
+}
+
 // Model suggestions follow the engine field: typing an engine refreshes them.
 function wireModels(container, fields, prefix) {
   for (const field of fields.filter((f) => f.type === "model")) {
@@ -172,6 +184,7 @@ export function renderFields(container, fields, { prefix = "f", values = {} } = 
     );
   }
   wireModels(container, fields, prefix);
+  wireSuggestions(container, fields, prefix);
 }
 
 export function readFields(fields, { prefix = "f" } = {}) {

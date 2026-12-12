@@ -1,4 +1,4 @@
-# ai-api-unified-http-webapp 1.8.1
+# ai-api-unified-http-webapp 1.9.0
 
 Browser console for
 [ai-api-unified-http](https://github.com/davecthomas/ai-api-unified-http). One
@@ -124,7 +124,10 @@ a reload lands where you were and `#conversation` links straight to it.
 | | `POST /v1/videos` | Start a video job, follow its progress, then download |
 | | `GET /v1/artifacts/{id}` | Download an artifact, optionally interrupted and resumed |
 | Voice | `GET /v1/voices` | Voice catalogue with engine capabilities |
-| | `POST /v1/speech` | Synthesize speech; plays inline with a download bar |
+| | `POST /v1/speech` | Synthesize speech; plays inline; transcribe it back and score the match |
+| | `GET /v1/transcriptions/engines` | Engines that transcribe, and which this caller has keys for |
+| | `POST /v1/transcriptions` | Speech to text from the microphone or a file, falling back across engines |
+| | `GET /v1/speech-to-speech/capabilities` | A speech-to-speech model's voices, rates, and features |
 | Spend | Observability | Calls, errors, tokens, and spend by customer and project, from the page's own record |
 | | `GET /v1/costs/summary` | The gateway's spend rollups by user, team, project, key, or model |
 | Access | `POST /v1/run-grants` | Issue a run grant; then make turns with its key |
@@ -290,6 +293,16 @@ tabs have a button that has Claude Haiku write a fresh input for the tab, as
 the sample's screens do. It is an ordinary tagged, priced call, and it shows
 in Observability.
 
+**Voice, both directions.** The speech tab suggests voices and formats from
+`GET /v1/voices` as you type. After a clip plays, *Transcribe it back* sends it
+to `POST /v1/transcriptions` and scores how many of the words came back, the
+sample console's speech-to-text round trip. The transcription tab records
+from the microphone (the browser's own `audio/webm;codecs=opus`, or
+`audio/mp4` on Safari, sent as is) or takes a file, and shows which engine
+heard it and any that failed first. The audio travels base64 in JSON, so it
+counts against the gateway's general 1 MiB request limit: a minute of speech
+fits.
+
 **Difficulty routing, classify only.** The route tab sends a router document
 and a prompt to `POST /v1/route`, and the answer names the tier, how it was
 chosen, the classifier's confidence, and the tier's candidates, without
@@ -394,6 +407,9 @@ no-cache`, so a reload never mixes an old module with a new one.
 | `src/js/classification-cases.js` | The sample's cases, generated from its own definitions |
 | `src/js/screens/related.js` | Related & rank |
 | `src/js/generate.js` | The Generate-a-sample button |
+| `src/js/voice.js` | The voice catalogue, the microphone recorder, one transcription call |
+| `src/js/screens/transcription.js` | Speech to text from the microphone or a file |
+| `src/js/screens/speech.js` | The round trip; the speech-to-speech voice table |
 | `src/assets/` | The sample console's original pictures |
 
 Adding an endpoint means adding an entry to `ENDPOINTS` in

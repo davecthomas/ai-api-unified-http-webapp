@@ -13,6 +13,7 @@
 //   screen     a custom screen instead of the generic form (see screens/)
 //   after      draws something richer than the JSON after a 2xx
 //   generate   {field, ask}: a button that has a model write a sample input
+//   afterMedia draws something after generated media has downloaded
 
 import { ENGINES, EMBED_ENGINES, shared, promptCache } from "./fields.js";
 import { observability } from "./screens/observability.js";
@@ -21,6 +22,9 @@ import { costTable, offerGrantKey, offerUserToken } from "./screens/access.js";
 import { routeResult } from "./screens/route.js";
 import { classification } from "./screens/classification.js";
 import { related } from "./screens/related.js";
+import { transcription } from "./screens/transcription.js";
+import { offerRoundTrip, speechCapabilities } from "./screens/speech.js";
+import { voiceSuggestions, formatSuggestions } from "./voice.js";
 
 export const GROUPS = [
   { id: "text", label: "Text" },
@@ -432,15 +436,62 @@ export const ENDPOINTS = [
     media: "speech",
     fields: [
       { name: "text", type: "textarea", value: "The quick brown fox jumps over the lazy dog." },
-      { name: "voice_id", type: "text", value: "", optional: true, hint: "from the voices tab" },
-      { name: "audio_format", type: "text", value: "mp3_24000", optional: true },
+      { name: "voice_id", type: "text", value: "", optional: true, suggest: voiceSuggestions, hint: "suggestions from GET /v1/voices" },
+      { name: "audio_format", type: "text", value: "mp3_24000", optional: true, suggest: formatSuggestions },
       { name: "speaking_rate", type: "number", value: "1.0", optional: true },
       { name: "emotion_prompt", type: "text", value: "", optional: true, more: true, hint: "refused with 400 where the engine has no emotion control" },
       { name: "use_ssml", type: "checkbox", value: false, more: true, hint: "refused where the engine reports no SSML" },
     ],
+    afterMedia: offerRoundTrip,
     note:
       "The clip is stored like a generated image and fetched with the same " +
-      "progress bar, then plays inline.",
+      "progress bar, then plays inline. Transcribe it back to see how much " +
+      "of the text survives a trip through two engines.",
+  },
+  {
+    id: "transcription-engines",
+    group: "voice",
+    label: "GET /v1/transcriptions/engines",
+    method: "GET",
+    profile: true,
+    path: () => "/v1/transcriptions/engines",
+    fields: [],
+    note:
+      "Every engine that transcribes, in the order the gateway tries them, " +
+      "and which this caller has keys for. Under a model profile, an engine " +
+      "the profile has no key for is not available.",
+  },
+  {
+    id: "transcriptions",
+    group: "voice",
+    label: "POST /v1/transcriptions",
+    method: "POST",
+    tags: true,
+    profile: true,
+    screen: transcription,
+  },
+  {
+    id: "s2s-capabilities",
+    group: "voice",
+    label: "GET /v1/speech-to-speech/capabilities",
+    method: "GET",
+    profile: true,
+    path: (v) => {
+      const q = new URLSearchParams();
+      if (v.engine) q.set("engine", v.engine);
+      if (v.model) q.set("model", v.model);
+      return `/v1/speech-to-speech/capabilities${q.toString() ? `?${q}` : ""}`;
+    },
+    after: speechCapabilities,
+    fields: [
+      { name: "engine", type: "engine", options: ["nova-sonic", "openai-realtime"], value: "", optional: true, pathOnly: true, hint: "omit for the deployment's" },
+      { name: "model", type: "text", value: "", optional: true, pathOnly: true, placeholder: "gpt-realtime-2.1 for openai-realtime" },
+    ],
+    note:
+      "Voices, sample rates, and features of a speech-to-speech model, read " +
+      "from the library with no provider call and no credentials. Name the " +
+      "model with the engine: gateway 1.45.1 reports the deployment's own " +
+      "model when only the engine is given.",
   },
 
   // --- Spend ---------------------------------------------------------------
