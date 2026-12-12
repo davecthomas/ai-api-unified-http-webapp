@@ -25,6 +25,7 @@
   <img alt="Tailwind CSS 4" src="https://img.shields.io/badge/Tailwind%20CSS-4-06b6d4?logo=tailwindcss&logoColor=white">
   <img alt="shadcn/ui on Radix" src="https://img.shields.io/badge/shadcn%2Fui-Radix-111111?logo=shadcnui&logoColor=white">
   <img alt="Works on phones, tablets, and desktops" src="https://img.shields.io/badge/layout-phone%20%C2%B7%20tablet%20%C2%B7%20desktop-22c55e">
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-64748b"></a>
 </p>
 
 <p align="center">
@@ -680,3 +681,8 @@ Adding an endpoint means adding an entry to `ENDPOINTS` in
 `src/endpoints/meta.ts`. The registry test fails if either is missing.
 
 Adding a shadcn/ui component: `npx shadcn@latest add <name>`.
+
+## License
+
+MIT, the same as [ai-api-unified](https://github.com/davecthomas/ai-api-unified).
+See [LICENSE](LICENSE).
