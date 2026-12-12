@@ -1,10 +1,12 @@
-# This project has no build step and no dependencies, so most of what a
-# .gitignore usually covers does not exist here. What remains is editor and OS
-# noise, plus anything carrying a real API key.
+# Dependencies and build output
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
 
-# Local configuration. The page takes its base URL and key from the query
-# string, so nothing here is required — but a scratch file holding a real key
-# must never be committed.
+# Local configuration. The console takes its base URL from the query string
+# and its keys from its own Connection dialog, so nothing here is required,
+# but a scratch file holding a real key must never be committed.
 .env
 .env.*
 *.local
@@ -15,17 +17,12 @@
 *.swp
 .DS_Store
 
-# Python's static server leaves nothing behind, but __pycache__ appears if
-# anything is ever scripted here.
-__pycache__/
-*.py[cod]
-
 # Screenshots and scratch output from manual testing
 *.png
 *.jpg
 *.gif
 scratch/
 
-# ...except the console's own pictures: the classification cases ship with
-# the sample console's original images, served from src/assets/.
-!src/assets/**/*.png
+# ...except the console's own pictures: the classification cases and the
+# sample pictures for vision and speech-to-speech, served from public/assets/.
+!public/assets/**/*.png

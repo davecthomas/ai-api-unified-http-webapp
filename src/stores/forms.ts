@@ -1,0 +1,81 @@
+// What each endpoint's form holds, kept per endpoint so switching tabs and
+// back keeps your edits, and a value typed on one tab never leaks into
+// another tab with a field of the same name.
+
+import { create } from "zustand";
+import type { EndpointSpec, FieldSpec, FileData, Values } from "@/endpoints/types";
+
+/** A field's raw value as the control holds it. */
+export type Raw = string | boolean | FileData[] | null;
+
+interface FormsState {
+  forms: Record<string, Record<string, Raw>>;
+  setValue: (endpoint: string, name: string, value: Raw) => void;
+  setValues: (endpoint: string, values: Record<string, Raw>) => void;
+  resetForm: (endpoint: string) => void;
+}
+
+export const useForms = create<FormsState>((set) => ({
+  forms: {},
+  setValue: (endpoint, name, value) => set((s) => ({ forms: { ...s.forms, [endpoint]: { ...s.forms[endpoint], [name]: value } } })),
+  setValues: (endpoint, values) => set((s) => ({ forms: { ...s.forms, [endpoint]: { ...s.forms[endpoint], ...values } } })),
+  resetForm: (endpoint) =>
+    set((s) => {
+      const forms = { ...s.forms };
+      delete forms[endpoint];
+      return { forms };
+    }),
+}));
+
+export function initial(field: FieldSpec): Raw {
+  if (field.type === "checkbox") return Boolean(field.value);
+  if (field.type === "file") return [];
+  if (field.value === null || field.value === undefined) return "";
+  return typeof field.value === "object" ? JSON.stringify(field.value, null, 2) : String(field.value);
+}
+
+export function rawOf(endpoint: EndpointSpec, field: FieldSpec): Raw {
+  const held = useForms.getState().forms[endpoint.id];
+  return held && Object.hasOwn(held, field.name) ? held[field.name] : initial(field);
+}
+
+// Raw control values as a request reads them: empty text is null, numbers are
+// numbers, lines are a list, JSON stays a string until the body is built.
+export function read(field: FieldSpec, raw: Raw): unknown {
+  switch (field.type) {
+    case "file": {
+      const files = (raw as FileData[]) || [];
+      return field.multiple ? files : (files[0] ?? null);
+    }
+    case "checkbox":
+      return Boolean(raw);
+    case "lines":
+      return String(raw ?? "")
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean);
+    case "number":
+      return raw === "" || raw === null ? null : Number(raw);
+    default: {
+      const text = String(raw ?? "");
+      return text.trim() === "" ? null : text;
+    }
+  }
+}
+
+export function readValues(endpoint: EndpointSpec): Values {
+  const values: Values = {};
+  for (const field of endpoint.fields || []) values[field.name] = read(field, rawOf(endpoint, field));
+  return values;
+}
+
+/** One declared field's raw value and its setter, from the per-endpoint store. */
+export function useField(endpoint: EndpointSpec, name: string): [Raw, (value: Raw) => void] {
+  const field = (endpoint.fields || []).find((f) => f.name === name) as FieldSpec;
+  const held = useForms((s) => {
+    const form = s.forms[endpoint.id];
+    return form && Object.hasOwn(form, name) ? form[name] : undefined;
+  });
+  const setValue = useForms((s) => s.setValue);
+  return [held === undefined ? rawOf(endpoint, field) : held, (value) => setValue(endpoint.id, name, value)];
+}
