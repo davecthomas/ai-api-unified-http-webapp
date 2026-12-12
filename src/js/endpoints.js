@@ -23,6 +23,7 @@ import { routeResult } from "./screens/route.js";
 import { classification } from "./screens/classification.js";
 import { related } from "./screens/related.js";
 import { transcription } from "./screens/transcription.js";
+import { speechToSpeech } from "./screens/speech-to-speech.js";
 import { offerRoundTrip, speechCapabilities } from "./screens/speech.js";
 import { voiceSuggestions, formatSuggestions } from "./voice.js";
 
@@ -492,6 +493,14 @@ export const ENDPOINTS = [
       "from the library with no provider call and no credentials. Name the " +
       "model with the engine: gateway 1.45.1 reports the deployment's own " +
       "model when only the engine is given.",
+  },
+  {
+    id: "speech-to-speech",
+    group: "voice",
+    label: "WS /v1/speech-to-speech",
+    method: "WS",
+    tags: true,
+    screen: speechToSpeech,
   },
 
   // --- Spend ---------------------------------------------------------------

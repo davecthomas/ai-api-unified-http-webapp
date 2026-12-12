@@ -1,4 +1,4 @@
-# ai-api-unified-http-webapp 1.9.0
+# ai-api-unified-http-webapp 1.10.0
 
 Browser console for
 [ai-api-unified-http](https://github.com/davecthomas/ai-api-unified-http). One
@@ -128,6 +128,7 @@ a reload lands where you were and `#conversation` links straight to it.
 | | `GET /v1/transcriptions/engines` | Engines that transcribe, and which this caller has keys for |
 | | `POST /v1/transcriptions` | Speech to text from the microphone or a file, falling back across engines |
 | | `GET /v1/speech-to-speech/capabilities` | A speech-to-speech model's voices, rates, and features |
+| | `WS /v1/speech-to-speech` | A live spoken conversation with Nova Sonic or OpenAI Realtime |
 | Spend | Observability | Calls, errors, tokens, and spend by customer and project, from the page's own record |
 | | `GET /v1/costs/summary` | The gateway's spend rollups by user, team, project, key, or model |
 | Access | `POST /v1/run-grants` | Issue a run grant; then make turns with its key |
@@ -303,6 +304,30 @@ heard it and any that failed first. The audio travels base64 in JSON, so it
 counts against the gateway's general 1 MiB request limit: a minute of speech
 fits.
 
+**Live speech to speech.** The `WS /v1/speech-to-speech` tab holds a spoken
+conversation the way the sample console does, through the gateway: pick
+Nova Sonic or OpenAI Realtime, a voice and a turn-detection mode from the
+model's capabilities, and press *Start talking*. An AudioWorklet
+(`src/js/pcm-worklet.js`) resamples the microphone to 16 kHz 16-bit PCM and
+sends a 32 ms frame at a time for the whole session, silence included, since
+Nova's reply runs on a clock the input audio drives. The reply comes back as
+24 kHz PCM, scheduled gap-free, and dropped at once on `interrupted`. Both
+sides' words appear as they are spoken, with tool calls (the page answers
+`get_current_time`) and a running line of tokens and cost.
+
+- The **echo guard** sends silence while the model talks and half a second
+  after, so through speakers it does not hear itself. With headphones, turn
+  it off to talk over the model.
+- **Mute** sends silence too, never nothing, so the session keeps its clock.
+- **Type** to the model mid-session; in manual turn detection, *I'm done
+  speaking* sends `turn.end`.
+- A browser cannot set headers on a WebSocket, so the key or user token goes
+  in `session.start`'s `authorization` field, with the tags from *Acting as*.
+  A run grant opens no socket. The page's origin must be in the gateway's
+  `HTTP_CORS_ORIGINS` (the default covers `localhost:3000`).
+- Each session is one cost event when it closes, tagged with the customer
+  and project and with `speech_session_id`, and one line in Observability.
+
 **Difficulty routing, classify only.** The route tab sends a router document
 and a prompt to `POST /v1/route`, and the answer names the tier, how it was
 chosen, the classifier's confidence, and the tier's candidates, without
@@ -410,6 +435,8 @@ no-cache`, so a reload never mixes an old module with a new one.
 | `src/js/voice.js` | The voice catalogue, the microphone recorder, one transcription call |
 | `src/js/screens/transcription.js` | Speech to text from the microphone or a file |
 | `src/js/screens/speech.js` | The round trip; the speech-to-speech voice table |
+| `src/js/screens/speech-to-speech.js` | The live speech-to-speech session |
+| `src/js/pcm-worklet.js` | Microphone capture and resampling, on the audio thread |
 | `src/assets/` | The sample console's original pictures |
 
 Adding an endpoint means adding an entry to `ENDPOINTS` in
