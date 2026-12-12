@@ -14,13 +14,15 @@ import * as pane from "../response.js";
 import { EMBED_ENGINES } from "../fields.js";
 
 const PREFIX = "rr";
+const COUNT = 5;
 
 const WRITER = {
   type: "object",
   properties: {
-    // No minItems or maxItems: Anthropic's structured output accepts only 0
-    // or 1 for them, so the count is asked for in words and trimmed here.
-    sentences: { type: "array", items: { type: "string" } },
+    // Exactly five. From gateway 1.45.3 (library 4.11.1) Claude takes these
+    // bounds, but as guidance in the field's description rather than a
+    // constraint, so the count is checked below and never trusted.
+    sentences: { type: "array", items: { type: "string" }, minItems: COUNT, maxItems: COUNT },
   },
   required: ["sentences"],
   additionalProperties: false,
@@ -82,8 +84,13 @@ export function related(container, { endpoint }) {
       const writer = { engine: v.writer_engine, prompt: v.phrase, system_prompt: SYSTEM, response_schema: WRITER, thinking: "off" };
       if (v.writer_model) writer.model = v.writer_model;
       const written = await call("/v1/structured", writer);
-      const sentences = ((written.data && written.data.sentences) || []).slice(0, 5);
+      const wrote = (written.data && written.data.sentences) || [];
+      const sentences = wrote.slice(0, COUNT);
       if (!sentences.length) throw new Error(`the writer gave no sentences (finish ${written.finish_reason})`);
+      const miscount = wrote.length === COUNT ? null :
+        `The schema asked for exactly ${COUNT} sentences and ${written.engine} wrote ${wrote.length}` +
+        (wrote.length > COUNT ? `; the first ${COUNT} are ranked. ` : ". ") +
+        "Claude reads minItems and maxItems as guidance, not a constraint, so check counts yourself.";
 
       pane.write("muted", `2/2 embedding the phrase and ${sentences.length} sentences…`, "");
       const embed = { engine: v.embedding_engine, inputs: [v.phrase, ...sentences] };
@@ -112,11 +119,12 @@ export function related(container, { endpoint }) {
             "is the embedding's opinion of which is which. Scores cluster high on some models: " +
             "the order matters more than the absolute value.",
         }),
+        miscount ? h("p", { class: "note warn", text: miscount }) : null,
       );
       pane.write(
         "ok",
         `ranked in ${Math.round(performance.now() - started)} ms · writing cost ${usd(written.usd_cost) || "$0"}`,
-        JSON.stringify({ sentences, writer: { engine: written.engine, model: written.model, usd_cost: written.usd_cost } }, null, 2),
+        JSON.stringify({ sentences, asked: COUNT, written: wrote.length, writer: { engine: written.engine, model: written.model, usd_cost: written.usd_cost } }, null, 2),
       );
       pane.chips(written);
     } catch (error) {
@@ -178,7 +186,7 @@ export function related(container, { endpoint }) {
     h("div", { class: "actions" }, compare),
     h("p", {
       class: "note",
-      text: "The sample console also embeds pictures (Multimodal); gateway 1.45.2's embeddings route takes text only.",
+      text: "The sample console also embeds pictures (Multimodal); gateway 1.45.3's embeddings route takes text only.",
     }),
   );
 }

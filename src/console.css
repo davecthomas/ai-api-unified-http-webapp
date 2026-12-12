@@ -616,3 +616,12 @@ p.heard {
   gap: 0.25rem 1rem;
   margin-bottom: 0.75rem;
 }
+
+/* A picture shown to the speech-to-speech model, in its transcript. */
+.s2s-picture {
+  display: block;
+  max-width: 10rem;
+  max-height: 8rem;
+  border-radius: 0.25rem;
+  margin-bottom: 0.25rem;
+}

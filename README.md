@@ -1,10 +1,10 @@
-# ai-api-unified-http-webapp 1.14.0
+# ai-api-unified-http-webapp 1.15.0
 
 Browser console for
 [ai-api-unified-http](https://github.com/davecthomas/ai-api-unified-http). One
 tab per endpoint, grouped by capability, every field editable, so the service
 can be exercised by hand without curl. Brought up to date with gateway
-**1.45.2** (library 4.11.0); the page reads the version of whatever it is
+**1.45.3** (library 4.11.1); the page reads the version of whatever it is
 pointed at and flags an older one.
 
 Plain HTML and JavaScript modules with no build step and no framework. Styling comes
@@ -128,7 +128,7 @@ a reload lands where you were and `#conversation` links straight to it.
 | | `GET /v1/transcriptions/engines` | Engines that transcribe, and which this caller has keys for |
 | | `POST /v1/transcriptions` | Speech to text from the microphone or a file, falling back across engines |
 | | `GET /v1/speech-to-speech/capabilities` | A speech-to-speech model's voices, rates, and features |
-| | `WS /v1/speech-to-speech` | A live spoken conversation with Nova Sonic or OpenAI Realtime |
+| | `WS /v1/speech-to-speech` | A live spoken conversation with Nova Sonic or OpenAI Realtime, with pictures and carried-over history |
 | OpenAI-compatible | `POST /openai/v1/chat/completions` | OpenAI's chat shape, streamed or not, with files, tools, and `auto` |
 | | `POST /openai/v1/responses` | OpenAI's Responses API, streamed as its named events |
 | | `POST /openai/v1/embeddings` | OpenAI's embeddings shape, float or base64 |
@@ -285,7 +285,7 @@ and OpenAI the same question, side by side, and counts the inputs they agree
 on. Type your own text to ask the case's question about it.
 
 The library's dedicated classifier engines (Gemini Decisions, OpenAI
-Decisions, Jev) report calibrated probabilities, but gateway 1.45.2 uses them
+Decisions, Jev) report calibrated probabilities, but gateway 1.45.3 uses them
 only inside routing and guardrails, with no route of their own, so these are
 hard answers from chat models and the tab says so. Pictures go to the model
 directly as media parts, where the sample describes them first because its
@@ -295,11 +295,14 @@ classifier engines read only text.
 to it to different degrees (as a list, through `/v1/structured`), one
 `POST /v1/embeddings` embeds the phrase and all five, and the page ranks them
 by cosine similarity, with a bar each. It is a hands-on view of what
-embedding distance measures.
+embedding distance measures. The writer's schema asks for exactly five
+(`minItems` and `maxItems`), which Claude accepts from gateway 1.45.3 but
+reads as guidance rather than a rule, so the page counts what came back and
+says so in a note when it is not five.
 
 *Compare two texts*, below it, embeds a pair in one call and shows their
 cosine similarity, the sample's similarity pair. The sample also embeds
-pictures; gateway 1.45.2's embeddings route takes text only.
+pictures; gateway 1.45.3's embeddings route takes text only.
 
 **Examples.** The structured tab has the sample's two examples, contact
 extraction and a trip plan, beside the default: one click fills the prompt
@@ -337,6 +340,19 @@ sides' words appear as they are spoken, with tool calls (the page answers
 - **Mute** sends silence too, never nothing, so the session keeps its clock.
 - **Type** to the model mid-session; in manual turn detection, *I'm done
   speaking* sends `turn.end`.
+- **Show the model a picture** (where the capabilities say
+  `supports_image_input`, as OpenAI Realtime does): a file, or one of the
+  sample's pictures, sent as an `image` frame and scaled to fit 1024 px.
+  Then ask about it aloud or by typing.
+- **Continue the last session** sends what the last one said, typed and
+  spoken, as `history` in `session.start`, even into the other engine.
+- **More** holds `context_overflow` (truncate or error, from the model's
+  `context_overflow_modes`), `max_output_tokens`, and `temperature` and
+  `top_p`, which are off for a model that takes no sampling parameters.
+- Pick an engine and leave the model empty for that engine's default; from
+  gateway 1.45.3 it no longer borrows the deployment's other model.
+- The running line adds image tokens, cached input, and transcribed seconds
+  when the usage frames carry them.
 - A browser cannot set headers on a WebSocket, so the key or user token goes
   in `session.start`'s `authorization` field, with the tags from *Acting as*.
   A run grant opens no socket. The page's origin must be in the gateway's
@@ -354,7 +370,10 @@ to `response.completed`; the page counts each frame type and shows the
 outcome that rode on the last one. The Acting-as tags go as OpenAI
 `metadata`, which the gateway turns into tags. Under every answer, *The same
 call from the OpenAI Python SDK* prints the request as SDK code, attribution
-headers included.
+headers included. Behind *More options* are the sampling and tool fields the
+gateway passes on: `top_p`, `stop`, and `seed` on chat, `temperature` and
+`top_p` on Responses, `tool_choice` on both (a word, or a function's name),
+and Responses' `safety_identifier`.
 
 **The response cache.** `GET /v1/admin/cache`, with the admin key, draws the
 cache as two tables: hits, misses, hit rate, and dollars saved per operation,

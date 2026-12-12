@@ -47,6 +47,16 @@ function userContent(text, files) {
   return parts;
 }
 
+// tool_choice as a word (auto, none, required) or a function's name, in each
+// route's own shape for a named function.
+function toolChoice(value, kind) {
+  if (!value) return undefined;
+  if (["auto", "none", "required"].includes(value)) return value;
+  return kind === "chat" ? { type: "function", function: { name: value } } : { type: "function", name: value };
+}
+
+const given = (x) => x !== null && x !== undefined && x !== "";
+
 export function buildChat(values, body) {
   const messages = [];
   if (values.system) messages.push({ role: "system", content: values.system });
@@ -57,11 +67,15 @@ export function buildChat(values, body) {
     if (values.include_usage) out.stream_options = { include_usage: true };
   }
   if (values.max_completion_tokens) out.max_completion_tokens = values.max_completion_tokens;
-  if (values.temperature !== null && values.temperature !== undefined) out.temperature = values.temperature;
+  if (given(values.temperature)) out.temperature = values.temperature;
+  if (given(values.top_p)) out.top_p = values.top_p;
+  if (values.stop) out.stop = values.stop;
+  if (given(values.seed)) out.seed = values.seed;
   if (values.reasoning_effort) out.reasoning_effort = values.reasoning_effort;
   if (values.include_reasoning) out.include_reasoning = true;
   if (body.response_format) out.response_format = body.response_format;
   if (body.tools) out.tools = body.tools;
+  if (values.tool_choice) out.tool_choice = toolChoice(values.tool_choice, "chat");
   if (values.user) out.user = values.user;
   return out;
 }
@@ -71,6 +85,8 @@ export function buildResponses(values, body) {
   if (values.instructions) out.instructions = values.instructions;
   if (values.stream) out.stream = true;
   if (values.max_output_tokens) out.max_output_tokens = values.max_output_tokens;
+  if (given(values.temperature)) out.temperature = values.temperature;
+  if (given(values.top_p)) out.top_p = values.top_p;
   if (values.reasoning_effort || values.reasoning_summary) {
     out.reasoning = {};
     if (values.reasoning_effort) out.reasoning.effort = values.reasoning_effort;
@@ -78,6 +94,8 @@ export function buildResponses(values, body) {
   }
   if (body.text_format) out.text = { format: body.text_format };
   if (body.tools) out.tools = body.tools;
+  if (values.tool_choice) out.tool_choice = toolChoice(values.tool_choice, "responses");
+  if (values.safety_identifier) out.safety_identifier = values.safety_identifier;
   return out;
 }
 

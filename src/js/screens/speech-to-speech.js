@@ -12,6 +12,11 @@
 // The echo guard sends silence while the reply plays (and half a second
 // after), so through speakers the model does not hear itself and interrupt.
 // With headphones, turn it off to talk over the model.
+//
+// A session can be shown a picture (an `image` frame, where the model's
+// capabilities say supports_image_input), carry the last session's exchanges
+// in as `history`, and choose what happens when the conversation outgrows the
+// model's context (`context_overflow`). Gateway 1.43.0 and 1.44.0 added these.
 
 import { h, usd } from "../dom.js";
 import * as connection from "../connection.js";
@@ -19,6 +24,7 @@ import * as context from "../context.js";
 import * as ledger from "../ledger.js";
 import * as pane from "../response.js";
 import * as tools from "../tools.js";
+import { blobToBase64 } from "../voice.js";
 
 const PREFIX = "ss";
 const IN_RATE = 16000;
@@ -37,6 +43,46 @@ const END_REASONS = {
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
 let live = null; // the one open session, kept across re-renders of the tab
+let lastHistory = []; // the last session's exchanges, for "continue"
+
+// Pictures from the classification cases, so a session can be shown one
+// without a file to hand.
+const SAMPLE_PICTURES = [
+  ["sunset_mountains.png", "a sunset over mountains"],
+  ["red_circle_blue_square.png", "a red circle and a blue square"],
+  ["classify/light_red.png", "a red traffic light"],
+  ["classify/gauge_half.png", "a gauge at half"],
+  ["classify/chart_volatile.png", "a volatile chart"],
+];
+const MAX_SIDE = 1024; // pictures are scaled to fit, which also caps their tokens
+const KEEP_BYTES = 1_000_000;
+
+// What a session said, as session.start's `history`: finished spoken or typed
+// exchanges, without notes or pictures.
+function historyOf(lines) {
+  return lines
+    .filter((line) => !line.note && !line.image && line.final && line.text && line.text.trim())
+    .map((line) => ({ role: line.role, text: line.text.trim() }));
+}
+
+// A picture as the image frame takes it: small ones as they are, large ones
+// redrawn to fit MAX_SIDE as JPEG.
+async function prepareImage(blob) {
+  const kept = ["image/png", "image/jpeg", "image/webp", "image/gif"];
+  const bitmap = await createImageBitmap(blob);
+  const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+  if (scale === 1 && blob.size <= KEEP_BYTES && kept.includes(blob.type)) {
+    bitmap.close();
+    return { blob, mime: blob.type };
+  }
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  const out = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
+  return { blob: out, mime: "image/jpeg" };
+}
 
 // --- One session -------------------------------------------------------------
 
@@ -105,6 +151,11 @@ class Session {
     if (o.voice_id) start.voice_id = o.voice_id;
     if (o.turn_detection) start.turn_detection = o.turn_detection;
     if (o.sensitivity) start.turn_detection_sensitivity = o.sensitivity;
+    if (o.context_overflow) start.context_overflow = o.context_overflow;
+    if (o.max_output_tokens) start.max_output_tokens = o.max_output_tokens;
+    if (o.temperature !== null && o.temperature !== undefined) start.temperature = o.temperature;
+    if (o.top_p !== null && o.top_p !== undefined) start.top_p = o.top_p;
+    if (o.history && o.history.length) start.history = o.history;
     if (o.time_tool) {
       const tool = tools.TOOLS.find((t) => t.name === "get_current_time");
       start.tools = [{ name: tool.name, description: tool.description, input_schema: tool.input_schema }];
@@ -172,7 +223,9 @@ class Session {
         this.info = frame;
         this.started = performance.now();
         this.status = "listening";
-        this.note(`${frame.engine} · ${frame.model} · voice ${frame.voice_id} · turn detection ${frame.turn_detection || "default"} · limit ${clock(frame.max_session_seconds)} · session ${frame.session_id}`);
+        this.note(`${frame.engine} · ${frame.model} · voice ${frame.voice_id} · turn detection ${frame.turn_detection || "default"}` +
+          `${frame.context_overflow ? ` · on overflow ${frame.context_overflow}` : ""} · limit ${clock(frame.max_session_seconds)} · session ${frame.session_id}`);
+        if (this.options.history && this.options.history.length) this.note(`continuing from ${this.options.history.length} earlier exchanges`);
         break;
       case "transcript":
         this.transcript(frame);
@@ -252,6 +305,14 @@ class Session {
     this.ui.transcript();
   }
 
+  showImage(data, mime, label, url) {
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
+    this.ws.send(JSON.stringify({ type: "image", data, mime_type: mime }));
+    this.lines.push({ role: "user", image: url, text: label, final: true });
+    this.lastUserActivity = performance.now();
+    this.ui.transcript();
+  }
+
   endTurn() {
     if (this.ws && this.ws.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ type: "turn.end" }));
   }
@@ -276,6 +337,8 @@ class Session {
       else if (event.code !== 1000) this.note(`socket closed ${event.code}${event.reason ? `: ${event.reason}` : ""}`, "error");
     }
     this.teardown();
+    const said = historyOf(this.lines);
+    if (said.length) lastHistory = [...(this.options.history || []), ...said];
     this.record(event.code);
     this.ui.transcript();
     this.ui.status();
@@ -305,7 +368,7 @@ class Session {
       engine: this.info && this.info.engine,
       model: this.info && this.info.model,
       usd_cost: this.usage && this.usage.usd_cost,
-      tokens: this.usage ? (this.usage.input_speech_tokens || 0) + (this.usage.output_speech_tokens || 0) + (this.usage.input_text_tokens || 0) + (this.usage.output_text_tokens || 0) : null,
+      tokens: this.usage ? ["input_speech_tokens", "output_speech_tokens", "input_text_tokens", "output_text_tokens", "input_image_tokens"].reduce((n, k) => n + (this.usage[k] || 0), 0) : null,
       error: code === 1000 ? null : `closed ${code}`,
     });
   }
@@ -333,7 +396,13 @@ class Session {
     }
     const u = this.usage;
     if (u) {
-      parts.push(`speech tokens in ${(u.input_speech_tokens || 0).toLocaleString()} out ${(u.output_speech_tokens || 0).toLocaleString()} · text in ${(u.input_text_tokens || 0).toLocaleString()} out ${(u.output_text_tokens || 0).toLocaleString()}`);
+      const n = (x) => (x || 0).toLocaleString();
+      parts.push(`speech tokens in ${n(u.input_speech_tokens)} out ${n(u.output_speech_tokens)} · text in ${n(u.input_text_tokens)} out ${n(u.output_text_tokens)}`);
+      // Gateway 1.44.0: image tokens, cached input, and transcribed seconds.
+      if (u.input_image_tokens) parts.push(`image in ${n(u.input_image_tokens)}`);
+      const cached = (u.cached_input_speech_tokens || 0) + (u.cached_input_text_tokens || 0) + (u.cached_input_image_tokens || 0);
+      if (cached) parts.push(`cached in ${n(cached)}`);
+      if (u.transcription_audio_seconds) parts.push(`transcribed ${Number(u.transcription_audio_seconds).toFixed(1)} s`);
       if (u.usd_cost !== null && u.usd_cost !== undefined) parts.push(usd(u.usd_cost) || "$0");
     }
     return parts.join("  ·  ");
@@ -371,7 +440,18 @@ export function speechToSpeech(container) {
   const turn = h("select", { id: id("turn") }, h("option", { value: "", text: "(the model's default)" }));
   const sensitivity = h("select", { id: id("sensitivity") },
     ...[["", "(the model's default)"], ["high", "high"], ["medium", "medium"], ["low", "low"]].map(([v, t]) => h("option", { value: v, text: t })));
+  const overflow = h("select", { id: id("overflow") }, h("option", { value: "", text: "(the model's default)" }));
+  const maxTokens = h("input", { id: id("max_tokens"), type: "number", min: 1, step: 1, placeholder: "the model's" });
+  const temperature = h("input", { id: id("temperature"), type: "number", min: 0, max: 1, step: 0.1, placeholder: "the model's" });
+  const topP = h("input", { id: id("top_p"), type: "number", min: 0.05, max: 1, step: 0.05, placeholder: "the model's" });
   const system = h("textarea", { id: id("system"), rows: 2, text: DEFAULT_SYSTEM });
+  const carry = h("input", { id: id("continue"), type: "checkbox", role: "switch" });
+  const carryLabel = h("label", {}, carry, " continue the last session");
+  const fileInput = h("input", { type: "file", accept: "image/*", hidden: true });
+  const picture = h("select", { id: id("picture"), disabled: true },
+    h("option", { value: "", text: "Show the model a picture…" }),
+    h("option", { value: "file", text: "a file from this computer…" }),
+    ...SAMPLE_PICTURES.map(([file, label]) => h("option", { value: file, text: label })));
   const timeTool = h("input", { id: id("time_tool"), type: "checkbox", role: "switch", checked: true });
   const mute = h("input", { id: id("mute"), type: "checkbox", role: "switch" });
   const echo = h("input", { id: id("echo"), type: "checkbox", role: "switch", checked: true });
@@ -385,6 +465,18 @@ export function speechToSpeech(container) {
   const typed = h("input", { type: "text", placeholder: "or type to the model mid-session, then Enter", disabled: true });
 
   let caps = null;
+  const sampling = [maxTokens, temperature, topP];
+  function pictureAllowed() {
+    const c = live && live.status !== "ended" ? live.caps : null;
+    picture.disabled = !(c && c.supports_image_input);
+    picture.title = picture.disabled ? (live && live.status !== "ended" ? "this model takes no pictures" : "start a session first") : "";
+  }
+  function carryAllowed() {
+    const ok = lastHistory.length > 0 && !(caps && caps.supports_history === false);
+    carry.disabled = !ok;
+    if (!ok) carry.checked = false;
+    carryLabel.title = lastHistory.length ? `${lastHistory.length} exchanges from the last session` : "no earlier session yet";
+  }
   async function loadCapabilities() {
     caps = await capabilities(engine.value, model.value.trim());
     const voiceWas = voice.value;
@@ -398,6 +490,18 @@ export function speechToSpeech(container) {
       voice.append(h("option", { value: v.voice_id, text: `${v.voice_id} · ${v.locale}${v.gender ? ` · ${v.gender}` : ""}${v.polyglot ? " · every language" : ""}` }));
     }
     if ([...voice.options].some((o) => o.value === voiceWas)) voice.value = voiceWas;
+    const overflowWas = overflow.value;
+    overflow.replaceChildren(h("option", { value: "", text: (caps.context_overflow_modes || []).length ? "(the model's default)" : "(not offered)" }));
+    for (const mode of caps.context_overflow_modes || []) {
+      overflow.append(h("option", { value: mode, text: { truncate: "truncate · drop the oldest turns", error: "error · end the session" }[mode] || mode }));
+    }
+    overflow.disabled = !(caps.context_overflow_modes || []).length;
+    if ([...overflow.options].some((o) => o.value === overflowWas)) overflow.value = overflowWas;
+    for (const input of [temperature, topP]) {
+      input.disabled = caps.supports_sampling_parameters === false;
+      input.title = input.disabled ? "this model takes no sampling parameters" : "";
+    }
+    carryAllowed();
     for (const mode of caps.turn_detection_modes || []) {
       turn.append(h("option", { value: mode, text: { server: "server · voice activity", semantic: "semantic · the model judges when you are done", manual: "manual · push to talk" }[mode] || mode }));
     }
@@ -405,11 +509,15 @@ export function speechToSpeech(container) {
       `${caps.engine} · ${caps.model}: ${caps.voices.length} voices, sessions up to ${clock(caps.max_session_seconds || 0)}` +
       (caps.idle_timeout_seconds ? `, ends after ${caps.idle_timeout_seconds} s without speech` : "") +
       (caps.supports_tool_use === false ? ", takes no tools" : "") +
-      (caps.supports_text_input ? ", takes typed text" : "") + ".";
+      (caps.supports_text_input ? ", takes typed text" : "") +
+      (caps.supports_image_input ? ", takes pictures" : "") +
+      (caps.supports_sampling_parameters === false ? ", no temperature or top p" : "") + ".";
   }
   engine.onchange = () => {
-    if (engine.value === "openai-realtime" && !model.value) model.value = "gpt-realtime-2.1";
+    // A model from the other engine would be refused; the engine's own
+    // default needs no name (gateway 1.45.3).
     if (engine.value === "nova-sonic" && model.value.startsWith("gpt-")) model.value = "";
+    if (engine.value === "openai-realtime" && model.value.startsWith("amazon.")) model.value = "";
     loadCapabilities();
   };
   model.onchange = loadCapabilities;
@@ -419,9 +527,13 @@ export function speechToSpeech(container) {
       if (!live) return;
       lines.replaceChildren(...live.lines.map((line) => line.note
         ? h("div", { class: `msg ${line.kind === "error" ? "error" : "note"}`, text: line.note })
-        : h("div", { class: `msg ${line.role === "user" ? "user" : "assistant"}${line.final ? "" : " preview"}` },
-          h("div", { text: line.text }),
-          line.typed ? h("small", { class: "note", text: "typed" }) : null)));
+        : line.image
+          ? h("div", { class: "msg user" },
+            h("img", { class: "s2s-picture", src: line.image, alt: line.text }),
+            h("small", { class: "note", text: `picture: ${line.text}` }))
+          : h("div", { class: `msg ${line.role === "user" ? "user" : "assistant"}${line.final ? "" : " preview"}` },
+            h("div", { text: line.text }),
+            line.typed ? h("small", { class: "note", text: "typed" }) : null)));
       lines.scrollTop = lines.scrollHeight;
     },
     status() {
@@ -433,6 +545,8 @@ export function speechToSpeech(container) {
       typed.disabled = true;
       turnButton.hidden = true;
       clearInterval(ui.ticker);
+      pictureAllowed();
+      carryAllowed();
       if (live && live.usage) pane.write("ok", `speech-to-speech session ${live.ended ? live.ended.reason : "closed"}`, JSON.stringify({ session_started: live.info, usage: live.usage, ended: live.ended && { reason: live.ended.reason } }, null, 2));
     },
   };
@@ -451,9 +565,15 @@ export function speechToSpeech(container) {
       voice_id: voice.value,
       turn_detection: turn.value,
       sensitivity: sensitivity.value,
+      context_overflow: overflow.disabled ? "" : overflow.value,
+      max_output_tokens: maxTokens.value ? Number(maxTokens.value) : null,
+      temperature: temperature.value && !temperature.disabled ? Number(temperature.value) : null,
+      top_p: topP.value && !topP.disabled ? Number(topP.value) : null,
+      history: carry.checked && !carry.disabled ? lastHistory : [],
       system_prompt: system.value.trim(),
       time_tool: timeTool.checked && !(caps && caps.supports_tool_use === false),
     }, ui);
+    live.caps = caps;
     live.muted = mute.checked;
     live.echoGuard = echo.checked;
     live.idleLimit = caps && caps.idle_timeout_seconds;
@@ -463,6 +583,7 @@ export function speechToSpeech(container) {
     try {
       await live.open();
       typed.disabled = false;
+      pictureAllowed();
       ui.ticker = setInterval(() => ui.status(), 1000);
     } catch (error) {
       live.note(`could not start: ${error}${String(error).includes("Permission") || String(error).includes("NotAllowed") ? " — allow the microphone for this page" : ""}`, "error");
@@ -471,6 +592,33 @@ export function speechToSpeech(container) {
       ui.status();
       ui.done();
     }
+  };
+  async function sendPicture(blob, label) {
+    if (!live || live.status === "ended") return;
+    try {
+      const { blob: ready, mime } = await prepareImage(blob);
+      live.showImage(await blobToBase64(ready), mime, label, URL.createObjectURL(ready));
+    } catch (error) {
+      live.note(`could not send the picture: ${error}`, "error");
+      ui.transcript();
+    }
+  }
+  picture.onchange = async () => {
+    const choice = picture.value;
+    picture.value = "";
+    if (choice === "file") {
+      fileInput.click();
+    } else if (choice) {
+      const label = (SAMPLE_PICTURES.find(([file]) => file === choice) || [choice, choice])[1];
+      const response = await fetch(new URL(`../../assets/${choice}`, import.meta.url));
+      if (response.ok) sendPicture(await response.blob(), label);
+      else if (live) { live.note(`could not load ${choice} (${response.status})`, "error"); ui.transcript(); }
+    }
+  };
+  fileInput.onchange = () => {
+    const file = fileInput.files && fileInput.files[0];
+    fileInput.value = "";
+    if (file) sendPicture(file, file.name);
   };
   stopButton.onclick = () => live && live.stop();
   turnButton.onclick = () => live && live.endTurn();
@@ -489,11 +637,20 @@ export function speechToSpeech(container) {
     capsLine,
     h("div", { class: "grid" }, field("voice", "voice", voice), field("turn", "turn detection", turn), field("sensitivity", "sensitivity", sensitivity)),
     field("system", "system prompt", system),
+    h("details", {},
+      h("summary", { text: "More: context overflow, sampling" }),
+      h("div", { class: "grid" },
+        field("overflow", "context overflow", overflow, "when the conversation outgrows the context"),
+        field("max_tokens", "max output tokens", maxTokens)),
+      h("div", { class: "grid" },
+        field("temperature", "temperature", temperature, "0 to 1"),
+        field("top_p", "top p", topP))),
     h("div", { class: "switches" },
       h("label", {}, timeTool, " get_current_time tool"),
+      carryLabel,
       h("label", {}, mute, " mute mic"),
       h("label", {}, echo, " echo guard")),
-    h("div", { class: "actions" }, startButton, stopButton, turnButton),
+    h("div", { class: "actions" }, startButton, stopButton, turnButton, picture, fileInput),
     status,
     lines,
     typed,
@@ -501,7 +658,9 @@ export function speechToSpeech(container) {
       class: "note",
       text:
         "The echo guard sends silence while the model talks, so through speakers it does not hear " +
-        "itself. With headphones, turn it off to interrupt by talking over it. The key goes in " +
+        "itself. With headphones, turn it off to interrupt by talking over it. A picture goes to " +
+        "the model as an image frame, scaled to fit 1024 px; ask about it aloud or by typing. " +
+        "Continue sends the last session's exchanges as history. The key goes in " +
         "session.start, since a browser cannot set headers on a WebSocket; tags from Acting as go " +
         "there too. Each session is one cost event when it closes.",
     }),
@@ -518,5 +677,6 @@ export function speechToSpeech(container) {
     ui.transcript();
     ui.status();
   }
-  loadCapabilities();
+  carryAllowed();
+  loadCapabilities().then(pictureAllowed);
 }
