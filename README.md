@@ -1,4 +1,4 @@
-# ai-api-unified-http-webapp 2.0.0
+# ai-api-unified-http-webapp 2.1.0
 
 Browser console for
 [ai-api-unified-http](https://github.com/davecthomas/ai-api-unified-http).
@@ -133,6 +133,34 @@ endpoint is kept in the URL hash, so a reload lands where you were and
   button; **Request**, what was sent; and **cURL**, the same request for a
   shell with the key left as `$KEY`.
 - Dark and light themes, toggled from the top bar.
+
+**Pick, don't type.** A field whose values the gateway or the console can
+know is a picker, labeled in words with its API name beside it in small type:
+
+- **Voices** are cards with each voice's name, gender, and accent, and a
+  play button that has the voice introduce itself (one short speech call,
+  recorded like any other). Audio formats are cards that say what each trades:
+  compressed, lossless, or uncompressed, and the sample rate.
+- **Models** are a searchable list from `GET /v1/models` for the engine
+  beside it, priced per million tokens, with deprecated models marked by
+  their shutdown date. Image, video, embedding, and speech-to-speech models
+  are named lists; picking a video or embedding model also sets its engine.
+- **Sizes, lengths, and levels** are buttons or described cards: image size
+  as Square, Landscape, Portrait (setting width and height), video length
+  and aspect ratio, image quality, thinking level, retry policy, prompt cache.
+- **Bounded numbers** are sliders: temperature, top P, speaking rate,
+  number of images. One-click values sit under token limits, timeouts,
+  spend limits, and lifetimes.
+- **IDs this console was handed** are offered back by what they are:
+  the clip you just synthesized, the batch you submitted (with its engine
+  and model), the run grant, the user token, the profile. Paste any other ID
+  and it is taken as typed.
+- **Long fields** start from templates: JSON schemas that bring their own
+  prompt, tool definitions, routers, batch rows, model profiles, and a row of
+  example prompts on every prompt box.
+- A control the deployment rules out says why. Where seeing the refusal is
+  the point, as with a speech emotion on an engine without emotion control,
+  the field stays open and warns instead.
 
 | Group | Screen | Endpoint |
 |---|---|---|
@@ -352,8 +380,10 @@ tabs have a button that has Claude Haiku write a fresh input for the tab, as
 the sample's screens do. It is an ordinary tagged, priced call, and it shows
 in Observability.
 
-**Voice, both directions.** The speech tab suggests voices and formats from
-`GET /v1/voices` as you type. After a clip plays, *Transcribe it back* sends it
+**Voice, both directions.** The speech tab offers the voices and audio formats
+from `GET /v1/voices` as cards, each voice with a sample to hear. The gateway
+does not yet let a request choose the speech model (HD or standard); the
+console will offer it when `GET /v1/voices` lists models. After a clip plays, *Transcribe it back* sends it
 to `POST /v1/transcriptions` and scores how many of the words came back, the
 sample console's speech-to-text round trip. The transcription tab records
 from the microphone (the browser's own `audio/webm;codecs=opus`, or
@@ -483,7 +513,7 @@ the console was last checked against.
 `1.0.0` marked the console covering the service's full v1 surface. `2.0.0`
 rebuilt it on React, TypeScript, and Vite with a sidebar layout. It covers the
 same endpoints, but it now needs Node to build and is no longer a folder of
-static files.
+static files. `2.1.0` turned typed fields into pickers.
 
 Bump **minor** when a screen or field is added, **patch** for fixes and copy
 changes, and **major** if the console stops working against a service version it
@@ -525,6 +555,13 @@ comparison) names a `screen` component instead. An endpoint whose answer is
 richer than JSON names an `after` renderer, which returns React nodes for the
 response pane.
 
+A field declares what it holds and where its values come from, never which
+widget draws it: `choices` (a fixed, described list), `source` (a live
+catalogue such as `voices` or `recent-batches`), `range`, `quick`, or
+`templates`. `FieldControl` picks the control: buttons for a few short
+choices, cards when each needs a line of explanation, a searchable list
+otherwise. A choice can carry `fills`, other fields of the form it sets.
+
 State lives in small Zustand stores, one per concern: the connection, *Acting
 as*, each endpoint's form values, the response pane, the ledger, and the UI.
 Code outside React reaches them through plain accessors (`connection.base()`,
@@ -538,17 +575,20 @@ deduplicated.
 | `src/endpoints/registry.ts` | Every endpoint's declaration, grouped by capability |
 | `src/endpoints/meta.ts` | Each endpoint's title, one-line summary, and route for the nav |
 | `src/endpoints/fields.ts` | Field declarations several endpoints share |
+| `src/endpoints/examples.ts` | Described choices the gateway does not publish (sizes, video and embedding models) and templates for long fields |
 | `src/components/app/` | Sidebar, top bar, command menu, dialogs, and shared building blocks (tables, stats, code blocks) |
-| `src/components/request/` | The generic form, its field controls, and the suggestion input |
+| `src/components/request/` | The generic form and the field control that picks a picker for each field |
+| `src/components/pickers/` | The pickers: searchable list, buttons, cards, voice cards, slider, one-click values, templates, and `useChoices`, which feeds them |
 | `src/components/response/` | The response pane: status, chips, JSON, request, cURL |
 | `src/components/ui/` | shadcn/ui primitives, generated and owned here |
-| `src/stores/` | Connection, *Acting as*, forms, response, ledger, UI |
+| `src/stores/` | Connection, *Acting as*, forms, response, ledger, recent IDs, UI |
 | `src/lib/runner.ts` | Sending a declared endpoint and routing its answer |
 | `src/lib/http.ts` | Credentials, attribution headers, tags, SSE reading, the ledger hook, cURL |
 | `src/lib/stream.ts` | Drawing the gateway's SSE streams as they arrive |
 | `src/lib/media.ts` | Artifact downloads with progress, images, video jobs, speech |
-| `src/lib/catalog.ts` | Model suggestions from `GET /v1/models` |
-| `src/lib/voice.ts` | The voice catalogue, the microphone recorder, one transcription call |
+| `src/lib/catalog.ts` | The model catalogue from `GET /v1/models` |
+| `src/lib/choices.ts` | Catalogues turned into described choices: voices, formats, models, engines, recent IDs |
+| `src/lib/voice.ts` | The voice catalogue, voice samples, one transcription call |
 | `src/lib/realtime.ts` | The speech-to-speech socket, capture, and playback |
 | `src/lib/tools.ts` | The tools the console runs when a model calls them |
 | `src/screens/` | The multi-call screens and the richer response renderers |

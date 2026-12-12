@@ -62,6 +62,8 @@ export interface Voice {
   locale: string;
   gender: string | null;
   polyglot?: boolean;
+  /** Further languages a voice speaks beyond its own locale. */
+  other_locales?: string[];
 }
 
 export interface Capabilities {

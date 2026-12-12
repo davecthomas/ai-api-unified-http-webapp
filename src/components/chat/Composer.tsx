@@ -9,10 +9,21 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { QuickValues } from "@/components/pickers/ValueHelpers";
 import { kb } from "@/lib/format";
 import { useField } from "@/stores/forms";
 import { readFile } from "@/lib/files";
 import type { EndpointSpec, FileData } from "@/endpoints/types";
+
+// Messages worth sending first. The last two need the page's tools, so
+// picking one turns them on.
+const STARTERS: { label: string; text: string; tools?: boolean }[] = [
+  { label: "Tell it something", text: "My favorite color is teal. Reply OK." },
+  { label: "Ask it back", text: "What is my favorite color?" },
+  { label: "Summarize", text: "Summarize our conversation so far in five words." },
+  { label: "Look up a ticket", text: "What's the status of ticket TCK-1042, and who has it?", tools: true },
+  { label: "Ask the time", text: "What time is it for me right now?", tools: true },
+];
 
 function Toggle({ spec, name, label, hint }: { spec: EndpointSpec; name: string; label: string; hint: string }) {
   const [raw, setRaw] = useField(spec, name);
@@ -37,8 +48,13 @@ export function Composer({ spec, busy, onSend }: { spec: EndpointSpec; busy: boo
   const [attach, setAttach] = useField(spec, "attach");
   const files = (attach as FileData[]) || [];
   const accept = (spec.fields || []).find((f) => f.name === "attach")?.accept;
+  const [, setPageTools] = useField(spec, "page_tools");
   const input = useRef<HTMLInputElement>(null);
   const text = typeof message === "string" ? message : "";
+  const start = (picked: string) => {
+    setMessage(picked);
+    if (STARTERS.find((s) => s.text === picked)?.tools) setPageTools(true);
+  };
 
   return (
     <div className="rounded-xl border bg-card shadow-xs transition-shadow focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30">
@@ -76,6 +92,10 @@ export function Composer({ spec, busy, onSend }: { spec: EndpointSpec; busy: boo
           ))}
         </ul>
       )}
+      <div className="flex flex-wrap items-center gap-2 px-3.5 pb-2.5">
+        <span className="text-xs text-muted-foreground">Try</span>
+        <QuickValues options={STARTERS.map((s) => [s.text, s.label] as const)} value={text} onPick={start} />
+      </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t px-2 py-1.5">
         <Tooltip>
           <TooltipTrigger asChild>

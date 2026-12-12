@@ -6,6 +6,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Button } from "@/components/ui/button";
 import { FieldControl, isWide } from "./FieldControl";
 import { cn } from "@/lib/utils";
+import { humanize } from "@/lib/format";
 import { useForms } from "@/stores/forms";
 import type { EndpointSpec, FieldSpec } from "@/endpoints/types";
 
@@ -64,7 +65,7 @@ export function EndpointForm({ endpoint }: { endpoint: EndpointSpec }) {
             <ChevronRight className="size-4 text-muted-foreground transition-transform group-data-[state=open]/more:rotate-90" />
             More options
             <span className="truncate font-mono text-xs font-normal text-muted-foreground">
-              {more.map((f) => f.label || f.name).join(", ")}
+              {more.map((f) => f.label || humanize(f.name)).join(", ")}
             </span>
           </CollapsibleTrigger>
           <CollapsibleContent className="border-t p-3">

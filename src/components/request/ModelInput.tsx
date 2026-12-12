@@ -1,20 +1,12 @@
-// A model field that suggests from the gateway's catalog for an engine. Every
-// model field shares one cached catalog per base URL and engine.
+// Engine and model pickers for screens that hold their own state. Every
+// model picker shares one cached catalogue per base URL and engine, and
+// shows each model with its price and whether it is being retired.
 
-import { useQuery } from "@tanstack/react-query";
-import { SuggestInput } from "./SuggestInput";
-import { fetchModels } from "@/lib/catalog";
-import { useConnection } from "@/stores/connection";
+import { Combobox } from "@/components/pickers/Combobox";
+import { useModels } from "@/components/pickers/useChoices";
+import { engineChoices } from "@/lib/choices";
 
-export function useModels(engine: string) {
-  const base = useConnection((s) => s.baseUrl.trim().replace(/\/$/, ""));
-  return useQuery({
-    queryKey: ["models", base, engine],
-    queryFn: () => fetchModels(base, engine),
-    enabled: Boolean(engine),
-    staleTime: 5 * 60_000,
-  });
-}
+export { useModels } from "@/components/pickers/useChoices";
 
 export function ModelInput({
   id,
@@ -31,13 +23,30 @@ export function ModelInput({
 }) {
   const query = useModels(engine);
   return (
-    <SuggestInput
+    <Combobox
       id={id}
       value={value}
-      onChange={onChange}
-      suggestions={query.data || []}
+      onChange={(v) => onChange(v)}
+      choices={query.data ?? []}
       loading={query.isFetching}
-      placeholder={placeholder || "engine default"}
+      clearable
+      placeholder={placeholder || (engine === "auto" ? "the router picks" : "the engine's default model")}
     />
   );
+}
+
+export function EngineInput({
+  id,
+  engines,
+  value,
+  onChange,
+  placeholder = "Choose an engine",
+}: {
+  id: string;
+  engines: readonly string[];
+  value: string;
+  onChange: (v: string) => void;
+  placeholder?: string;
+}) {
+  return <Combobox id={id} value={value} onChange={(v) => onChange(v)} choices={engineChoices(engines)} placeholder={placeholder} />;
 }

@@ -1,131 +1,154 @@
 // One declared field as a control. The declaration says what kind of value
-// it holds; this picks the control and keeps the raw value in the form store.
+// it holds and where its choices come from; this picks the control a person
+// would want for that (voice cards, a slider, a described list, buttons in
+// a row) and keeps the raw value in the form store.
 
-import { useQuery } from "@tanstack/react-query";
-import { Paperclip, X } from "lucide-react";
+import { Paperclip, TriangleAlert, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
-import { SuggestInput } from "./SuggestInput";
-import { useModels } from "./ModelInput";
+import { Why } from "@/components/app/Why";
+import { Combobox } from "@/components/pickers/Combobox";
+import { ChoiceCards, MultiChoice, Segmented } from "@/components/pickers/ChoiceButtons";
+import { VoicePicker } from "@/components/pickers/VoicePicker";
+import { QuickValues, RangeField, TemplateChips, optionPairs } from "@/components/pickers/ValueHelpers";
+import { useChoices, useGate } from "@/components/pickers/useChoices";
 import { LabeledField } from "./LabeledField";
 import { readFiles } from "@/lib/files";
-import { kb } from "@/lib/format";
+import { humanize, kb } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useField, useForms } from "@/stores/forms";
-import type { EndpointSpec, FieldSpec, FileData, Option } from "@/endpoints/types";
-
-// Radix Select refuses an empty value, and "" means "send nothing" here.
-const NONE = "__none__";
-
-function pairs(options: readonly Option[] = []): [string, string][] {
-  return options.map((o) => (Array.isArray(o) ? [o[0], o[1]] : [o as string, o === "" ? "(default)" : (o as string)]));
-}
+import type { Choice, EndpointSpec, FieldSpec, FileData } from "@/endpoints/types";
 
 export function isWide(field: FieldSpec): boolean {
-  return ["textarea", "json", "lines", "file"].includes(field.type);
+  if (["textarea", "json", "lines", "file"].includes(field.type) || field.display === "voices" || field.display === "cards") return true;
+  // A row of buttons whose words will not fit half the form takes the whole width.
+  if (field.display === "segmented") {
+    const labels = field.choices?.map((c) => c.label) ?? optionPairs(field.options).map(([, l]) => l);
+    return labels.join("").length + (field.optional ? 7 : 0) > 26;
+  }
+  return false;
 }
 
-function Suggesting({
+/** Whether a field is drawn as a picker rather than a box to type in. */
+function isPicker(field: FieldSpec): boolean {
+  return Boolean(
+    field.choices || field.source || field.options || field.type === "engine" || field.type === "model" || field.type === "select",
+  );
+}
+
+// Short labels with nothing to explain fit in a row of buttons.
+function autoDisplay(field: FieldSpec, choices: Choice[]): NonNullable<FieldSpec["display"]> {
+  if (field.display) return field.display;
+  if (field.type === "model" || field.source) return "list";
+  const short = choices.every((c) => c.label.length <= 14 && !c.description);
+  if (choices.length && choices.length <= 5 && short) return "segmented";
+  return "list";
+}
+
+const NONE_LABEL: Record<string, string> = {
+  model: "the engine's default model",
+};
+
+function Picker({
   endpoint,
   field,
   id,
   value,
-  onChange,
+  set,
+  disabled,
 }: {
   endpoint: EndpointSpec;
   field: FieldSpec;
   id: string;
   value: string;
-  onChange: (v: string) => void;
+  set: (v: string) => void;
+  disabled?: boolean;
 }) {
-  // A model field follows the engine field beside it.
-  const engineName = field.engineField || "engine";
-  const engineField = (endpoint.fields || []).find((f) => f.name === engineName);
-  const engine = useForms((s) => {
-    if (field.type !== "model") return "";
-    const held = s.forms[endpoint.id];
-    if (held && Object.hasOwn(held, engineName)) return String(held[engineName] ?? "");
-    return engineField ? String(engineField.value ?? "") : field.engine || "";
-  });
-  const models = useModels(field.type === "model" ? engine : "");
-  const custom = useQuery({
-    queryKey: ["suggest", endpoint.id, field.name],
-    queryFn: () => (field.suggest ? field.suggest() : Promise.resolve([])),
-    enabled: field.type !== "model" && Boolean(field.suggest),
-    staleTime: 5 * 60_000,
-  });
-  const query = field.type === "model" ? models : custom;
-  const suggestions = field.type === "engine" ? pairs(field.options).map(([v]) => ({ value: v })) : query.data || [];
+  const { choices, loading } = useChoices(endpoint, field);
+  const setValues = useForms((s) => s.setValues);
+  const pick = (v: string, choice?: Choice) => {
+    set(v);
+    if (choice?.fills) setValues(endpoint.id, choice.fills);
+  };
+  const display = autoDisplay(field, choices);
+  // An optional field with no empty choice of its own can still send nothing.
+  const hasEmpty = choices.some((c) => c.value === "");
+  const noneLabel = field.optional && !hasEmpty ? "Default" : undefined;
+
+  if (field.type === "lines") return <MultiChoice id={id} value={value} onChange={set} choices={choices} />;
+  if (display === "voices") return <VoicePicker id={id} value={value} onChange={set} choices={choices} loading={loading} />;
+  if (display === "segmented")
+    return <Segmented id={id} value={value} onChange={pick} choices={choices} noneLabel={noneLabel} disabled={disabled} />;
+  if (display === "cards")
+    return <ChoiceCards id={id} value={value} onChange={pick} choices={choices} noneLabel={noneLabel} disabled={disabled} />;
+  const custom = field.custom ?? (field.type !== "select" && field.type !== "engine");
+  const empty = choices.find((c) => c.value === "");
   return (
-    <SuggestInput
+    <Combobox
       id={id}
       value={value}
-      onChange={onChange}
-      suggestions={suggestions}
-      loading={query.isFetching}
-      placeholder={field.placeholder || (field.type === "model" ? "engine default" : undefined)}
+      onChange={pick}
+      choices={choices.filter((c) => c.value !== "")}
+      loading={loading}
+      custom={custom}
+      clearable={field.optional || hasEmpty}
+      disabled={disabled}
+      placeholder={
+        empty?.label ||
+        field.placeholder ||
+        NONE_LABEL[field.type] ||
+        (field.source?.startsWith("recent-") ? "Pick one from this session, or paste an ID" : "Choose…")
+      }
     />
   );
 }
 
 export function FieldControl({ endpoint, field }: { endpoint: EndpointSpec; field: FieldSpec }) {
   const [raw, setRaw] = useField(endpoint, field.name);
+  const setValues = useForms((s) => s.setValues);
+  const ruledOut = useGate(field);
+  // A blocking gate disables the control; a warning gate leaves it usable.
+  const gate = field.gate?.warn ? null : ruledOut;
+  const warning = field.gate?.warn ? ruledOut : null;
   const id = `${endpoint.id}-${field.name}`;
-  const label = field.label || field.name;
+  const label = field.label || humanize(field.name);
+  const apiName = field.name;
 
   if (field.type === "checkbox") {
     return (
-      <div className="flex items-start gap-3 rounded-lg border bg-card/40 px-3 py-2.5">
-        <Switch id={id} checked={Boolean(raw)} onCheckedChange={(v) => setRaw(v)} className="mt-0.5" />
-        <div className="space-y-0.5">
-          <Label htmlFor={id} className="font-mono text-[12.5px]">
-            {label}
-          </Label>
-          {field.hint && <p className="text-xs text-muted-foreground">{field.hint}</p>}
+      <Why reason={gate} className="block">
+        <div className={cn("flex items-start gap-3 rounded-lg border border-input bg-card/40 px-3 py-2.5", gate && "opacity-50")}>
+          <Switch id={id} checked={Boolean(raw)} disabled={Boolean(gate)} onCheckedChange={(v) => setRaw(v)} className="mt-0.5" />
+          <div className="space-y-0.5">
+            <Label htmlFor={id} className="text-[13px]">
+              {label}
+              {label.toLowerCase() !== apiName.replaceAll("_", " ") && (
+                <code className="ml-1.5 text-[11px] font-normal text-muted-foreground">{apiName}</code>
+              )}
+            </Label>
+            {(gate || field.hint) && <p className="text-xs text-muted-foreground">{gate || field.hint}</p>}
+          </div>
         </div>
-      </div>
+      </Why>
     );
   }
 
   let control;
   const text = typeof raw === "string" ? raw : "";
-  if (field.type === "select") {
-    control = (
-      <Select value={text === "" ? NONE : text} onValueChange={(v) => setRaw(v === NONE ? "" : v)}>
-        <SelectTrigger id={id} className="w-full font-mono text-[13px]">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {pairs(field.options).map(([v, l]) => (
-            <SelectItem key={v || NONE} value={v === "" ? NONE : v} className="font-mono text-[13px]">
-              {l}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    );
-  } else if (field.type === "textarea" || field.type === "json" || field.type === "lines") {
-    control = (
-      <Textarea
-        id={id}
-        value={text}
-        rows={field.rows || (field.type === "json" ? 10 : 4)}
-        spellCheck={field.type === "textarea"}
-        onChange={(e) => setRaw(e.target.value)}
-        className={cn("resize-y text-[13px]", field.type !== "textarea" && "font-mono text-[12.5px] leading-relaxed")}
-      />
-    );
-  } else if (field.type === "file") {
+  const disabled = Boolean(gate);
+  // Identifiers and numbers read best in mono; words a person writes do not.
+  const mono = field.type === "number" || field.type === "date" || /(^|_)ids?$/.test(field.name);
+
+  if (field.type === "file") {
     const files = (raw as FileData[]) || [];
     control = (
       <div className="space-y-2">
         <label
           htmlFor={id}
-          className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed px-3 py-2.5 text-sm text-muted-foreground hover:border-primary/50 hover:text-foreground"
+          className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-input px-3 py-2.5 text-sm text-muted-foreground hover:border-primary/50 hover:text-foreground"
         >
           <Paperclip className="size-4" />
           {files.length ? `${files.length} file(s) attached, choose again to replace` : "Choose files…"}
@@ -160,27 +183,82 @@ export function FieldControl({ endpoint, field }: { endpoint: EndpointSpec; fiel
         )}
       </div>
     );
-  } else if (field.type === "engine" || field.type === "model" || field.suggest) {
-    control = <Suggesting endpoint={endpoint} field={field} id={id} value={text} onChange={(v) => setRaw(v)} />;
+  } else if (isPicker(field) && field.type !== "textarea" && field.type !== "json") {
+    control = <Picker endpoint={endpoint} field={field} id={id} value={text} set={(v) => setRaw(v)} disabled={disabled} />;
+  } else if (field.type === "number" && field.range) {
+    const rest = field.placeholder !== undefined && field.placeholder !== "" ? Number(field.placeholder) : undefined;
+    control = (
+      <RangeField
+        id={id}
+        value={text}
+        onChange={(v) => setRaw(v)}
+        range={field.range}
+        rest={rest}
+        optional={field.optional}
+        disabled={disabled}
+      />
+    );
+  } else if (field.type === "textarea" || field.type === "json" || field.type === "lines") {
+    control = (
+      <div className="space-y-2">
+        {field.templates && (
+          <TemplateChips
+            templates={field.templates}
+            value={text}
+            onPick={(v, t) => {
+              setRaw(v);
+              if (t.fills) setValues(endpoint.id, t.fills);
+            }}
+          />
+        )}
+        <Textarea
+          id={id}
+          value={text}
+          rows={field.rows || (field.type === "json" ? 10 : 4)}
+          spellCheck={field.type === "textarea"}
+          disabled={disabled}
+          placeholder={field.placeholder}
+          onChange={(e) => setRaw(e.target.value)}
+          className={cn("resize-y text-[13px]", field.type !== "textarea" && "font-mono text-[12.5px] leading-relaxed")}
+        />
+      </div>
+    );
   } else {
     control = (
       <Input
         id={id}
-        type={field.type === "number" ? "number" : "text"}
+        type={field.type === "number" ? "number" : field.type === "date" ? "date" : "text"}
         step={field.step ?? (field.type === "number" ? "any" : undefined)}
         value={text}
         placeholder={field.placeholder}
-        spellCheck={false}
+        spellCheck={!mono}
         autoComplete="off"
+        disabled={disabled}
         onChange={(e) => setRaw(e.target.value)}
-        className="font-mono text-[13px]"
+        className={cn("text-[13px]", mono && "font-mono")}
       />
     );
   }
 
+  // One-click values sit under any typed control that declares them.
+  const quick = field.quick && !isPicker(field) && field.type !== "file" && !disabled && (
+    <QuickValues options={field.quick} value={text} onPick={(v) => setRaw(v)} />
+  );
+
   return (
-    <LabeledField id={id} label={label} optional={field.optional} hint={field.hint}>
-      {control}
+    <LabeledField id={id} label={label} apiName={apiName} optional={field.optional} hint={gate || field.hint} muted={Boolean(gate)}>
+      <Why reason={gate} className="block">
+        <div className="space-y-2">
+          {control}
+          {quick}
+          {warning && (
+            <p className="flex items-start gap-1.5 text-xs text-amber-600 dark:text-amber-400">
+              <TriangleAlert className="mt-px size-3.5 shrink-0" />
+              {warning}
+            </p>
+          )}
+        </div>
+      </Why>
     </LabeledField>
   );
 }
