@@ -31,7 +31,7 @@ import { generate } from "./js/generate.js";
 import { GROUPS, ENDPOINTS } from "./js/endpoints.js";
 
 // Keep in sync with the README title.
-const VERSION = "1.8.1";
+const VERSION = "1.9.0";
 
 document.title = `ai-api-unified-http console ${VERSION}`;
 document.getElementById("version").textContent = VERSION;
@@ -200,7 +200,10 @@ async function run(button) {
       pane.chips(payload, headers);
       if (endpoint.media === "image") await media.renderImages(payload, { started });
       else if (endpoint.media === "video") await media.followVideo(payload, { endpoint, started });
-      else if (endpoint.media === "speech") await media.renderSpeech(payload, { started });
+      else if (endpoint.media === "speech") {
+        const clip = await media.renderSpeech(payload, { started });
+        if (endpoint.afterMedia) endpoint.afterMedia(payload, { ...clip, values });
+      }
       return;
     }
 

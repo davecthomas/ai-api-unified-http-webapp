@@ -559,3 +559,21 @@ pre.cmd {
   height: 100%;
   background: var(--pico-primary);
 }
+
+/* --- Voice ------------------------------------------------------------------ */
+
+.recording {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0.75rem 0;
+}
+
+.recording audio {
+  height: 2.2rem;
+}
+
+p.heard {
+  font-size: 1.15rem;
+  font-weight: 600;
+}
