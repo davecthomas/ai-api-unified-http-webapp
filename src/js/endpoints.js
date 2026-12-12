@@ -7,14 +7,22 @@
 //   profile    the route takes X-Model-Profile
 //   anonymous  sent with no credential at all, to prove the route is public
 //   admin      sent with the admin key instead of the client key
+//   issuer     always sent with the API key, even while the page holds a
+//              minted user token or grant key
 //   media      how a 2xx body is rendered: image, video, speech, fetch
 //   screen     a custom screen instead of the generic form (see screens/)
+//   after      draws something richer than the JSON after a 2xx
+
+import { observability } from "./screens/observability.js";
+import { costTable, offerGrantKey, offerUserToken } from "./screens/access.js";
 
 export const GROUPS = [
   { id: "text", label: "Text" },
   { id: "batches", label: "Batches" },
   { id: "media", label: "Images & video" },
   { id: "voice", label: "Voice" },
+  { id: "spend", label: "Spend" },
+  { id: "access", label: "Access" },
   { id: "service", label: "Service" },
 ];
 
@@ -44,6 +52,19 @@ export function promptCache(body) {
   if (body.prompt_cache) body.prompt_cache = { retention: body.prompt_cache };
   return body;
 }
+
+// Rollup days are UTC, both ends included.
+const isoDay = (offset = 0) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
+
+const PROFILE_EXAMPLE = JSON.stringify(
+  {
+    providers: { anthropic: { credential_ref: "user-42-anthropic" } },
+    completions: { fallbacks: ["claude:claude-haiku-5-5"] },
+    deny: ["claude:claude-opus-*"],
+  },
+  null,
+  2,
+);
 
 const batchQuery = (values) =>
   `?engine=${encodeURIComponent(values.engine)}` +
@@ -377,6 +398,176 @@ export const ENDPOINTS = [
     note:
       "The clip is stored like a generated image and fetched with the same " +
       "progress bar, then plays inline.",
+  },
+
+  // --- Spend ---------------------------------------------------------------
+  {
+    id: "observability",
+    group: "spend",
+    label: "Observability",
+    screen: observability,
+  },
+  {
+    id: "costs",
+    issuer: true,
+    group: "spend",
+    label: "GET /v1/costs/summary",
+    method: "GET",
+    path: (v) => {
+      const q = new URLSearchParams({ from: v.from, to: v.to, group_by: v.group_by });
+      for (const k of ["team", "project", "user"]) if (v[k]) q.set(k, v[k]);
+      return `/v1/costs/summary?${q}`;
+    },
+    after: costTable,
+    fields: [
+      { name: "from", type: "text", value: isoDay(-30), pathOnly: true, hint: "YYYY-MM-DD, UTC" },
+      { name: "to", type: "text", value: isoDay(), pathOnly: true },
+      { name: "group_by", type: "select", options: ["user", "team", "project", "key", "model"], value: "project", pathOnly: true },
+      { name: "team", type: "text", value: "", optional: true, pathOnly: true, more: true },
+      { name: "project", type: "text", value: "", optional: true, pathOnly: true, more: true },
+      { name: "user", type: "text", value: "", optional: true, pathOnly: true, more: true },
+    ],
+    note:
+      "The gateway's own per-day spend counters, in Redis. An API key sees " +
+      "only its own label's spend; an admin key sees every key. 503 " +
+      "cost_rollup_unavailable means the gateway runs without HTTP_REDIS_URL.",
+  },
+
+  // --- Access --------------------------------------------------------------
+  {
+    id: "grant-issue",
+    issuer: true,
+    group: "access",
+    label: "POST /v1/run-grants",
+    method: "POST",
+    path: () => "/v1/run-grants",
+    tags: true,
+    after: offerGrantKey,
+    fields: [
+      { name: "run_id", type: "text", value: "run-42" },
+      shared.engine("claude"),
+      shared.model(),
+      { name: "spend_limit_usd", type: "text", value: "0.05", hint: "a decimal string; the run stops at it with 402" },
+      { name: "ttl_seconds", type: "number", value: "900" },
+      { name: "workflow_id", type: "text", value: "", optional: true, more: true },
+      { name: "session_id", type: "text", value: "", optional: true, more: true },
+      { name: "caller_id", type: "text", value: "", optional: true, more: true },
+      { name: "profile_id", type: "text", value: "", optional: true, more: true, hint: "serve the run on a model profile's keys" },
+    ],
+    note:
+      "The grant key lets an agent make turns for one run without holding " +
+      "an API key: only POST /v1/conversations/turn opens, on the grant's " +
+      "engine and model, until the spend limit, the TTL, or a revoke. The " +
+      "Acting as tags become the grant's own and go on every turn's cost " +
+      "event. Asking again for a live run_id with the same terms returns a " +
+      "new key for the same grant.",
+  },
+  {
+    id: "grant-read",
+    issuer: true,
+    group: "access",
+    label: "GET /v1/run-grants/{id}",
+    method: "GET",
+    path: (v) => `/v1/run-grants/${encodeURIComponent(v.run_id)}`,
+    after: offerGrantKey,
+    fields: [{ name: "run_id", type: "text", value: "run-42", pathOnly: true }],
+    note: "The run's spend so far. An issuer sees only its own grants; another key's answers 404.",
+  },
+  {
+    id: "grant-revoke",
+    issuer: true,
+    group: "access",
+    label: "DELETE /v1/run-grants/{id}",
+    method: "DELETE",
+    path: (v) => `/v1/run-grants/${encodeURIComponent(v.run_id)}`,
+    fields: [{ name: "run_id", type: "text", value: "run-42", pathOnly: true }],
+    note:
+      "Ends the grant and every key it issued. Revoking twice is fine: the second answers revoked: false." +
+      " Gateway 1.45.1 does not admit DELETE across origins, so the browser refuses it; the page prints the curl command instead.",
+  },
+  {
+    id: "user-token",
+    issuer: true,
+    group: "access",
+    label: "POST /v1/user-tokens",
+    method: "POST",
+    path: () => "/v1/user-tokens",
+    after: offerUserToken,
+    fields: [
+      { name: "user_id", type: "text", value: "user-42" },
+      {
+        name: "capabilities",
+        type: "lines",
+        value: "completions\nembeddings\nspeech",
+        hint: "one per line: completions, embeddings, images, videos, speech, speech_to_speech",
+      },
+      { name: "models", type: "lines", value: "", optional: true, hint: "one per line: claude, claude:claude-haiku-5-5, auto; empty for any" },
+      { name: "ttl_seconds", type: "number", value: "900", hint: "at most 3600" },
+      { name: "profile_id", type: "text", value: "", optional: true, more: true },
+    ],
+    build(values, body) {
+      if (!body.models || !body.models.length) delete body.models;
+      return body;
+    },
+    note:
+      "What an application's backend hands a signed-in user's browser in " +
+      "place of its API key. The gateway enforces the user, the " +
+      "capabilities, the models, and the lifetime, whatever the browser " +
+      "sends. Mint one, then switch the page onto it and watch a route " +
+      "outside its capabilities answer 403.",
+  },
+  {
+    id: "user-token-revoke",
+    issuer: true,
+    group: "access",
+    label: "POST /v1/user-tokens/revoke",
+    method: "POST",
+    path: () => "/v1/user-tokens/revoke",
+    fields: [{ name: "user_id", type: "text", value: "user-42" }],
+    note: "Refuses every token this key minted for the user up to now. Needs Redis.",
+  },
+  {
+    id: "profile-put",
+    issuer: true,
+    group: "access",
+    label: "PUT /v1/model-profiles/{id}",
+    method: "PUT",
+    path: (v) => `/v1/model-profiles/${encodeURIComponent(v.profile_id)}`,
+    fields: [
+      { name: "profile_id", type: "text", value: "user-42", pathOnly: true },
+      { name: "document", type: "json", value: PROFILE_EXAMPLE, rows: 12, hint: "a models.json document naming each key by credential_ref" },
+    ],
+    build: (values, body) => body.document,
+    note:
+      "Registers a user's own provider keys by reference: the document " +
+      "names a credential_ref per provider and never holds a key. The " +
+      "gateway reads each key from its secret store when the profile is " +
+      "registered and refuses a missing one with 424. Idempotent: the same " +
+      "document returns the same content_hash. Set X-Model-Profile under " +
+      "Acting as to run calls on it." +
+      " Gateway 1.45.1 does not admit PUT across origins, so the browser refuses it; the page prints the curl command instead.",
+  },
+  {
+    id: "profile-get",
+    issuer: true,
+    group: "access",
+    label: "GET /v1/model-profiles/{id}",
+    method: "GET",
+    path: (v) => `/v1/model-profiles/${encodeURIComponent(v.profile_id)}`,
+    fields: [{ name: "profile_id", type: "text", value: "user-42", pathOnly: true }],
+    note: "A key sees only the profiles registered under its own label.",
+  },
+  {
+    id: "profile-delete",
+    issuer: true,
+    group: "access",
+    label: "DELETE /v1/model-profiles/{id}",
+    method: "DELETE",
+    path: (v) => `/v1/model-profiles/${encodeURIComponent(v.profile_id)}`,
+    fields: [{ name: "profile_id", type: "text", value: "user-42", pathOnly: true }],
+    note:
+      "A live run grant keeps the profile version it was issued with; revoke the grant to stop it." +
+      " Gateway 1.45.1 does not admit DELETE across origins, so the browser refuses it; the page prints the curl command instead.",
   },
 
   // --- Service -------------------------------------------------------------

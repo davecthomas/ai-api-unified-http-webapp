@@ -1,4 +1,4 @@
-# ai-api-unified-http-webapp 1.5.0
+# ai-api-unified-http-webapp 1.6.0
 
 Browser console for
 [ai-api-unified-http](https://github.com/davecthomas/ai-api-unified-http). One
@@ -122,6 +122,16 @@ a reload lands where you were and `#conversation` links straight to it.
 | | `GET /v1/artifacts/{id}` | Download an artifact, optionally interrupted and resumed |
 | Voice | `GET /v1/voices` | Voice catalogue with engine capabilities |
 | | `POST /v1/speech` | Synthesize speech; plays inline with a download bar |
+| Spend | Observability | Calls, errors, tokens, and spend by customer and project, from the page's own record |
+| | `GET /v1/costs/summary` | The gateway's spend rollups by user, team, project, key, or model |
+| Access | `POST /v1/run-grants` | Issue a run grant; then make turns with its key |
+| | `GET /v1/run-grants/{id}` | A grant and its spend |
+| | `DELETE /v1/run-grants/{id}` | Revoke a grant (prints `curl`: see below) |
+| | `POST /v1/user-tokens` | Mint a user token; then call the gateway with it |
+| | `POST /v1/user-tokens/revoke` | Revoke a user's tokens |
+| | `PUT /v1/model-profiles/{id}` | Register a user's own provider keys (prints `curl`) |
+| | `GET /v1/model-profiles/{id}` | A profile and its document |
+| | `DELETE /v1/model-profiles/{id}` | Delete a profile (prints `curl`) |
 | Service | `GET /healthz` | Liveness and versions, sent with **no** key |
 | | `GET /readyz` | Readiness: startup finished, Redis reachable |
 | | `GET /v1/models` | Model catalog with lifecycle and pricing |
@@ -166,6 +176,50 @@ The same panel holds the older attribution headers (`X-Caller-Id`,
 `X-Session-Id`, `X-Workflow-Id`, `X-Team-Id`, `X-Project-Id`), which feed the
 gateway's cost rollups, and `X-Model-Profile`, sent only on the routes that
 take it. Everything in it persists in the browser's local storage.
+
+### Observability by customer and project
+
+The page records every call it makes, in the browser, with the tags it sent
+and the cost the response reported. The *Observability* tab filters that
+record by customer, project, or both, over this session, today, the last 7
+days, or every saved call, and shows model calls, priced calls, errors, or
+everything. Two tables total calls, errors, tokens, and spend per customer
+and per project for whatever the filters leave, so picking a project shows
+which customers spent on it, and picking a customer shows how their spend
+splits across projects. It is the sample console's Observability screen,
+read from this page's record instead of the library's event log.
+
+The gateway's cost sink is the authoritative record, and the tab prints the
+`jq` command that filters it the same way:
+
+```bash
+jq -c 'select(.tag_customer_id == "cus_acme" and .tag_project_name == "support-bot" and .event == "ai_api_request_cost")' cost-events.jsonl
+```
+
+The gateway's own rollups (`GET /v1/costs/summary`) group by user, team,
+project, key, and model, never by a tag. *Mirror into the gateway's rollups*,
+on by default under *Acting as*, also sends the customer as `X-Caller-Id` and
+the project as `X-Project-Id`, so grouping the rollup by user or project
+splits spend the same way. The rollup tab draws the groups as a table.
+
+### Run grants and user tokens, held by the page
+
+Issuing a run grant shows its key once, with a button that switches the page
+onto it and opens the conversation tab, so you make turns the way the agent
+would: only that route opens, on the grant's model, and each turn's chips say
+how much of the run's limit is spent. Minting a user token does the same for
+a browser: switch onto it and a route outside its capabilities answers 403.
+A banner says which credential calls go out with, and one click puts the API
+key back. Issuer routes (grants, tokens, profiles, rollups) always use the API
+key.
+
+### PUT and DELETE from a browser
+
+Gateway 1.45.1 admits `GET` and `POST` across origins, not `PUT` or `DELETE`,
+so the browser refuses those requests at the preflight: registering or
+deleting a model profile and revoking a run grant. They are issuer routes,
+which an application's backend calls, so the page prints the same request as
+a `curl` command (key left as `$KEY`) instead of failing silently.
 
 ### The gateway badge
 
@@ -275,6 +329,8 @@ no-cache`, so a reload never mixes an old module with a new one.
 | `src/js/response.js` | The response pane: status, chips, media phases |
 | `src/js/media.js` | Artifact downloads, images, video jobs, speech |
 | `src/js/ledger.js` | The page's own record of every call it made |
+| `src/js/screens/observability.js` | Spend and calls by customer and project |
+| `src/js/screens/access.js` | Rollup tables; switching onto a minted grant key or user token |
 
 Adding an endpoint means adding an entry to `ENDPOINTS` in
 `src/js/endpoints.js`. Each entry declares its fields and the form is built

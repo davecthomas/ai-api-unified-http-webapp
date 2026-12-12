@@ -31,7 +31,7 @@ import * as media from "./js/media.js";
 import { GROUPS, ENDPOINTS } from "./js/endpoints.js";
 
 // Keep in sync with the README title.
-const VERSION = "1.5.0";
+const VERSION = "1.6.0";
 
 document.title = `ai-api-unified-http console ${VERSION}`;
 document.getElementById("version").textContent = VERSION;
@@ -244,10 +244,19 @@ async function run(button) {
     if (endpoint.conversation && response.ok) rememberTurn(values, parsed);
     if (endpoint.after && response.ok) endpoint.after(parsed, { values });
   } catch (error) {
+    // Gateway 1.45.1 admits GET and POST across origins, not PUT or DELETE,
+    // so a browser's preflight for those fails before the request is sent.
+    // These are issuer and operator routes, which a backend calls; the
+    // command below is that call.
+    const blocked = endpoint.method === "PUT" || endpoint.method === "DELETE";
     pane.write(
       "err",
-      `${endpoint.method} ${path} → network error`,
-      `${error}\n\nIs the service running, and does its HTTP_CORS_ORIGINS admit ${location.origin}?`,
+      `${endpoint.method} ${path} → ${blocked ? "refused by the browser (CORS)" : "network error"}`,
+      blocked
+        ? `${error}\n\nThe gateway's CORS policy allows GET and POST from a page, not ${endpoint.method}, ` +
+            `so the browser refused to send this. It is an issuer route, which an application's ` +
+            `backend calls. The same request from a shell:\n\n${http.curlFor(endpoint, path, body)}`
+        : `${error}\n\nIs the service running, and does its HTTP_CORS_ORIGINS admit ${location.origin}?`,
     );
   } finally {
     button.disabled = false;
