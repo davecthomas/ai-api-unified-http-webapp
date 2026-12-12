@@ -31,7 +31,7 @@ import { generate } from "./js/generate.js";
 import { GROUPS, ENDPOINTS } from "./js/endpoints.js";
 
 // Keep in sync with the README title.
-const VERSION = "1.8.0";
+const VERSION = "1.8.1";
 
 document.title = `ai-api-unified-http console ${VERSION}`;
 document.getElementById("version").textContent = VERSION;

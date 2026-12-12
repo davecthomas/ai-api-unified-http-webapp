@@ -1,4 +1,4 @@
-# ai-api-unified-http-webapp 1.8.0
+# ai-api-unified-http-webapp 1.8.1
 
 Browser console for
 [ai-api-unified-http](https://github.com/davecthomas/ai-api-unified-http). One

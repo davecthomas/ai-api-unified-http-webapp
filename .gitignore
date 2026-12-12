@@ -25,3 +25,7 @@ __pycache__/
 *.jpg
 *.gif
 scratch/
+
+# ...except the console's own pictures: the classification cases ship with
+# the sample console's original images, served from src/assets/.
+!src/assets/**/*.png
