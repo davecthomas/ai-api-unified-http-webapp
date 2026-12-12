@@ -61,6 +61,19 @@ export async function send(endpoint, { method, path, body, signal, headers = {} 
   return fetch(url, options);
 }
 
+// Base64 bodies are huge and unreadable; show their size instead.
+export function redact(body) {
+  return JSON.parse(
+    JSON.stringify(body, (key, value) =>
+      (key === "data" || key === "audio_base64" || key === "file_data" || key === "image_url") &&
+      typeof value === "string" &&
+      value.length > 200
+        ? `<${Math.round((value.length * 3) / 4 / 1024)} kB base64>`
+        : value,
+    ),
+  );
+}
+
 // The same request as a curl command, for the routes a browser cannot send.
 // The key is left as $KEY: a command lands in shell history.
 export function curlFor(endpoint, path, body) {

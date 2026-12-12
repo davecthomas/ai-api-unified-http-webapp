@@ -13,8 +13,11 @@
 //   screen     a custom screen instead of the generic form (see screens/)
 //   after      draws something richer than the JSON after a 2xx
 
+import { ENGINES, EMBED_ENGINES, shared, promptCache } from "./fields.js";
 import { observability } from "./screens/observability.js";
+import { conversation } from "./screens/conversation.js";
 import { costTable, offerGrantKey, offerUserToken } from "./screens/access.js";
+import { routeResult } from "./screens/route.js";
 
 export const GROUPS = [
   { id: "text", label: "Text" },
@@ -26,35 +29,36 @@ export const GROUPS = [
   { id: "service", label: "Service" },
 ];
 
-export const ENGINES = [
-  "claude", "openai", "openai-responses", "google-gemini", "bedrock", "auto",
-];
-const EMBED_ENGINES = ["google-gemini", "openai", "voyage"];
-const THINKING = [["", "(deployment default)"], "off", "minimal", "low", "medium", "high", "max"];
-const RETRY = [["", "(deployment default)"], "default", "none"];
-const CACHE = [["", "off"], "default", "extended"];
-
-// Fields several text routes share, so they read the same everywhere.
-const shared = {
-  engine: (value = "claude") => ({ name: "engine", type: "engine", options: ENGINES, value, hint: "auto routes by difficulty" }),
-  model: (value = "claude-haiku-5-5") => ({ name: "model", type: "model", value, optional: true, hint: "suggestions come from the gateway's catalog" }),
-  maxTokens: (value = "") => ({ name: "max_response_tokens", type: "number", value, optional: true, more: true }),
-  timeout: () => ({ name: "request_timeout_seconds", type: "number", value: "", optional: true, more: true }),
-  thinking: () => ({ name: "thinking", type: "select", options: THINKING, value: "", more: true, hint: "one level, mapped onto each provider's control" }),
-  temperature: () => ({ name: "temperature", type: "number", value: "", optional: true, more: true, hint: "0 to 2; the response says whether the engine applied it" }),
-  retry: () => ({ name: "retry_policy", type: "select", options: RETRY, value: "", more: true, hint: "none: one attempt, so a timeout reaches the fallback chain" }),
-  fallback: () => ({ name: "fallback", type: "checkbox", value: true, more: true, hint: "untick when only the requested model will do" }),
-  cache: () => ({ name: "prompt_cache", type: "select", options: CACHE, value: "", more: true, hint: "cache the system prompt and tools as a reusable prefix" }),
-};
-
-// prompt_cache travels as an object, but one select is all a reader needs.
-export function promptCache(body) {
-  if (body.prompt_cache) body.prompt_cache = { retention: body.prompt_cache };
-  return body;
-}
-
 // Rollup days are UTC, both ends included.
 const isoDay = (offset = 0) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
+
+const ROUTER_EXAMPLE = JSON.stringify(
+  {
+    tiers: [
+      {
+        name: "easy",
+        description: "A one-line answer, a lookup, or a small edit to one place.",
+        candidates: [{ engine: "claude", model: "claude-haiku-5-5" }],
+      },
+      {
+        name: "hard",
+        description: "Multi-step reasoning, design across modules, or long careful work.",
+        candidates: [
+          { engine: "claude", model: "claude-opus-5-5" },
+          { engine: "openai", model: "gpt-6.1-sol" },
+        ],
+      },
+    ],
+    default_tier: "easy",
+    classifier: {
+      engine: "google-gemini-decisions",
+      model: "gemini-decision-1",
+      fallbacks: [{ engine: "claude", model: "claude-haiku-5-5" }],
+    },
+  },
+  null,
+  2,
+);
 
 const PROFILE_EXAMPLE = JSON.stringify(
   {
@@ -167,30 +171,9 @@ export const ENDPOINTS = [
     group: "text",
     label: "POST /v1/conversations/turn",
     method: "POST",
-    path: () => "/v1/conversations/turn",
     tags: true,
     profile: true,
-    conversation: true,
-    stream: "turn",
-    fields: [
-      shared.engine(),
-      shared.model(),
-      { name: "system_prompt", type: "text", value: "You are terse." },
-      { name: "message", type: "textarea", value: "My favorite color is teal. Reply OK." },
-      { name: "stream", type: "checkbox", value: false, hint: "chunks as they arrive, then the whole turn" },
-      shared.maxTokens("256"),
-      shared.temperature(),
-      shared.thinking(),
-      { name: "include_thinking", type: "checkbox", value: false, more: true, hint: "return the model's reasoning as thinking_text" },
-      shared.timeout(),
-      shared.retry(),
-      shared.fallback(),
-      shared.cache(),
-    ],
-    note:
-      "History lives in this page because the service is stateless. Send " +
-      "once, then ask 'What is my favorite color?' to watch the token carry " +
-      "context across turns.",
+    screen: conversation,
   },
   {
     id: "embeddings",
@@ -230,6 +213,40 @@ export const ENDPOINTS = [
       shared.model(),
       { name: "prompt", type: "textarea", value: "How many tokens is this sentence?" },
     ],
+  },
+
+  {
+    id: "route",
+    group: "text",
+    label: "POST /v1/route",
+    method: "POST",
+    path: () => "/v1/route",
+    tags: true,
+    profile: true,
+    after: routeResult,
+    fields: [
+      {
+        name: "prompt",
+        type: "textarea",
+        value: "Refactor the billing module so invoices, credits and refunds share one ledger, keeping the public API stable.",
+      },
+      { name: "router", type: "json", value: ROUTER_EXAMPLE, rows: 14, hint: "the shape of router in models.json; candidates are returned, never run" },
+      {
+        name: "provider_options",
+        type: "json",
+        value: "",
+        optional: true,
+        more: true,
+        rows: 3,
+        hint: 'e.g. {"route_floor": "hard"} or {"route": "easy"} to override',
+      },
+    ],
+    note:
+      "Classify only: the router's classifier places the prompt in a tier " +
+      "and the answer names the tier's candidates without running them, so " +
+      "a caller that runs models itself gets the routing decision alone. " +
+      "usd_cost is what classifying cost. Send engine 'auto' on completions, " +
+      "structured, or a turn to route and answer in one call instead.",
   },
 
   // --- Batches -------------------------------------------------------------

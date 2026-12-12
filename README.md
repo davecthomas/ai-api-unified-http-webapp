@@ -1,4 +1,4 @@
-# ai-api-unified-http-webapp 1.6.0
+# ai-api-unified-http-webapp 1.7.0
 
 Browser console for
 [ai-api-unified-http](https://github.com/davecthomas/ai-api-unified-http). One
@@ -110,9 +110,10 @@ a reload lands where you were and `#conversation` links straight to it.
 |---|---|---|
 | Text | `POST /v1/completions` | Buffered, or SSE streaming; files and artifacts attached |
 | | `POST /v1/structured` | Schema-validated output; the schema is editable JSON |
-| | `POST /v1/conversations/turn` | Multi-turn with history kept in the page; buffered or streamed |
+| | `POST /v1/conversations/turn` | A chat with history kept in the page; a tool loop the page answers; fail-fast; files in a turn |
 | | `POST /v1/embeddings` | One input per line, optional `input_type` |
 | | `POST /v1/tokens/count` | Provider-side token count |
+| | `POST /v1/route` | Pick a difficulty tier for a prompt without answering it |
 | Batches | `POST /v1/batches` | Submit many prompts as one job, at batch pricing |
 | | `GET /v1/batches/{id}` | Batch status and counts |
 | | `GET /v1/batches/{id}/results` | Per-request results, once ended |
@@ -236,11 +237,34 @@ nothing about streaming. A terminal `error` event is shown as a failure even
 though the response began with 200 — the status line was already sent when the
 stream broke.
 
-**The conversation tab keeps history in the page**, because the service is
-stateless. Each `conversation_token` is stored as the content of an assistant
-message in the position that turn happened, which is the contract the service
-expects. Send once, then ask "What is my favorite color?" to watch context
-carry across turns. The token is opaque and this page never looks inside it.
+**The conversation tab is a chat, with a tool loop.** History lives in the
+page, because the service is stateless: each `conversation_token` is stored
+as the content of an assistant message in the position that turn happened,
+which is the contract the service expects, and the page never looks inside
+it. Send once, then ask "What is my favorite color?" to watch context carry
+across turns. The transcript above the form draws every turn, with the model
+that answered and its cost.
+
+- **Tool-use demo** offers two tools the page itself runs, `lookup_ticket`
+  (made-up tickets) and `get_current_time` (your clock), and asks about
+  ticket TCK-1042. The model calls both; the page answers each with a neutral
+  `tool_result` message, and the gateway turns those into the serving
+  engine's own shape. The loop runs until the model stops asking, at most six
+  turns. Tick *offer the page's tools* to use them in any turn.
+- **Your own tools** go in the tools field under *More options*. Their calls
+  stop the loop and wait for the results you type.
+- **Fail-fast turn** sends one attempt with a 0.5-second deadline (or yours)
+  and `retry_policy: "none"`, so a slow answer comes back as 504
+  `provider_timeout` instead of being retried twice by the SDK first.
+- **Files in a turn** go as media parts in the user message. Every later turn
+  sends them again, and the provider bills them again.
+- A turn that fails leaves no trace in the history, so it can be sent again.
+
+**Difficulty routing, classify only.** The route tab sends a router document
+and a prompt to `POST /v1/route`, and the answer names the tier, how it was
+chosen, the classifier's confidence, and the tier's candidates, without
+running them. The example router classifies with Google's Gemini Decisions
+engine and falls back to Claude.
 
 **Completions can carry files.** Pick images, PDFs, or text files, which are
 sent base64 under the gateway's 28 MiB media limit, or paste an `artifact_id`
@@ -331,6 +355,11 @@ no-cache`, so a reload never mixes an old module with a new one.
 | `src/js/ledger.js` | The page's own record of every call it made |
 | `src/js/screens/observability.js` | Spend and calls by customer and project |
 | `src/js/screens/access.js` | Rollup tables; switching onto a minted grant key or user token |
+| `src/js/screens/conversation.js` | The chat, the tool loop, the presets |
+| `src/js/screens/route.js` | The routing decision in one line |
+| `src/js/tools.js` | The tools the page runs when a model calls them |
+| `src/js/stream.js` | Drawing the gateway's SSE streams as they arrive |
+| `src/js/fields.js` | Field declarations several tabs share |
 
 Adding an endpoint means adding an entry to `ENDPOINTS` in
 `src/js/endpoints.js`. Each entry declares its fields and the form is built
