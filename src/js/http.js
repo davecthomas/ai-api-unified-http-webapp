@@ -80,7 +80,7 @@ export function curlFor(endpoint, path, body) {
   const headers = headersFor(endpoint, { json: Boolean(body) });
   const lines = [`curl -X ${endpoint.method} '${connection.base()}${path}'`];
   for (const [name, value] of Object.entries(headers)) {
-    const shown = name === "authorization" ? "Bearer $KEY" : value;
+    const shown = name === "authorization" ? (endpoint.admin ? "Bearer $ADMIN_KEY" : "Bearer $KEY") : value;
     lines.push(`  -H '${name}: ${shown}'`);
   }
   if (body) lines.push(`  -d '${JSON.stringify(body).replace(/'/g, "'\\''")}'`);

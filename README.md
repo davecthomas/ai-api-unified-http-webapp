@@ -1,4 +1,4 @@
-# ai-api-unified-http-webapp 1.11.0
+# ai-api-unified-http-webapp 1.12.0
 
 Browser console for
 [ai-api-unified-http](https://github.com/davecthomas/ai-api-unified-http). One
@@ -143,7 +143,9 @@ a reload lands where you were and `#conversation` links straight to it.
 | | `PUT /v1/model-profiles/{id}` | Register a user's own provider keys (prints `curl`) |
 | | `GET /v1/model-profiles/{id}` | A profile and its document |
 | | `DELETE /v1/model-profiles/{id}` | Delete a profile (prints `curl`) |
-| Service | `GET /healthz` | Liveness and versions, sent with **no** key |
+| Service | `GET /v1/admin/cache` | The response cache's counters per operation and its live entries (admin key) |
+| | `DELETE /v1/admin/cache` | Clear the cache, or one operation's entries (prints curl; see below) |
+| | `GET /healthz` | Liveness and versions, sent with **no** key |
 | | `GET /readyz` | Readiness: startup finished, Redis reachable |
 | | `GET /v1/models` | Model catalog with lifecycle and pricing |
 
@@ -344,6 +346,13 @@ outcome that rode on the last one. The Acting-as tags go as OpenAI
 call from the OpenAI Python SDK* prints the request as SDK code, attribution
 headers included.
 
+**The response cache.** `GET /v1/admin/cache`, with the admin key, draws the
+cache as two tables: hits, misses, hit rate, and dollars saved per operation,
+then each live entry's operation, model, age, time left, what a hit saves,
+and size. Only metadata: keys are hashes, and no prompt or answer is shown.
+Clearing goes through `DELETE`, which gateway 1.45.1 does not admit across
+origins, so that tab prints the curl command with `$ADMIN_KEY`.
+
 **Difficulty routing, classify only.** The route tab sends a router document
 and a prompt to `POST /v1/route`, and the answer names the tier, how it was
 chosen, the classifier's confidence, and the tier's candidates, without
@@ -454,6 +463,7 @@ no-cache`, so a reload never mixes an old module with a new one.
 | `src/js/screens/speech-to-speech.js` | The live speech-to-speech session |
 | `src/js/pcm-worklet.js` | Microphone capture and resampling, on the audio thread |
 | `src/js/screens/openai.js` | OpenAI-compatible requests, both stream formats, the SDK snippet |
+| `src/js/screens/cache.js` | The response cache as tables |
 | `src/assets/` | The sample console's original pictures |
 
 Adding an endpoint means adding an entry to `ENDPOINTS` in
