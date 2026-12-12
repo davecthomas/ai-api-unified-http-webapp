@@ -126,6 +126,43 @@ export function related(container, { endpoint }) {
     }
   };
 
+  // The sample's "Similarity pair": two texts, one embeddings call, one score.
+  const pairFields = [
+    { name: "text_a", label: "text A", type: "text", value: "The cat sat on the mat." },
+    { name: "text_b", label: "text B", type: "text", value: "A feline rested on a rug." },
+  ];
+  const pairBox = h("div", { class: "grid" });
+  form.renderFields(pairBox, pairFields, { prefix: "rp" });
+  const compare = h("button", { type: "button", class: "secondary", text: "Compare two texts" });
+  compare.onclick = async () => {
+    const v = form.readFields(fields, { prefix: PREFIX });
+    const pair = form.readFields(pairFields, { prefix: "rp" });
+    if (!pair.text_a || !pair.text_b) return;
+    compare.disabled = true;
+    pane.reset();
+    try {
+      const embed = { engine: v.embedding_engine, inputs: [pair.text_a, pair.text_b] };
+      if (v.embedding_model) embed.model = v.embedding_model;
+      const result = await call("/v1/embeddings", embed);
+      const [a, b] = [...result.vectors].sort((x, y) => x.index - y.index).map((x) => x.embedding);
+      const score = cosine(a, b);
+      pane.extra(
+        h("h3", { text: `Cosine similarity ${score.toFixed(4)}` }),
+        h("p", {}, bar(score, 0, 1)),
+        table([
+          { label: "", value: (r) => h("strong", { text: r.k }) },
+          { label: "text", value: (r) => r.v },
+        ], [{ k: "A", v: pair.text_a }, { k: "B", v: pair.text_b }]),
+        h("p", { class: "note", text: `${result.dimensions} dimensions from ${result.engine}. 1 is the same direction; unrelated text on most models still scores well above 0, so compare scores with each other rather than with a fixed line.` }),
+      );
+      pane.write("ok", `cosine ${score.toFixed(4)} from one POST /v1/embeddings`, "");
+    } catch (error) {
+      pane.write("err", "compare failed", String(error));
+    } finally {
+      compare.disabled = false;
+    }
+  };
+
   container.append(
     box,
     h("p", {
@@ -136,5 +173,12 @@ export function related(container, { endpoint }) {
         "them by cosine similarity.",
     }),
     h("div", { class: "actions" }, go),
+    h("h4", { text: "Or compare two texts" }),
+    pairBox,
+    h("div", { class: "actions" }, compare),
+    h("p", {
+      class: "note",
+      text: "The sample console also embeds pictures (Multimodal); gateway 1.45.1's embeddings route takes text only.",
+    }),
   );
 }

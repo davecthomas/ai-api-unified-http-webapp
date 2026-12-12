@@ -31,7 +31,7 @@ import { generate } from "./js/generate.js";
 import { GROUPS, ENDPOINTS } from "./js/endpoints.js";
 
 // Keep in sync with the README title.
-const VERSION = "1.12.0";
+const VERSION = "1.13.0";
 
 document.title = `ai-api-unified-http console ${VERSION}`;
 document.getElementById("version").textContent = VERSION;
@@ -106,6 +106,22 @@ function renderForm(options = {}) {
   if (active.screen) {
     active.screen(els.form, { endpoint: active, rerender: () => renderForm() });
     return;
+  }
+
+  // Presets fill several fields at once with a worked example.
+  if (active.presets) {
+    els.form.append(h("div", { class: "presets" },
+      h("span", { class: "field-label", text: "Examples: " }),
+      active.presets.map((preset) => h("button", {
+        type: "button",
+        class: "link",
+        text: preset.label,
+        onclick: () => {
+          for (const [name, value] of Object.entries(preset.values)) {
+            form.setValue(name, value && typeof value === "object" ? JSON.stringify(value, null, 2) : value);
+          }
+        },
+      }))));
   }
 
   form.renderFields(els.form, active.fields, { values: carried });

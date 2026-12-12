@@ -1,4 +1,4 @@
-# ai-api-unified-http-webapp 1.12.0
+# ai-api-unified-http-webapp 1.13.0
 
 Browser console for
 [ai-api-unified-http](https://github.com/davecthomas/ai-api-unified-http). One
@@ -115,7 +115,7 @@ a reload lands where you were and `#conversation` links straight to it.
 | | `POST /v1/tokens/count` | Provider-side token count |
 | | `POST /v1/route` | Pick a difficulty tier for a prompt without answering it |
 | | Classification | The sample's eleven cases, asked through `/v1/structured`; compare engines |
-| | Related & rank | Five related sentences, embedded and ranked by cosine similarity |
+| | Related & rank | Five related sentences ranked by cosine similarity; or compare two texts |
 | Batches | `POST /v1/batches` | Submit many prompts as one job, at batch pricing |
 | | `GET /v1/batches/{id}` | Batch status and counts |
 | | `GET /v1/batches/{id}/results` | Per-request results, once ended |
@@ -294,6 +294,14 @@ to it to different degrees (as a list, through `/v1/structured`), one
 `POST /v1/embeddings` embeds the phrase and all five, and the page ranks them
 by cosine similarity, with a bar each. It is a hands-on view of what
 embedding distance measures.
+
+*Compare two texts*, below it, embeds a pair in one call and shows their
+cosine similarity, the sample's similarity pair. The sample also embeds
+pictures; gateway 1.45.1's embeddings route takes text only.
+
+**Examples.** The structured tab has the sample's two examples, contact
+extraction and a trip plan, beside the default: one click fills the prompt
+and its schema.
 
 **Generate a sample.** The completions, structured, images, videos, and speech
 tabs have a button that has Claude Haiku write a fresh input for the tab, as
