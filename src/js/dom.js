@@ -50,7 +50,31 @@ export function usd(value) {
   const n = Number(value);
   if (!Number.isFinite(n)) return String(value);
   if (n === 0) return "$0";
-  return n < 0.01 ? `$${n.toPrecision(3)}` : `$${n.toFixed(4)}`;
+  if (n >= 0.01) return `$${n.toFixed(4).replace(/0+$/, "").replace(/\.$/, "")}`;
+  // Sub-cent costs are the norm for one call; three significant figures
+  // without trailing zeros reads better than eight decimal places.
+  const fixed = Number(n.toPrecision(3)).toFixed(10).replace(/0+$/, "").replace(/\.$/, "");
+  return `$${fixed}`;
+}
+
+// A plain table. columns: [{label, value(row), class?}]
+export function table(columns, rows, { empty = "nothing to show" } = {}) {
+  if (!rows.length) return h("p", { class: "note", text: empty });
+  return h(
+    "table",
+    { class: "data" },
+    h("thead", {}, h("tr", {}, columns.map((c) => h("th", { text: c.label, class: c.class })))),
+    h(
+      "tbody",
+      {},
+      rows.map((row) =>
+        h("tr", {}, columns.map((c) => {
+          const value = c.value(row);
+          return h("td", { class: c.class }, value instanceof Node ? value : String(value ?? ""));
+        })),
+      ),
+    ),
+  );
 }
 
 export function store(key, fallback) {

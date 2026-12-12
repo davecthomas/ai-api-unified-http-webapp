@@ -11,7 +11,14 @@ export function headersFor(endpoint, { json = false } = {}) {
   if (json) headers["content-type"] = "application/json";
   if (endpoint.anonymous) return headers;
 
-  const token = endpoint.admin ? connection.adminKey() : connection.bearer();
+  // Issuer routes (grants, user tokens, profiles, rollups) belong to the
+  // application, so they always go out with its API key, even while the page
+  // is acting as a user token or a grant key it minted.
+  const token = endpoint.admin
+    ? connection.adminKey()
+    : endpoint.issuer
+      ? connection.apiKey()
+      : connection.bearer();
   if (token) headers.authorization = `Bearer ${token}`;
   if (endpoint.admin) return headers;
 
@@ -29,6 +36,10 @@ export function headersFor(endpoint, { json = false } = {}) {
 export function withTags(endpoint, body) {
   const tags = context.tags();
   if (!body || !tags) return body;
+  // A run grant attributes its own turns from the tags it was issued with,
+  // and the gateway refuses a turn that sends one of those names again.
+  const held = connection.credential();
+  if (held && held.kind === "run grant") return body;
   if (endpoint.tags === "metadata") {
     if (!body.metadata) body.metadata = Object.fromEntries(
       Object.entries(tags).map(([k, v]) => [k, String(v)]),
@@ -48,6 +59,19 @@ export async function send(endpoint, { method, path, body, signal, headers = {} 
   };
   if (body !== undefined && body !== null) options.body = JSON.stringify(body);
   return fetch(url, options);
+}
+
+// The same request as a curl command, for the routes a browser cannot send.
+// The key is left as $KEY: a command lands in shell history.
+export function curlFor(endpoint, path, body) {
+  const headers = headersFor(endpoint, { json: Boolean(body) });
+  const lines = [`curl -X ${endpoint.method} '${connection.base()}${path}'`];
+  for (const [name, value] of Object.entries(headers)) {
+    const shown = name === "authorization" ? "Bearer $KEY" : value;
+    lines.push(`  -H '${name}: ${shown}'`);
+  }
+  if (body) lines.push(`  -d '${JSON.stringify(body).replace(/'/g, "'\\''")}'`);
+  return lines.join(" \\\n");
 }
 
 export function responseHeaders(response) {

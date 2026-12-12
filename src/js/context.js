@@ -53,6 +53,7 @@ const defaults = {
   teamId: "",
   projectId: "",
   profile: "",
+  mirror: true,
 };
 
 const state = { ...defaults, ...store("context", {}) };
@@ -133,11 +134,21 @@ export function setProfile(id) {
 }
 
 // Attribution headers for a call. Empty fields send nothing.
+//
+// With "mirror" on, the customer also goes out as X-Caller-Id and the project
+// as X-Project-Id, unless those fields are filled in by hand. Tags never move
+// spend between the gateway's rollup groups (user, team, project, key,
+// model), so this is what makes GET /v1/costs/summary split spend the same way
+// the observability tab does.
 export function attributionHeaders() {
   const out = {};
   for (const [key, header] of HEADERS) {
     const value = String(state[key] || "").trim();
     if (value) out[header] = value;
+  }
+  if (state.mirror) {
+    if (!out["X-Caller-Id"] && state.customer) out["X-Caller-Id"] = state.customer;
+    if (!out["X-Project-Id"] && state.project) out["X-Project-Id"] = state.project;
   }
   return out;
 }
@@ -244,6 +255,27 @@ export function render() {
         state.project = v;
         persist();
         renderStatus();
+      }),
+    ),
+    h(
+      "label",
+      { class: "checkbox-row" },
+      (() => {
+        const box = h("input", {
+          type: "checkbox",
+          onchange: (e) => {
+            state.mirror = e.target.checked;
+            persist();
+            renderStatus();
+          },
+        });
+        box.checked = Boolean(state.mirror);
+        return box;
+      })(),
+      "Mirror into the gateway's rollups",
+      h("small", {
+        class: "optional",
+        text: " — also send the customer as X-Caller-Id and the project as X-Project-Id, so GET /v1/costs/summary groups spend the same way",
       }),
     ),
     details,

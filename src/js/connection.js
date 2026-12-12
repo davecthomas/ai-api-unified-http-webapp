@@ -72,7 +72,7 @@ function renderCredential() {
   els.credential.append(
     h("span", { class: "chip warn-chip", text: override.kind }),
     h("span", {
-      text: ` Calls go out with ${override.describe}, not the API key above. `,
+      text: ` Calls go out with ${override.describe}, not the API key above. Grants, tokens, profiles, and rollups still use the API key. `,
     }),
     h("button", {
       type: "button",
