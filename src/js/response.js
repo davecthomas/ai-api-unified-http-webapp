@@ -76,7 +76,7 @@ export function chips(body, headers = {}) {
   const b = body && typeof body === "object" ? body : {};
   const outcome = b.ai_api_unified || {};
   const engine = b.engine || outcome.engine;
-  const model = b.model || outcome.model;
+  const model = outcome.model || b.model; // OpenAI's model field already names the engine
   if (engine || model) {
     nodes.push(chip([engine, model].filter(Boolean).join(" · "), "", "engine and model that answered"));
   }

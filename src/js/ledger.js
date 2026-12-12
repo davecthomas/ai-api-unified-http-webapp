@@ -49,14 +49,16 @@ export function summarize(body) {
   const outcome = body.ai_api_unified || {}; // OpenAI-compatible routes
   return {
     engine: body.engine || outcome.engine || null,
-    model: body.model || outcome.model || null,
+    model: outcome.model || body.model || null,
     usd_cost: body.usd_cost ?? outcome.usd_cost ?? null,
     usd_total: body.usd_total ?? outcome.usd_total ?? null,
     usd_saved: body.usd_saved ?? null,
     tokens: tokensOf(body),
     cache_hit: body.cache_hit === true,
     fallback: body.served_by_fallback === true || outcome.served_by_fallback === true,
-    error: body.error || (body.detail && body.detail.error) || null,
+    // OpenAI-compatible routes answer errors in OpenAI's shape, an object.
+    error: (body.error && typeof body.error === "object" ? body.error.code || body.error.type || "error" : body.error) ||
+      (body.detail && body.detail.error) || null,
   };
 }
 

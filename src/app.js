@@ -31,7 +31,7 @@ import { generate } from "./js/generate.js";
 import { GROUPS, ENDPOINTS } from "./js/endpoints.js";
 
 // Keep in sync with the README title.
-const VERSION = "1.10.0";
+const VERSION = "1.11.0";
 
 document.title = `ai-api-unified-http console ${VERSION}`;
 document.getElementById("version").textContent = VERSION;
@@ -187,7 +187,9 @@ async function run(button) {
     const streaming = (response.headers.get("content-type") || "").includes("text/event-stream");
 
     if (streaming && response.ok) {
-      const done = await stream.render(response, started);
+      const done = endpoint.streamRender
+        ? await endpoint.streamRender(response, started, { request: body })
+        : await stream.render(response, started);
       const ms = Math.round(performance.now() - started);
       http.record(endpoint, { path, status: response.status, body: done, ms, tags: sentTags, stream: true });
       return;
@@ -219,7 +221,7 @@ async function run(button) {
       pretty(text) + pane.explain(response.status, text),
     );
     pane.chips(parsed, headers);
-    if (endpoint.after && response.ok) endpoint.after(parsed, { values });
+    if (endpoint.after && response.ok) endpoint.after(parsed, { values, request: body });
   } catch (error) {
     // Gateway 1.45.1 admits GET and POST across origins, not PUT or DELETE,
     // so a browser's preflight for those fails before the request is sent.
