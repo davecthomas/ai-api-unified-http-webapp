@@ -140,6 +140,9 @@ export function explain(status, text) {
     return "\n\nThis feature needs HTTP_REDIS_URL (and, for profiles, HTTP_SECRET_BACKEND) on the gateway.";
   }
   if (status === 429) return "\n\nRate limited. Retry-After says when to try again.";
+  if (/needs a model/i.test(text)) {
+    return "\n\nThis engine has no default model: name one (for azure-openai, the deployment's name). From library 4.12.0 the gateway answers this with a 400.";
+  }
   return "";
 }
 

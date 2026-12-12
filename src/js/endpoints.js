@@ -522,13 +522,14 @@ export const ENDPOINTS = [
     after: speechCapabilities,
     fields: [
       { name: "engine", type: "engine", options: ["nova-sonic", "openai-realtime"], value: "", optional: true, pathOnly: true, hint: "omit for the deployment's" },
-      { name: "model", type: "text", value: "", optional: true, pathOnly: true, placeholder: "gpt-realtime-2.1 for openai-realtime" },
+      { name: "model", type: "text", value: "", optional: true, pathOnly: true, placeholder: "the engine's default" },
     ],
     note:
       "Voices, sample rates, and features of a speech-to-speech model, read " +
-      "from the library with no provider call and no credentials. Name the " +
-      "model with the engine: gateway 1.45.2 reports the deployment's own " +
-      "model when only the engine is given.",
+      "from the library with no provider call and no credentials. With only " +
+      "an engine, the answer is that engine's default model (gateway 1.45.3; " +
+      "1.45.2 reported the deployment's own model). context_overflow_modes " +
+      "and supports_image_input say what a session may choose and send.",
   },
   {
     id: "speech-to-speech",
@@ -568,11 +569,15 @@ export const ENDPOINTS = [
       },
       { name: "max_completion_tokens", type: "number", value: null, optional: true, more: true },
       { name: "temperature", type: "number", value: null, optional: true, more: true, step: 0.1, hint: "0 to 2; the outcome says if the engine dropped it" },
+      { name: "top_p", type: "number", value: null, optional: true, more: true, step: 0.05, hint: "sent on to engines that take it" },
+      { name: "stop", type: "text", value: "", optional: true, more: true, hint: "a stop sequence" },
+      { name: "seed", type: "number", value: null, optional: true, more: true, hint: "for engines that take one" },
       { name: "reasoning_effort", type: "select", options: [["", "(not sent)"], "minimal", "low", "medium", "high"], value: "", optional: true, more: true },
       { name: "include_reasoning", type: "checkbox", value: false, more: true, hint: "reasoning_content, where the provider returns it" },
       { name: "user", type: "text", value: "", optional: true, more: true, hint: "attributes the call when no X-Caller-Id is sent" },
       { name: "response_format", type: "json", value: "", optional: true, more: true, hint: '{"type": "json_schema", "json_schema": {...}} — runs buffered, then sent as chunks' },
       { name: "tools", type: "json", value: "", optional: true, more: true, hint: "function tools, OpenAI's shape" },
+      { name: "tool_choice", type: "text", value: "", optional: true, more: true, placeholder: "auto", hint: "auto, none, required (one tool only), or a function's name" },
     ],
     build: openai.buildChat,
     note:
@@ -596,10 +601,14 @@ export const ENDPOINTS = [
       { name: "input", type: "textarea", value: "What are two good uses for a model router?" },
       { name: "stream", type: "checkbox", value: true, hint: "Responses events, ending with response.completed" },
       { name: "max_output_tokens", type: "number", value: null, optional: true, more: true },
+      { name: "temperature", type: "number", value: null, optional: true, more: true, step: 0.1 },
+      { name: "top_p", type: "number", value: null, optional: true, more: true, step: 0.05 },
       { name: "reasoning_effort", type: "select", options: [["", "(not sent)"], "minimal", "low", "medium", "high"], value: "", optional: true, more: true },
       { name: "reasoning_summary", type: "checkbox", value: false, more: true, hint: 'reasoning: {"summary": "auto"} returns a reasoning item' },
       { name: "text_format", type: "json", value: "", optional: true, more: true, hint: 'text.format: {"type": "json_schema", "name": ..., "schema": {...}}' },
       { name: "tools", type: "json", value: "", optional: true, more: true, hint: "function tools only; built-in tools are a 400" },
+      { name: "tool_choice", type: "text", value: "", optional: true, more: true, placeholder: "auto", hint: "auto, none, required (one tool only), or a function's name" },
+      { name: "safety_identifier", type: "text", value: "", optional: true, more: true, hint: "OpenAI's name for user: attributes the call" },
     ],
     build: openai.buildResponses,
     note:

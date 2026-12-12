@@ -11,7 +11,7 @@ import { h } from "./dom.js";
 // The gateway version this console was last brought up to date with. A
 // deployment reporting an older version is flagged, not refused: most tabs
 // still work, and the badge says which kind of failure to expect.
-export const TARGET_GATEWAY = "1.45.2";
+export const TARGET_GATEWAY = "1.45.3";
 
 const PARAMS = new URLSearchParams(location.search);
 
