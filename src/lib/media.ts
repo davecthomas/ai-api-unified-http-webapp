@@ -6,6 +6,7 @@
 // whether it measured it. While an artifact downloads, Content-Length plus the
 // bytes read is the whole answer.
 
+import { noteRecents } from "@/stores/recents";
 import { connection } from "@/stores/connection";
 import { pane } from "@/stores/response";
 import { events, send } from "@/lib/http";
@@ -94,7 +95,10 @@ export async function renderSpeech(payload: Body, { started }: { started: number
 // Follow a job's published progress, then download what it produced. The
 // estimated flag decides how the bar is drawn: a figure derived from elapsed
 // time must not look like one derived from bytes.
-export async function followVideo(job: Body, { endpoint, started }: { endpoint: EndpointSpec; started: number }) {
+export async function followVideo(
+  job: Body,
+  { endpoint, started, values = {} }: { endpoint: EndpointSpec; started: number; values?: Values },
+) {
   const id = String(job.job_id);
   pane.phase("generate", { percent: 0, detail: "queued" });
   pane.write("pending", `job ${id} queued…`, pretty(job));
@@ -121,6 +125,7 @@ export async function followVideo(job: Body, { endpoint, started }: { endpoint: 
   }
   pane.phase("generate", { percent: 100, detail: "complete 100%" });
   const status = (await (await send(endpoint, { method: "GET", path: `/v1/videos/${id}` })).json()) as Body;
+  noteRecents("videos", status, values);
   for (const ref of (status.artifacts as ArtifactRef[]) || []) {
     const result = await fetchArtifact(connection.base() + ref.url_path, { onProgress: trackTransfer("") });
     pane.preview(result.bytes, result.mime, `${ref.artifact_id.slice(0, 8)}… ${kb(result.received)}`);

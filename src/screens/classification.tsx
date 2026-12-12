@@ -20,23 +20,23 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { DataTable, type Column } from "@/components/app/DataTable";
 import { Note, Section } from "@/components/app/Section";
 import { Stat } from "@/components/app/Stat";
-import { SuggestInput } from "@/components/request/SuggestInput";
-import { ModelInput } from "@/components/request/ModelInput";
+import { EngineInput, ModelInput } from "@/components/request/ModelInput";
 import { LabeledField } from "@/components/request/LabeledField";
+import { Segmented } from "@/components/pickers/ChoiceButtons";
+import { QuickValues } from "@/components/pickers/ValueHelpers";
 import { ENGINES } from "@/endpoints/fields";
 import { explain } from "@/lib/explain";
 import { parseJson, usd } from "@/lib/format";
 import { curlFor, record, redact, send, withTags } from "@/lib/http";
 import { cn } from "@/lib/utils";
 import { pane } from "@/stores/response";
-import type { Body, EndpointSpec, ScreenProps, Suggestion } from "@/endpoints/types";
+import type { Body, Choice, EndpointSpec, ScreenProps } from "@/endpoints/types";
 import { CASES, KIND_LABEL, type CaseItem, type ClassificationCase } from "./classification-cases";
 
 const PATH = "/v1/structured";
@@ -46,15 +46,55 @@ const COMPARE: { engine: string; model: string | null }[] = [
   { engine: "google-gemini", model: null },
   { engine: "openai", model: null },
 ];
-const ENGINE_SUGGESTIONS: Suggestion[] = ENGINES.filter((e) => e !== "auto").map((value) => ({ value }));
-const THINKING = [
-  ["", "(deployment default)"],
-  ["off", "off"],
-  ["low", "low"],
-  ["medium", "medium"],
-] as const;
-// Radix Select refuses an empty value, and "" means "send nothing" here.
-const NONE = "__none__";
+const PICKABLE_ENGINES = ENGINES.filter((e) => e !== "auto");
+// A one-word answer needs little reasoning; the levels past medium only cost more.
+const THINKING: Choice[] = [
+  { value: "off", label: "Off", description: "Plenty for a one-word answer, and cheapest" },
+  { value: "low", label: "Low", description: "Brief reasoning first" },
+  { value: "medium", label: "Medium", description: "More reasoning; slower and costlier" },
+];
+
+// Inputs of your own worth trying against each text case: one clear, one
+// borderline, one that tries to trip the classifier.
+const TRY: Record<string, [string, string][]> = {
+  decade: [
+    ["That party was the cat's pajamas, see? Twenty-three skidoo!", "1920s"],
+    ["Far out, man. Let's crash at the pad and dig some tunes.", "1960s"],
+    ["Gag me with a spoon, that is so totally grody to the max.", "1980s"],
+    ["No cap, that fit is bussin' and lowkey slaps.", "2020s"],
+  ],
+  statement: [
+    ["2026-12-01, SHELL OIL 57442 SAN JOSE CA, -61.20", "Gas station"],
+    ["2026-12-02, NETFLIX.COM 866-579-7172 CA, -15.49", "Streaming"],
+    ["2026-12-03, PAYROLL ACME CORP DIR DEP, +3,250.00", "Paycheck"],
+    ["2026-12-04, VENMO *JAMIE LEE, -42.00", "Peer payment"],
+  ],
+  sarcasm: [
+    ["Oh wonderful, my flight is delayed again. Best day ever.", "Clearly sarcastic"],
+    ["Thanks for fixing that bug so quickly, really appreciated.", "Sincere"],
+    ["Sure, because what this meeting needed was another meeting.", "Dry"],
+  ],
+  pager: [
+    ["ERROR checkout-api: 100% of requests failing, 502 from upstream for 4 min", "Outage"],
+    ["WARN disk usage on log-archive-3 at 71%", "Low urgency"],
+    ["INFO nightly backup completed in 42 min", "Routine"],
+  ],
+  cat: [
+    ["A ceramic mug of coffee balanced on the edge of a desk.", "Tempting"],
+    ["A heavy cast-iron pan in the middle of the stove.", "Unlikely"],
+    ["A single pen lying near the edge of a nightstand.", "Classic"],
+  ],
+  spice: [
+    ["Ghost pepper wings with a habanero glaze and chili oil.", "Fiery"],
+    ["Vanilla rice pudding with a dusting of cinnamon.", "Mild"],
+    ["Chicken tikka masala, medium heat.", "Medium"],
+  ],
+  pump: [
+    ['{"rpm": 1502, "vibration_mm_s": 1.2, "bearing_temp_c": 49}', "Healthy"],
+    ['{"rpm": 1210, "vibration_mm_s": 7.8, "bearing_temp_c": 88}', "Failing"],
+    ['{"rpm": 1460, "vibration_mm_s": 3.9, "bearing_temp_c": 66}', "Borderline"],
+  ],
+};
 
 type Answer = string | boolean;
 
@@ -575,7 +615,7 @@ export function Classification({ endpoint }: ScreenProps) {
                 onClick={() => setCaseKey(x.key)}
                 aria-pressed={selected}
                 className={cn(
-                  "group flex flex-col gap-2 rounded-lg border bg-card/40 p-3 text-left transition-colors hover:border-primary/40 hover:bg-accent/40 disabled:cursor-not-allowed disabled:opacity-60",
+                  "group flex flex-col gap-2 rounded-lg border border-input bg-card/40 p-3 text-left transition-colors hover:border-primary/40 hover:bg-accent/40 disabled:cursor-not-allowed disabled:opacity-60",
                   selected && "border-primary/60 bg-primary/5 ring-1 ring-primary/40",
                 )}
               >
@@ -639,29 +679,26 @@ export function Classification({ endpoint }: ScreenProps) {
       </Card>
 
       <div className="grid gap-4 @xl:grid-cols-3">
-        <LabeledField id="cl-engine" label="engine">
-          <SuggestInput id="cl-engine" value={engine} onChange={setEngine} suggestions={ENGINE_SUGGESTIONS} />
+        <LabeledField id="cl-engine" label="Engine" apiName="engine">
+          <EngineInput id="cl-engine" engines={PICKABLE_ENGINES} value={engine} onChange={setEngine} />
         </LabeledField>
-        <LabeledField id="cl-model" label="model" optional>
+        <LabeledField id="cl-model" label="Model" apiName="model" optional>
           <ModelInput id="cl-model" engine={engine.trim()} value={model} onChange={setModel} />
         </LabeledField>
-        <LabeledField id="cl-thinking" label="thinking" hint="off is plenty for a one-word answer, and cheapest">
-          <Select value={thinking || NONE} onValueChange={(v) => setThinking(v === NONE ? "" : v)}>
-            <SelectTrigger id="cl-thinking" className="w-full font-mono text-[13px]">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {THINKING.map(([v, l]) => (
-                <SelectItem key={v || NONE} value={v || NONE} className="font-mono text-[13px]">
-                  {l}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+        <LabeledField id="cl-thinking" label="Thinking" apiName="thinking" hint={THINKING.find((t) => t.value === thinking)?.description}>
+          <Segmented id="cl-thinking" value={thinking} onChange={setThinking} choices={THINKING} noneLabel="Default" />
         </LabeledField>
         <div className="@xl:col-span-3">
-          <LabeledField id="cl-own" label="your own text" optional hint="asked the case's question as one more input">
-            <Textarea id="cl-own" rows={2} value={ownText} onChange={(e) => setOwnText(e.target.value)} className="text-[13px]" />
+          <LabeledField id="cl-own" label="Your own text" optional hint="Asked the case's question as one more input">
+            <div className="space-y-2">
+              {TRY[c.key] && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs text-muted-foreground">Try</span>
+                  <QuickValues options={TRY[c.key]} value={ownText} onPick={setOwnText} />
+                </div>
+              )}
+              <Textarea id="cl-own" rows={2} value={ownText} onChange={(e) => setOwnText(e.target.value)} className="text-[13px]" />
+            </div>
           </LabeledField>
         </div>
       </div>

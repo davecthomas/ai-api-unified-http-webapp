@@ -19,16 +19,20 @@ import { PendingTools } from "@/components/chat/PendingTools";
 import { answerPending, demo, failFast, resetHistory, sendMessage, useSession } from "@/components/chat/session";
 import { shared } from "@/endpoints/fields";
 import { cn } from "@/lib/utils";
-import type { EndpointSpec, FieldSpec, ScreenProps } from "@/endpoints/types";
+import { parseJson } from "@/lib/format";
+import { TOOLS } from "@/lib/tools";
+import { TOOL_TEMPLATES } from "./picker-presets";
+import { SYSTEM_PROMPTS } from "@/endpoints/examples";
+import type { Choice, EndpointSpec, FieldSpec, ScreenProps } from "@/endpoints/types";
 
 const FIELDS: FieldSpec[] = [
   shared.engine(),
   shared.model(),
-  { name: "system_prompt", type: "text", value: "You are terse.", optional: true },
+  { name: "system_prompt", type: "text", value: "You are terse.", optional: true, quick: SYSTEM_PROMPTS },
   { name: "message", type: "textarea", value: "My favorite color is teal. Reply OK." },
   {
     name: "attach",
-    label: "attach files",
+    label: "Attach files",
     type: "file",
     multiple: true,
     accept: "image/png,image/jpeg,image/gif,image/webp,application/pdf,text/*,.md,.json,.xml,.csv",
@@ -37,7 +41,7 @@ const FIELDS: FieldSpec[] = [
   { name: "stream", type: "checkbox", value: false, hint: "chunks as they arrive, then the whole turn" },
   {
     name: "page_tools",
-    label: "offer the page's tools",
+    label: "Offer the page's tools",
     type: "checkbox",
     value: false,
     hint: "lookup_ticket and get_current_time, answered by this page",
@@ -52,23 +56,35 @@ const FIELDS: FieldSpec[] = [
   shared.cache(),
   {
     name: "tool_choice",
+    label: "Force a tool",
     type: "text",
     value: "",
     optional: true,
     more: true,
-    hint: "a tool name forces that tool; refused on models that take no forced choice",
+    placeholder: "the model decides",
+    hint: "the model must call this tool; refused on models that take no forced choice",
   },
   {
     name: "tools",
-    label: "your own tools",
+    label: "Your own tools",
     type: "json",
     value: "",
     optional: true,
     more: true,
     rows: 6,
+    templates: TOOL_TEMPLATES,
     hint: "a list of {name, description, input_schema}; their calls wait for results you type",
   },
 ];
+
+/** Tool names this turn can offer: the page's two, when on, and any you pasted. */
+function offeredTools(pageTools: boolean, tools: string): Choice[] {
+  const page = pageTools ? TOOLS.map((t) => ({ value: t.name, label: t.name, description: t.description, group: "The page's tools" })) : [];
+  const own = (parseJson<{ name?: string; description?: string }[]>(tools) || [])
+    .filter((t) => t && typeof t.name === "string")
+    .map((t) => ({ value: String(t.name), label: String(t.name), description: t.description, group: "Your tools" }));
+  return [...page, ...own];
+}
 
 // The composer draws these itself.
 const IN_COMPOSER = new Set(["message", "attach", "stream", "page_tools"]);
@@ -79,6 +95,9 @@ function Settings({ spec }: { spec: EndpointSpec }) {
   const [engine] = useField(spec, "engine");
   const [model] = useField(spec, "model");
   const [system] = useField(spec, "system_prompt");
+  const [pageTools] = useField(spec, "page_tools");
+  const [tools] = useField(spec, "tools");
+  const toolChoices = useMemo(() => offeredTools(Boolean(pageTools), String(tools ?? "")), [pageTools, tools]);
   return (
     <div className="space-y-3">
       <div className="grid gap-3 @lg:grid-cols-2">
@@ -98,8 +117,19 @@ function Settings({ spec }: { spec: EndpointSpec }) {
         <CollapsibleContent className="border-t p-3">
           <div className="grid gap-4 @xl:grid-cols-2">
             {options.map((f) => (
-              <div key={f.name} className={cn((isWide(f) || f.name === "system_prompt") && "@xl:col-span-2")}>
-                <FieldControl endpoint={spec} field={f} />
+              <div key={f.name} className={cn((isWide(f) || f.name === "system_prompt" || f.name === "thinking") && "@xl:col-span-2")}>
+                <FieldControl
+                  endpoint={spec}
+                  field={
+                    f.name === "tool_choice"
+                      ? {
+                          ...f,
+                          choices: toolChoices,
+                          hint: toolChoices.length ? f.hint : "Turn on the page's tools, or paste your own below, to have names to force",
+                        }
+                      : f
+                  }
+                />
               </div>
             ))}
           </div>

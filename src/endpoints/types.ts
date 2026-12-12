@@ -6,13 +6,67 @@ import type { ComponentType, ReactNode } from "react";
 
 export type Method = "GET" | "POST" | "PUT" | "DELETE" | "WS";
 
-export type FieldType = "text" | "textarea" | "json" | "lines" | "number" | "select" | "checkbox" | "engine" | "model" | "file";
+export type FieldType = "text" | "textarea" | "json" | "lines" | "number" | "date" | "select" | "checkbox" | "engine" | "model" | "file";
 
 export type Option = string | readonly [value: string, label: string];
 
 export interface Suggestion {
   value: string;
   label?: string;
+}
+
+/**
+ * One value a picker offers, described for a person: a name, what it means,
+ * and short marks such as a price or "default". A choice that cannot be
+ * picked right now carries the reason instead of disappearing.
+ */
+export interface Choice {
+  value: string;
+  label: string;
+  description?: string;
+  badges?: readonly string[];
+  group?: string;
+  disabled?: string | null;
+  /** Other fields of the same form to set when this is picked. */
+  fills?: Record<string, string>;
+  /** Free-form facts a specialised picker reads (a voice's locale). */
+  meta?: Record<string, string>;
+}
+
+/** A catalogue a picker reads its choices from, loaded and cached once. */
+export type SourceName =
+  | "voices"
+  | "audio-formats"
+  | "locales"
+  | "transcription-engines"
+  | "recent-artifacts"
+  | "recent-batches"
+  | "recent-videos"
+  | "recent-runs"
+  | "recent-users"
+  | "recent-profiles"
+  | "customers"
+  | "projects";
+
+/** A control the deployment's capabilities can rule out, with the reason. */
+export interface Gate {
+  source: "voice-capabilities";
+  /** The capability flag that must be true. */
+  flag: string;
+  reason: string;
+  /**
+   * Leave the control usable and warn instead of disabling it: typing your
+   * own value and seeing the gateway refuse it is part of exploring.
+   */
+  warn?: boolean;
+}
+
+export interface Template {
+  label: string;
+  value: string;
+  description?: string;
+  /** Other fields of the same form to set with it, so a template is a working whole. */
+  fills?: Record<string, string>;
 }
 
 export interface FileData {
@@ -25,6 +79,7 @@ export interface FileData {
 export interface FieldSpec {
   name: string;
   type: FieldType;
+  /** What a person calls it; defaults to the API name made readable. */
   label?: string;
   value?: unknown;
   optional?: boolean;
@@ -39,6 +94,22 @@ export interface FieldSpec {
   engine?: string;
   /** Fills the field's suggestions: voices, formats, model ids. */
   suggest?: () => Promise<Suggestion[]>;
+  /** A fixed list of described values; the field becomes a picker. */
+  choices?: readonly Choice[];
+  /** A live catalogue to pick from; the field becomes a picker. */
+  source?: SourceName;
+  /** How a picker draws: buttons in a row, described cards, or a searchable list. */
+  display?: "segmented" | "cards" | "list" | "voices";
+  /** Whether a picker also takes a value it does not list. Default: true for lists. */
+  custom?: boolean;
+  /** A number field drawn as a slider over this range. */
+  range?: { min: number; max: number; step: number; unit?: string };
+  /** One-click values offered beside a text or number field. */
+  quick?: readonly Option[];
+  /** Ready-made values for a long text or JSON field. */
+  templates?: readonly Template[];
+  /** Disabled, with the reason, where the deployment lacks the capability. */
+  gate?: Gate;
   /** Addresses the resource (path or query), never sent in the body. */
   pathOnly?: boolean;
   step?: number | string;

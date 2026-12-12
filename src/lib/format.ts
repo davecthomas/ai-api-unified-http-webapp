@@ -66,3 +66,30 @@ export function save(key: string, value: unknown): void {
     // Storage full or disabled.
   }
 }
+
+// Words an API name spells in lowercase that a person writes otherwise.
+const WORDS: Record<string, string> = {
+  id: "ID",
+  ids: "IDs",
+  usd: "(USD)",
+  ttl: "TTL",
+  fps: "FPS",
+  ssml: "SSML",
+  json: "JSON",
+  url: "URL",
+  p: "P",
+  seconds: "(seconds)",
+};
+
+/**
+ * An API field name as a label: "voice_id" reads "Voice", "ttl_seconds"
+ * reads "TTL (seconds)". A trailing "id" goes when something precedes it,
+ * since the picker already shows what is being identified.
+ */
+export function humanize(name: string): string {
+  const parts = name.split(/[_\s]+/).filter(Boolean);
+  if (parts.length > 1 && parts.at(-1) === "id") parts.pop();
+  const words = parts.map((w) => WORDS[w] ?? w);
+  const first = words[0] ?? "";
+  return [first.charAt(0).toUpperCase() + first.slice(1), ...words.slice(1)].join(" ");
+}

@@ -26,14 +26,17 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Toggle } from "@/components/ui/toggle";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Note } from "@/components/app/Section";
-import { SuggestInput } from "@/components/request/SuggestInput";
+import { LabeledField } from "@/components/request/LabeledField";
+import { Combobox } from "@/components/pickers/Combobox";
+import { ChoiceCards, Segmented } from "@/components/pickers/ChoiceButtons";
+import { QuickValues, RangeField, TemplateChips } from "@/components/pickers/ValueHelpers";
+import { VoicePicker } from "@/components/pickers/VoicePicker";
 import { LevelMeter } from "@/components/voice/LevelMeter";
 import { Transcript } from "@/components/voice/Transcript";
 import { UsageTable } from "@/components/voice/UsageTable";
@@ -53,37 +56,121 @@ import {
 import { TOOLS, run } from "@/lib/tools";
 import { blobToBase64 } from "@/lib/voice";
 import { clock, pretty } from "@/lib/format";
+import { localeName } from "@/lib/choices";
 import { cn } from "@/lib/utils";
 import { connection, useConnection } from "@/stores/connection";
 import { actingAs } from "@/stores/context";
 import { pane } from "@/stores/response";
-import type { ScreenProps } from "@/endpoints/types";
+import type { Choice, ScreenProps, Template } from "@/endpoints/types";
 
 const ASSETS = `${import.meta.env.BASE_URL}assets/`;
-const DEFAULT = "__default__"; // Radix Select refuses an empty value
-
-const ENGINES: [string, string][] = [
-  ["", "The deployment's (nova-sonic)"],
-  ["nova-sonic", "nova-sonic · Amazon Nova Sonic on Bedrock"],
-  ["openai-realtime", "openai-realtime · OpenAI Realtime"],
+const ENGINES: Choice[] = [
+  { value: "nova-sonic", label: "Nova Sonic", description: "Amazon Nova Sonic on Bedrock" },
+  { value: "openai-realtime", label: "OpenAI Realtime", description: "OpenAI's realtime voice model" },
 ];
 
-const MODELS = [
-  { value: "amazon.nova-2-5-sonic", label: "nova-sonic", engine: "nova-sonic" },
-  { value: "amazon.nova-2-sonic-v1:0", label: "nova-sonic", engine: "nova-sonic" },
-  { value: "gpt-realtime-2.1", label: "openai-realtime", engine: "openai-realtime" },
+// fills names the engine, so picking a model from the other engine moves
+// the engine with it rather than sending a pair the gateway refuses.
+const MODELS: Choice[] = [
+  {
+    value: "amazon.nova-2-5-sonic",
+    label: "Nova Sonic 2.5",
+    description: "amazon.nova-2-5-sonic",
+    group: "Nova Sonic",
+    fills: { engine: "nova-sonic" },
+  },
+  {
+    value: "amazon.nova-2-sonic-v1:0",
+    label: "Nova Sonic 2",
+    description: "amazon.nova-2-sonic-v1:0 · the earlier version",
+    group: "Nova Sonic",
+    fills: { engine: "nova-sonic" },
+  },
+  {
+    value: "gpt-realtime-2.1",
+    label: "GPT Realtime 2.1",
+    description: "gpt-realtime-2.1",
+    group: "OpenAI Realtime",
+    fills: { engine: "openai-realtime" },
+  },
 ];
 
-const TURN_LABELS: Record<string, string> = {
-  server: "server · voice activity",
-  semantic: "semantic · the model judges when you are done",
-  manual: "manual · push to talk",
+const TURNS: Record<string, { label: string; description: string }> = {
+  server: { label: "Pause detection", description: "A pause in your voice ends your turn." },
+  semantic: {
+    label: "Semantic",
+    description: "The model judges when you have finished a thought, so a pause to think does not cut you off.",
+  },
+  manual: { label: "Push to talk", description: "Your turn ends when you press I'm done speaking." },
 };
 
-const OVERFLOW_LABELS: Record<string, string> = {
-  truncate: "truncate · drop the oldest turns",
-  error: "error · end the session",
+const SENSITIVITY: Choice[] = [
+  { value: "high", label: "High", description: "Reacts to quiet speech and short pauses" },
+  { value: "medium", label: "Medium" },
+  { value: "low", label: "Low", description: "Waits for clear speech and longer pauses" },
+];
+
+const OVERFLOW: Record<string, { label: string; description: string }> = {
+  truncate: { label: "Drop the oldest turns", description: "The conversation keeps going and forgets its start." },
+  error: { label: "End the session", description: "The session closes when the context is full." },
 };
+
+const SYSTEM_PROMPTS: Template[] = [
+  { label: "Friendly assistant", value: DEFAULT_SYSTEM },
+  {
+    label: "Support agent",
+    value:
+      "You are a support agent for Acme. When the caller gives a ticket id such as TCK-1042, look it up and read back its status and the next step. Keep it brief.",
+    description: "Turn on lookup_ticket below, then ask about TCK-1042.",
+  },
+  {
+    label: "Spanish tutor",
+    value: "You are a patient Spanish tutor. Speak simple Spanish, then repeat each sentence in English. Gently correct my mistakes.",
+  },
+  {
+    label: "Job interviewer",
+    value: "You are interviewing me for a product manager role. Ask one question at a time and follow up on what I say.",
+  },
+  {
+    label: "Storyteller",
+    value: "You tell short, vivid stories. Ask me for a character and a place, then tell a one-minute story about them.",
+  },
+  { label: "One-liners", value: "Answer everything in one short sentence." },
+];
+
+const TOKEN_LIMITS = [
+  ["256", "Short · 256"],
+  ["1024", "1,024"],
+  ["4096", "4,096"],
+] as const;
+
+// Things to type mid-session; each one exercises something.
+const SAY: [string, string][] = [
+  ["What time is it where you are?", "Ask the time"],
+  ["Can you look up ticket TCK-1042?", "Look up a ticket"],
+  ["What do you see in the picture I just sent?", "Ask about a picture"],
+  ["Tell me a very short joke.", "A short joke"],
+];
+
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+function voiceChoices(caps: Capabilities | null): Choice[] {
+  if (!caps) return [];
+  const voices = caps.voices;
+  // Marking every voice multilingual says nothing; mark them only when some are not.
+  const mixed = voices.some((v) => v.polyglot) && voices.some((v) => !v.polyglot);
+  return voices.map((v) => ({
+    value: v.voice_id,
+    label: cap(v.voice_id),
+    description:
+      [v.gender && cap(v.gender), v.other_locales?.length ? `also ${v.other_locales.map(localeName).join(", ")}` : ""]
+        .filter(Boolean)
+        .join(" · ") || undefined,
+    badges: [v.voice_id === caps.default_voice_id ? "default" : "", mixed && v.polyglot ? "multilingual" : ""].filter(Boolean),
+    group: localeName(v.locale),
+    meta: { locale: v.locale, gender: v.gender ?? "" },
+  }));
+}
 
 // Pictures from the classification cases, so a session can be shown one
 // without a file to hand.
@@ -209,89 +296,29 @@ function onClosed(s: Session) {
 
 // --- Pieces --------------------------------------------------------------------
 
-function Choice({
+// A setting's frame: label, the session.start key it fills, and either a
+// hint or the reason the model rules it out.
+function Setting({
   id,
   label,
-  value,
-  options,
-  onChange,
+  apiName,
   reason,
   hint,
+  children,
 }: {
   id: string;
   label: string;
-  value: string;
-  options: [string, string][];
-  onChange: (value: string) => void;
+  apiName?: string;
   reason?: string | null;
-  hint?: string;
+  hint?: ReactNode;
+  children: ReactNode;
 }) {
   return (
-    <div className="space-y-1.5">
-      <Label htmlFor={id} className="text-xs">
-        {label}
-      </Label>
+    <LabeledField id={id} label={label} apiName={apiName} hint={reason || hint} muted={Boolean(reason)}>
       <Why reason={reason} className="block">
-        <Select value={value || DEFAULT} onValueChange={(v) => onChange(v === DEFAULT ? "" : v)} disabled={Boolean(reason)}>
-          <SelectTrigger id={id} className="w-full text-[13px]">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {options.map(([v, l]) => (
-              <SelectItem key={v || DEFAULT} value={v || DEFAULT} className="text-[13px]">
-                {l}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        {children}
       </Why>
-      {hint && <p className="text-[11px] text-muted-foreground">{hint}</p>}
-    </div>
-  );
-}
-
-function NumberField({
-  id,
-  label,
-  value,
-  onChange,
-  reason,
-  hint,
-  min,
-  max,
-  step,
-}: {
-  id: string;
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  reason?: string | null;
-  hint?: string;
-  min?: number;
-  max?: number;
-  step?: number;
-}) {
-  return (
-    <div className="space-y-1.5">
-      <Label htmlFor={id} className="text-xs">
-        {label}
-      </Label>
-      <Why reason={reason} className="block">
-        <Input
-          id={id}
-          type="number"
-          value={value}
-          min={min}
-          max={max}
-          step={step}
-          placeholder="the model's"
-          disabled={Boolean(reason)}
-          onChange={(e) => onChange(e.target.value)}
-          className="font-mono text-[13px]"
-        />
-      </Why>
-      {hint && <p className="text-[11px] text-muted-foreground">{hint}</p>}
-    </div>
+    </LabeledField>
   );
 }
 
@@ -312,7 +339,7 @@ function SwitchRow({
 }) {
   return (
     <Why reason={reason} className="block">
-      <div className={cn("flex items-start gap-3 rounded-lg border bg-card/40 px-3 py-2.5", reason && "opacity-60")}>
+      <div className={cn("flex items-start gap-3 rounded-lg border border-input bg-card/40 px-3 py-2.5", reason && "opacity-60")}>
         <Switch id={id} checked={checked && !reason} onCheckedChange={onChange} disabled={Boolean(reason)} className="mt-0.5" />
         <div className="space-y-0.5">
           <Label htmlFor={id} className="text-[13px]">
@@ -679,25 +706,37 @@ export function SpeechToSpeech(_props: ScreenProps) {
     setTyped("");
   };
 
-  const voiceOptions: [string, string][] = [
-    ["", `The model's default${caps?.default_voice_id ? `: ${caps.default_voice_id}` : ""}`],
-    ...(caps?.voices ?? []).map((v): [string, string] => [
-      v.voice_id,
-      `${v.voice_id} · ${v.locale}${v.gender ? ` · ${v.gender}` : ""}${v.polyglot ? " · every language" : ""}`,
-    ]),
+  const voices = voiceChoices(caps);
+  const allPolyglot = Boolean(caps?.voices.length) && caps!.voices.every((v) => v.polyglot);
+  const turnChoices: Choice[] = [
+    { value: "", label: "Model default", description: "Whatever this model does unless told" },
+    ...(caps?.turn_detection_modes ?? []).map((m) => ({ value: m, label: TURNS[m]?.label ?? m, description: TURNS[m]?.description })),
   ];
-  const turnOptions: [string, string][] = [
-    ["", "The model's default"],
-    ...(caps?.turn_detection_modes ?? []).map((m): [string, string] => [m, TURN_LABELS[m] ?? m]),
+  const overflowChoices: Choice[] = overflowModes.map((m) => ({
+    value: m,
+    label: OVERFLOW[m]?.label ?? m,
+    description: OVERFLOW[m]?.description,
+  }));
+  const toolChoiceChoices: Choice[] = enabledTools.map((t) => ({ value: t.name, label: `Always ${t.name}`, description: t.description }));
+  const engineChoices: Choice[] = [
+    {
+      value: "",
+      label: "Deployment default",
+      description: `The engine the gateway is configured with${!settings.engine && caps ? `: ${caps.engine}` : ""}`,
+    },
+    ...ENGINES,
   ];
-  const overflowOptions: [string, string][] = [
-    ["", overflowModes.length ? "The model's default" : "Not offered"],
-    ...overflowModes.map((m): [string, string] => [m, OVERFLOW_LABELS[m] ?? m]),
-  ];
+  const setEngine = (engine: string) => {
+    // A model from the other engine would be refused; the engine's own
+    // default needs no name (gateway 1.45.3).
+    const m = settings.model;
+    const clash = (engine === "nova-sonic" && m.startsWith("gpt-")) || (engine === "openai-realtime" && m.startsWith("amazon."));
+    update({ engine, ...(clash ? { model: "" } : {}) });
+  };
   const summary = [
     settings.engine || "deployment's engine",
     settings.model.trim() || "default model",
-    `voice ${voice || "default"}`,
+    `voice ${voice ? cap(voice) : "default"}`,
     turn && `turns ${turn}`,
     enabledTools.length ? `${enabledTools.length} tool${enabledTools.length > 1 ? "s" : ""}` : "no tools",
   ]
@@ -718,34 +757,19 @@ export function SpeechToSpeech(_props: ScreenProps) {
         <CollapsibleContent className="space-y-5 border-t p-4">
           {live && <Note tone="warn">Locked while a session is live: session.start goes once, so changes apply to the next session.</Note>}
           <fieldset disabled={live} className="min-w-0 space-y-5">
-            <div className="grid gap-4 @lg:grid-cols-2">
-              <Choice
-                id="ss-engine"
-                label="Engine"
-                value={settings.engine}
-                options={ENGINES}
-                onChange={(engine) => {
-                  // A model from the other engine would be refused; the
-                  // engine's own default needs no name (gateway 1.45.3).
-                  const m = settings.model;
-                  const clash =
-                    (engine === "nova-sonic" && m.startsWith("gpt-")) || (engine === "openai-realtime" && m.startsWith("amazon."));
-                  update({ engine, ...(clash ? { model: "" } : {}) });
-                }}
+            <Setting id="ss-engine" label="Engine" apiName="engine">
+              <ChoiceCards id="ss-engine" value={settings.engine} onChange={setEngine} choices={engineChoices} />
+            </Setting>
+            <Setting id="ss-model" label="Model" apiName="model" hint="Type any model id the engine serves, or pick one.">
+              <Combobox
+                id="ss-model"
+                value={settings.model}
+                onChange={(model, choice) => update({ model, ...(choice?.fills?.engine ? { engine: choice.fills.engine } : {}) })}
+                choices={MODELS.filter((m) => !settings.engine || m.fills?.engine === settings.engine)}
+                placeholder="The engine's default model"
+                clearable
               />
-              <div className="space-y-1.5">
-                <Label htmlFor="ss-model" className="text-xs">
-                  Model
-                </Label>
-                <SuggestInput
-                  id="ss-model"
-                  value={settings.model}
-                  onChange={(m) => update({ model: m })}
-                  suggestions={MODELS.filter((m) => !settings.engine || m.engine === settings.engine)}
-                  placeholder="the engine's default"
-                />
-              </div>
-            </div>
+            </Setting>
 
             <div className="flex flex-wrap items-center gap-1.5">
               {capsQuery.isFetching && !caps ? (
@@ -790,84 +814,138 @@ export function SpeechToSpeech(_props: ScreenProps) {
               )}
             </div>
 
-            <div className="grid gap-4 @lg:grid-cols-3">
-              <Choice id="ss-voice" label="Voice" value={voice} options={voiceOptions} onChange={(voice_id) => update({ voice_id })} />
-              <Choice
-                id="ss-turn"
-                label="Turn detection"
-                value={turn}
-                options={turnOptions}
-                onChange={(turn_detection) => update({ turn_detection })}
+            <Setting
+              id="ss-voice"
+              label="Voice"
+              apiName="voice_id"
+              hint={allPolyglot ? "Every voice speaks every language this model does." : "The language under each name is the voice's own."}
+            >
+              <VoicePicker
+                id="ss-voice"
+                value={voice}
+                onChange={(voice_id) => update({ voice_id })}
+                choices={voices}
+                loading={capsQuery.isFetching}
+                preview={false}
+                defaultLabel={caps?.default_voice_id ? cap(caps.default_voice_id) : undefined}
               />
-              <Choice
+            </Setting>
+
+            <div className="grid gap-4 @3xl:grid-cols-[2fr_1fr]">
+              <Setting id="ss-turn" label="When your turn ends" apiName="turn_detection">
+                <ChoiceCards id="ss-turn" value={turn} onChange={(turn_detection) => update({ turn_detection })} choices={turnChoices} />
+              </Setting>
+              <Setting
                 id="ss-sensitivity"
                 label="Sensitivity"
-                value={sensitivityReason ? "" : settings.sensitivity}
-                options={[
-                  ["", "The model's default"],
-                  ["high", "high"],
-                  ["medium", "medium"],
-                  ["low", "low"],
-                ]}
-                onChange={(sensitivity) => update({ sensitivity })}
+                apiName="turn_detection_sensitivity"
                 reason={sensitivityReason}
-              />
+                hint="How readily it decides you have started or stopped"
+              >
+                <Segmented
+                  id="ss-sensitivity"
+                  value={sensitivityReason ? "" : settings.sensitivity}
+                  onChange={(sensitivity) => update({ sensitivity })}
+                  choices={SENSITIVITY}
+                  noneLabel="Default"
+                  disabled={Boolean(sensitivityReason)}
+                />
+              </Setting>
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="ss-system" className="text-xs">
-                System prompt
-              </Label>
-              <Textarea
-                id="ss-system"
-                rows={2}
-                value={settings.system_prompt}
-                onChange={(e) => update({ system_prompt: e.target.value })}
-                className="text-[13px]"
-              />
-            </div>
+            <Setting id="ss-system" label="System prompt" apiName="system_prompt">
+              <div className="space-y-2">
+                <TemplateChips
+                  templates={SYSTEM_PROMPTS}
+                  value={settings.system_prompt}
+                  onPick={(system_prompt) => update({ system_prompt })}
+                />
+                <Textarea
+                  id="ss-system"
+                  rows={2}
+                  value={settings.system_prompt}
+                  onChange={(e) => update({ system_prompt: e.target.value })}
+                  className="text-[13px]"
+                />
+              </div>
+            </Setting>
 
             <div className="space-y-3">
               <p className="text-xs font-medium text-muted-foreground">Context and sampling</p>
               <div className="grid gap-4 @lg:grid-cols-2">
-                <Choice
+                <Setting
                   id="ss-overflow"
-                  label="Context overflow"
-                  value={overflow}
-                  options={overflowOptions}
-                  onChange={(context_overflow) => update({ context_overflow })}
+                  label="When the context fills up"
+                  apiName="context_overflow"
                   reason={overflowReason}
-                  hint="when the conversation outgrows the context"
-                />
-                <NumberField
+                  hint={overflow ? OVERFLOW[overflow]?.description : undefined}
+                >
+                  <Segmented
+                    id="ss-overflow"
+                    value={overflow}
+                    onChange={(context_overflow) => update({ context_overflow })}
+                    choices={overflowChoices}
+                    noneLabel={overflowModes.length ? "Default" : "Not offered"}
+                    disabled={Boolean(overflowReason)}
+                  />
+                </Setting>
+                <Setting
                   id="ss-max"
-                  label="Max output tokens"
-                  value={settings.max_output_tokens}
-                  onChange={(max_output_tokens) => update({ max_output_tokens })}
-                  min={1}
-                  step={1}
-                />
-                <NumberField
+                  label="Longest reply"
+                  apiName="max_output_tokens"
+                  hint={
+                    caps?.max_output_tokens
+                      ? `In tokens; this model allows up to ${caps.max_output_tokens.toLocaleString("en")}.`
+                      : "In tokens."
+                  }
+                >
+                  <div className="space-y-2">
+                    <Input
+                      id="ss-max"
+                      type="number"
+                      value={settings.max_output_tokens}
+                      min={1}
+                      max={caps?.max_output_tokens}
+                      step={1}
+                      placeholder="the model's"
+                      onChange={(e) => update({ max_output_tokens: e.target.value })}
+                      className="font-mono text-[13px]"
+                    />
+                    <QuickValues
+                      options={[["", "Model default"], ...TOKEN_LIMITS]}
+                      value={settings.max_output_tokens}
+                      onPick={(max_output_tokens) => update({ max_output_tokens })}
+                    />
+                  </div>
+                </Setting>
+                <Setting
                   id="ss-temperature"
                   label="Temperature"
-                  value={settings.temperature}
-                  onChange={(temperature) => update({ temperature })}
+                  apiName="temperature"
                   reason={samplingReason}
-                  min={0}
-                  max={1}
-                  step={0.1}
-                  hint="0 to 1"
-                />
-                <NumberField
-                  id="ss-top-p"
-                  label="Top p"
-                  value={settings.top_p}
-                  onChange={(top_p) => update({ top_p })}
-                  reason={samplingReason}
-                  min={0.05}
-                  max={1}
-                  step={0.05}
-                />
+                  hint="Lower is steadier, higher is livelier"
+                >
+                  <RangeField
+                    id="ss-temperature"
+                    value={samplingReason ? "" : settings.temperature}
+                    onChange={(temperature) => update({ temperature })}
+                    range={{ min: 0, max: 1, step: 0.05 }}
+                    rest={0.7}
+                    optional
+                    disabled={Boolean(samplingReason)}
+                  />
+                </Setting>
+                <Setting id="ss-top-p" label="Top P" apiName="top_p" reason={samplingReason} hint="Share of likely words it considers">
+                  <RangeField
+                    id="ss-top-p"
+                    value={samplingReason ? "" : settings.top_p}
+                    onChange={(top_p) => update({ top_p })}
+                    range={{ min: 0.05, max: 1, step: 0.05 }}
+                    rest={1}
+                    optional
+                    disabled={Boolean(samplingReason)}
+                  />
+                </Setting>
               </div>
             </div>
 
@@ -888,16 +966,22 @@ export function SpeechToSpeech(_props: ScreenProps) {
                   />
                 ))}
               </div>
-              <div className="max-w-sm">
-                <Choice
+              <Setting
+                id="ss-tool-choice"
+                label="Tool choice"
+                apiName="tool_choice"
+                reason={!enabledTools.length ? "Turn on a tool first" : null}
+                hint="Always makes the model call that tool on its next turn"
+              >
+                <Segmented
                   id="ss-tool-choice"
-                  label="Tool choice"
                   value={enabledTools.some((t) => t.name === settings.tool_choice) ? settings.tool_choice : ""}
-                  options={[["", "The model's choice"], ...enabledTools.map((t): [string, string] => [t.name, `always ${t.name}`])]}
                   onChange={(tool_choice) => update({ tool_choice })}
-                  reason={!enabledTools.length ? "Turn on a tool first" : null}
+                  choices={toolChoiceChoices}
+                  noneLabel="Model decides"
+                  disabled={!enabledTools.length}
                 />
-              </div>
+              </Setting>
             </div>
 
             <SwitchRow
@@ -933,7 +1017,19 @@ export function SpeechToSpeech(_props: ScreenProps) {
             </div>
           }
         />
-        <div className="flex items-center gap-2 border-t p-2.5">
+        {!typeReason && (
+          <div className="flex flex-wrap items-center gap-1.5 border-t px-3 pt-2.5">
+            <span className="text-xs text-muted-foreground">Say by typing:</span>
+            <QuickValues
+              options={SAY}
+              value=""
+              onPick={(text) => {
+                session?.say(text);
+              }}
+            />
+          </div>
+        )}
+        <div className={cn("flex items-center gap-2 p-2.5", typeReason && "border-t")}>
           <PicturePicker reason={pictureReason} onPick={sendPicture} />
           <div className="min-w-0 flex-1">
             <Why reason={typeReason} className="block">

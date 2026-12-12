@@ -2,6 +2,7 @@
 // and route the answer to the right renderer (stream, media, JSON), with a
 // ledger line for every call.
 
+import { noteRecents } from "@/stores/recents";
 import type { Body, EndpointSpec, Values } from "@/endpoints/types";
 import { readValues } from "@/stores/forms";
 import { pane, toneFor } from "@/stores/response";
@@ -74,9 +75,10 @@ export async function run(endpoint: EndpointSpec): Promise<void> {
     if (endpoint.media && response.ok) {
       const payload = (await response.json()) as Body;
       record(endpoint, { path, status: response.status, body: payload, ms: elapsed(), tags: sentTags });
+      noteRecents(endpoint.id, payload, values);
       pane.chips(payload, headers);
       if (endpoint.media === "image") await renderImages(payload, { started });
-      else if (endpoint.media === "video") await followVideo(payload, { endpoint, started });
+      else if (endpoint.media === "video") await followVideo(payload, { endpoint, started, values });
       else if (endpoint.media === "speech") {
         const clip = await renderSpeech(payload, { started });
         const node = endpoint.afterMedia?.(payload, { ...clip, values });
@@ -92,6 +94,7 @@ export async function run(endpoint: EndpointSpec): Promise<void> {
     pane.write(toneFor(response.status), `${method} ${path} → HTTP ${response.status} (${elapsed()} ms)`, pretty(text));
     pane.hint(explain(response.status, text));
     pane.chips(parsed, headers);
+    if (response.ok) noteRecents(endpoint.id, parsed, values);
     if (endpoint.after && response.ok && parsed) {
       const node = endpoint.after(parsed, { values, request: body });
       if (node) pane.extra(node);

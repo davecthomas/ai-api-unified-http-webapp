@@ -16,9 +16,13 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Note, Section } from "@/components/app/Section";
-import { SuggestInput } from "@/components/request/SuggestInput";
 import { ModelInput } from "@/components/request/ModelInput";
 import { LabeledField } from "@/components/request/LabeledField";
+import { Combobox } from "@/components/pickers/Combobox";
+import { ChoiceCards, Segmented } from "@/components/pickers/ChoiceButtons";
+import { QuickValues } from "@/components/pickers/ValueHelpers";
+import { engineChoices } from "@/lib/choices";
+import { EMBED_MODELS } from "./picker-presets";
 import { EMBED_ENGINES } from "@/endpoints/fields";
 import { explain } from "@/lib/explain";
 import { parseJson, usd } from "@/lib/format";
@@ -46,8 +50,27 @@ const SYSTEM =
   "one close paraphrase, one on the same topic, one loosely related, one sharing only a " +
   "surface word, and one unrelated. Shuffle them so their order gives nothing away.";
 
-const EMBED_SUGGESTIONS = EMBED_ENGINES.map((value) => ({ value }));
-const WRITER_SUGGESTIONS = ["claude", "openai", "google-gemini"].map((value) => ({ value }));
+const EMBED_CHOICES = engineChoices(EMBED_ENGINES);
+const WRITER_CHOICES = engineChoices(["claude", "openai", "google-gemini"]);
+
+// Phrases that spread the five sentences out well: a concrete scene, a
+// topic with jargon, a word with two meanings.
+const PHRASES: [string, string][] = [
+  ["dogs like to sniff things", "Dogs sniffing"],
+  ["a cozy cabin in the snow", "Snowy cabin"],
+  ["machine learning in hospitals", "ML in hospitals"],
+  ["how to bake sourdough bread", "Sourdough"],
+  ["the bank raised interest rates", "A word, two meanings"],
+];
+
+// Pairs that show what the score means: near 1, middling, and low.
+const PAIRS: { label: string; a: string; b: string }[] = [
+  { label: "Paraphrase", a: "The cat sat on the mat.", b: "A feline rested on a rug." },
+  { label: "Opposite opinions", a: "I love this phone; the battery lasts for days.", b: "This phone is awful; the battery dies by noon." },
+  { label: "Same word, other meaning", a: "We had a picnic on the river bank.", b: "The bank approved my mortgage." },
+  { label: "Support search", a: "How do I reset my password?", b: "Steps to recover access to your account" },
+  { label: "Unrelated", a: "The volcano erupted overnight.", b: "Add two cups of flour and stir." },
+];
 
 interface Vectors {
   vectors: { index: number; embedding: number[] }[];
@@ -323,19 +346,26 @@ export function Related({ endpoint }: ScreenProps) {
   return (
     <div className="@container space-y-6">
       <Section title="Embeddings" description="Used by both tabs: one POST /v1/embeddings per run.">
-        <div className="grid gap-4 @xl:grid-cols-2">
-          <LabeledField id="rr-embed-engine" label="embedding_engine">
-            <SuggestInput id="rr-embed-engine" value={embedEngine} onChange={setEmbedEngine} suggestions={EMBED_SUGGESTIONS} />
+        <div className="grid gap-4">
+          <LabeledField id="rr-embed-engine" label="Embedding engine" apiName="engine">
+            <ChoiceCards
+              id="rr-embed-engine"
+              value={embedEngine}
+              onChange={(v) => {
+                setEmbedEngine(v);
+                setEmbedModel("");
+              }}
+              choices={EMBED_CHOICES}
+            />
           </LabeledField>
-          <LabeledField id="rr-embed-model" label="embedding_model" optional>
-            <Input
+          <LabeledField id="rr-embed-model" label="Embedding model" apiName="model" optional>
+            <Combobox
               id="rr-embed-model"
               value={embedModel}
-              onChange={(e) => setEmbedModel(e.target.value)}
-              placeholder="engine default"
-              spellCheck={false}
-              autoComplete="off"
-              className="font-mono text-[13px]"
+              onChange={(v) => setEmbedModel(v)}
+              choices={EMBED_MODELS[embedEngine] ?? []}
+              clearable
+              placeholder="the engine's default model"
             />
           </LabeledField>
         </div>
@@ -352,14 +382,20 @@ export function Related({ endpoint }: ScreenProps) {
         </TabsList>
 
         <TabsContent value="rank" className="space-y-4">
-          <LabeledField id="rr-phrase" label="phrase">
-            <Input
-              id="rr-phrase"
-              value={phrase}
-              onChange={(e) => setPhrase(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && void rank()}
-              className="text-[13px]"
-            />
+          <LabeledField id="rr-phrase" label="Phrase">
+            <div className="space-y-2">
+              <Input
+                id="rr-phrase"
+                value={phrase}
+                onChange={(e) => setPhrase(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && void rank()}
+                className="text-[13px]"
+              />
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs text-muted-foreground">Try</span>
+                <QuickValues options={PHRASES} value={phrase} onPick={setPhrase} />
+              </div>
+            </div>
           </LabeledField>
 
           <Collapsible className="group/more rounded-lg border">
@@ -372,10 +408,18 @@ export function Related({ endpoint }: ScreenProps) {
               </span>
             </CollapsibleTrigger>
             <CollapsibleContent className="grid gap-4 border-t p-3 @xl:grid-cols-2">
-              <LabeledField id="rr-writer-engine" label="writer_engine">
-                <SuggestInput id="rr-writer-engine" value={writerEngine} onChange={setWriterEngine} suggestions={WRITER_SUGGESTIONS} />
+              <LabeledField id="rr-writer-engine" label="Writer engine" apiName="engine">
+                <Segmented
+                  id="rr-writer-engine"
+                  value={writerEngine}
+                  onChange={(v) => {
+                    setWriterEngine(v);
+                    setWriterModel("");
+                  }}
+                  choices={WRITER_CHOICES}
+                />
               </LabeledField>
-              <LabeledField id="rr-writer-model" label="writer_model" optional>
+              <LabeledField id="rr-writer-model" label="Writer model" apiName="model" optional>
                 <ModelInput id="rr-writer-model" engine={writerEngine.trim()} value={writerModel} onChange={setWriterModel} />
               </LabeledField>
             </CollapsibleContent>
@@ -413,11 +457,24 @@ export function Related({ endpoint }: ScreenProps) {
         </TabsContent>
 
         <TabsContent value="pair" className="space-y-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs text-muted-foreground">Try a pair</span>
+            <QuickValues
+              options={PAIRS.map((p, i) => [String(i), p.label] as const)}
+              value={String(PAIRS.findIndex((p) => p.a === textA && p.b === textB))}
+              onPick={(i) => {
+                const p = PAIRS[Number(i)];
+                if (!p) return;
+                setTextA(p.a);
+                setTextB(p.b);
+              }}
+            />
+          </div>
           <div className="grid gap-4 @xl:grid-cols-2">
-            <LabeledField id="rp-a" label="text A">
+            <LabeledField id="rp-a" label="Text A">
               <Input id="rp-a" value={textA} onChange={(e) => setTextA(e.target.value)} className="text-[13px]" />
             </LabeledField>
-            <LabeledField id="rp-b" label="text B">
+            <LabeledField id="rp-b" label="Text B">
               <Input id="rp-b" value={textB} onChange={(e) => setTextB(e.target.value)} className="text-[13px]" />
             </LabeledField>
           </div>

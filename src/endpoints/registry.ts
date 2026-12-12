@@ -6,13 +6,49 @@
 
 import { lazy } from "react";
 import { ENGINES, EMBED_ENGINES, shared, promptCache } from "./fields";
+import {
+  SYSTEM_PROMPTS,
+  TEXT_PROMPTS,
+  SCHEMAS,
+  INPUT_TYPES,
+  EMBEDDING_INPUTS,
+  ROUTERS,
+  ROUTE_PROMPTS,
+  BATCHES,
+  IMAGE_MODELS,
+  IMAGE_SIZES,
+  IMAGE_QUALITY,
+  IMAGE_PROMPTS,
+  VIDEO_ENGINES,
+  VIDEO_MODELS,
+  VIDEO_DURATIONS,
+  ASPECT_RATIOS,
+  RESOLUTIONS,
+  VIDEO_PROMPTS,
+  S2S_MODELS,
+  CHAT_PROMPTS,
+  TOKEN_LIMITS,
+  RESPONSE_FORMATS,
+  TEXT_FORMATS,
+  CHAT_TOOLS,
+  RESPONSES_TOOLS,
+  TOOL_CHOICES,
+  OPENAI_EMBED_MODELS,
+  PERIODS,
+  GROUP_BY,
+  SPEND_LIMITS,
+  TTLS,
+  TOKEN_TTLS,
+  CAPABILITIES,
+  PROFILES,
+  CACHE_LIMITS,
+} from "./examples";
 import type { Body, EndpointSpec, FileData, FieldSpec, Group, Values } from "./types";
 import { costTable, offerGrantKey, offerUserToken } from "@/screens/access";
 import { routeResult } from "@/screens/route";
 import * as openai from "@/screens/openai";
 import { cacheTables } from "@/screens/cache";
 import { offerRoundTrip, speechCapabilities } from "@/screens/speech";
-import { voiceSuggestions, formatSuggestions } from "@/lib/voice";
 
 // The multi-call screens load when first opened, so the first paint carries
 // only the shell and the generic form. The request pane shows a skeleton
@@ -80,7 +116,15 @@ const batchQuery = (values: Values) =>
   `?engine=${encodeURIComponent(String(values.engine))}` + (values.model ? `&model=${encodeURIComponent(String(values.model))}` : "");
 
 const batchAddress: FieldSpec[] = [
-  { name: "batch_id", type: "text", value: "", pathOnly: true },
+  {
+    name: "batch_id",
+    label: "Batch",
+    type: "text",
+    value: "",
+    pathOnly: true,
+    source: "recent-batches",
+    hint: "picking one fills its engine and model",
+  },
   { name: "engine", type: "engine", options: ENGINES, value: "claude", pathOnly: true },
   { name: "model", type: "model", value: "", optional: true, pathOnly: true },
 ];
@@ -99,12 +143,19 @@ export const ENDPOINTS: EndpointSpec[] = [
     fields: [
       shared.engine(),
       shared.model(),
-      { name: "prompt", type: "textarea", value: "Name three primary colors." },
-      { name: "system_prompt", type: "text", value: "", optional: true },
+      { name: "prompt", type: "textarea", value: "Name three primary colors.", templates: TEXT_PROMPTS },
+      {
+        name: "system_prompt",
+        type: "text",
+        value: "",
+        optional: true,
+        quick: SYSTEM_PROMPTS,
+        placeholder: "Instructions the model follows on every turn",
+      },
       { name: "stream", type: "checkbox", value: false, hint: "SSE, rendered as it arrives" },
       {
         name: "attach",
-        label: "attach files",
+        label: "Attach files",
         type: "file",
         multiple: true,
         accept: "image/png,image/jpeg,image/gif,image/webp,application/pdf,text/*,.md,.json,.xml,.csv",
@@ -116,7 +167,9 @@ export const ENDPOINTS: EndpointSpec[] = [
         type: "text",
         value: "",
         optional: true,
-        hint: "an id from the images tab: no body weight, no re-upload",
+        hint: "an image, clip, or video this console generated: sent by reference, no re-upload",
+        label: "Attach a generated file",
+        source: "recent-artifacts",
       },
       shared.maxTokens(),
       shared.timeout(),
@@ -211,8 +264,9 @@ export const ENDPOINTS: EndpointSpec[] = [
           null,
           2,
         ),
+        templates: SCHEMAS,
       },
-      { name: "system_prompt", type: "text", value: "", optional: true, more: true },
+      { name: "system_prompt", type: "text", value: "", optional: true, more: true, quick: SYSTEM_PROMPTS },
       shared.maxTokens(),
       shared.temperature(),
       shared.thinking(),
@@ -246,7 +300,7 @@ export const ENDPOINTS: EndpointSpec[] = [
     fields: [
       { name: "engine", type: "engine", options: EMBED_ENGINES, value: "google-gemini" },
       { name: "model", type: "text", value: "", optional: true, placeholder: "engine default" },
-      { name: "inputs", type: "lines", value: "hello world\nthe second input", hint: "one input per line" },
+      { name: "inputs", type: "lines", value: "hello world\nthe second input", hint: "one input per line", templates: EMBEDDING_INPUTS },
       {
         name: "input_type",
         type: "text",
@@ -254,6 +308,7 @@ export const ENDPOINTS: EndpointSpec[] = [
         optional: true,
         more: true,
         hint: "query or document on Voyage; RETRIEVAL_QUERY / RETRIEVAL_DOCUMENT on Gemini. Forwarded unchanged",
+        choices: INPUT_TYPES,
       },
     ],
     note: "Index and search with the same input_type pairing: an index built " + "without it and searched with it returns worse matches.",
@@ -266,7 +321,11 @@ export const ENDPOINTS: EndpointSpec[] = [
     path: () => "/v1/tokens/count",
     tags: true,
     profile: true,
-    fields: [shared.engine(), shared.model(), { name: "prompt", type: "textarea", value: "How many tokens is this sentence?" }],
+    fields: [
+      shared.engine(),
+      shared.model(),
+      { name: "prompt", type: "textarea", value: "How many tokens is this sentence?", templates: TEXT_PROMPTS },
+    ],
   },
 
   {
@@ -283,6 +342,7 @@ export const ENDPOINTS: EndpointSpec[] = [
         name: "prompt",
         type: "textarea",
         value: "Refactor the billing module so invoices, credits and refunds share one ledger, keeping the public API stable.",
+        templates: ROUTE_PROMPTS,
       },
       {
         name: "router",
@@ -290,6 +350,7 @@ export const ENDPOINTS: EndpointSpec[] = [
         value: ROUTER_EXAMPLE,
         rows: 14,
         hint: "the shape of router in models.json; candidates are returned, never run",
+        templates: ROUTERS,
       },
       {
         name: "provider_options",
@@ -350,6 +411,7 @@ export const ENDPOINTS: EndpointSpec[] = [
           2,
         ),
         hint: "custom_id unique per item; each may add system_prompt, max_response_tokens, prompt_cache",
+        templates: BATCHES,
       },
     ],
     note:
@@ -406,17 +468,29 @@ export const ENDPOINTS: EndpointSpec[] = [
     profile: true,
     media: "image",
     fields: [
-      { name: "prompt", type: "textarea", value: "A red bicycle against a white wall." },
-      { name: "model", type: "text", value: "", optional: true, placeholder: "the deployment's images model" },
-      { name: "num_images", type: "number", value: "1" },
+      { name: "prompt", type: "textarea", value: "A red bicycle against a white wall.", templates: IMAGE_PROMPTS },
+      { name: "model", type: "text", value: "", optional: true, placeholder: "the deployment's images model", choices: IMAGE_MODELS },
+      { name: "num_images", type: "number", value: "1", label: "Number of images", range: { min: 1, max: 4, step: 1 } },
       { name: "image_format", type: "select", options: ["png", "jpeg", "webp"], value: "png" },
+      {
+        name: "size",
+        type: "text",
+        value: "",
+        optional: true,
+        pathOnly: true,
+        choices: IMAGE_SIZES,
+        display: "cards",
+        hint: "sets width and height below; Gemini reads the ratio from them",
+      },
       {
         name: "quality",
         type: "select",
         options: ["low", "medium", "high", "auto"],
         value: "medium",
-        more: true,
-        hint: "provider quality hint",
+        more: false,
+        hint: "a hint the provider maps onto its own levels",
+        choices: IMAGE_QUALITY,
+        display: "cards",
       },
       {
         name: "background",
@@ -424,10 +498,10 @@ export const ENDPOINTS: EndpointSpec[] = [
         options: ["auto", "transparent", "opaque"],
         value: "auto",
         more: true,
-        hint: "provider background hint",
+        hint: "transparent needs PNG or WebP",
       },
-      { name: "width", type: "number", value: "", optional: true, more: true },
-      { name: "height", type: "number", value: "", optional: true, more: true },
+      { name: "width", type: "number", value: "", optional: true, more: true, hint: "pixels; set by Size above, or type your own" },
+      { name: "height", type: "number", value: "", optional: true, more: true, hint: "pixels" },
     ],
     note:
       "The response carries references, not bytes. Each one is then fetched " +
@@ -447,14 +521,49 @@ export const ENDPOINTS: EndpointSpec[] = [
     profile: true,
     media: "video",
     fields: [
-      { name: "prompt", type: "textarea", value: "A sunset over calm water." },
-      { name: "engine", type: "text", value: "", optional: true, placeholder: "the deployment's video engine" },
-      { name: "model", type: "text", value: "", optional: true },
-      { name: "duration_seconds", type: "number", value: "5", optional: true },
-      { name: "aspect_ratio", type: "text", value: "", optional: true, more: true, placeholder: "16:9" },
-      { name: "resolution", type: "text", value: "", optional: true, more: true, placeholder: "720p" },
-      { name: "fps", type: "number", value: "", optional: true, more: true },
-      { name: "seed", type: "number", value: "", optional: true, more: true },
+      { name: "prompt", type: "textarea", value: "A sunset over calm water.", templates: VIDEO_PROMPTS },
+      { name: "engine", type: "text", value: "", optional: true, placeholder: "the deployment's video engine", choices: VIDEO_ENGINES },
+      { name: "model", type: "text", value: "", optional: true, choices: VIDEO_MODELS, placeholder: "the engine's default model" },
+      {
+        name: "duration_seconds",
+        type: "text",
+        value: "4",
+        optional: true,
+        label: "Length",
+        choices: VIDEO_DURATIONS,
+        display: "segmented",
+        hint: "Veo takes 4, 6, or 8 seconds; Nova Reel multiples of 6",
+      },
+      {
+        name: "aspect_ratio",
+        type: "text",
+        value: "",
+        optional: true,
+        more: true,
+        placeholder: "16:9",
+        choices: ASPECT_RATIOS,
+        display: "segmented",
+      },
+      {
+        name: "resolution",
+        type: "text",
+        value: "",
+        optional: true,
+        more: true,
+        placeholder: "720p",
+        choices: RESOLUTIONS,
+        display: "segmented",
+      },
+      {
+        name: "fps",
+        type: "number",
+        value: "",
+        optional: true,
+        more: true,
+        label: "Frames per second",
+        hint: "Veo refuses it; Nova Reel takes only 24",
+      },
+      { name: "seed", type: "number", value: "", optional: true, more: true, hint: "the same seed and prompt give a similar clip" },
       { name: "output_format", type: "select", options: ["mp4", "webm", "mov"], value: "mp4", more: true },
     ],
     note:
@@ -470,7 +579,7 @@ export const ENDPOINTS: EndpointSpec[] = [
     path: (v) => `/v1/artifacts/${encodeURIComponent(String(v.artifact_id ?? ""))}/content`,
     media: "fetch",
     fields: [
-      { name: "artifact_id", type: "text", value: "", pathOnly: true },
+      { name: "artifact_id", type: "text", value: "", pathOnly: true, label: "File", source: "recent-artifacts" },
       { name: "simulate_a_dropped_transfer", type: "checkbox", value: false },
     ],
     note:
@@ -495,6 +604,8 @@ export const ENDPOINTS: EndpointSpec[] = [
         optional: true,
         pathOnly: true,
         hint: "e.g. en-US; an engine can publish thousands of voices",
+        label: "Language",
+        source: "locales",
       },
     ],
     note:
@@ -513,19 +624,79 @@ export const ENDPOINTS: EndpointSpec[] = [
     profile: true,
     media: "speech",
     fields: [
-      { name: "text", type: "textarea", value: "The quick brown fox jumps over the lazy dog." },
-      { name: "voice_id", type: "text", value: "", optional: true, suggest: voiceSuggestions, hint: "suggestions from GET /v1/voices" },
-      { name: "audio_format", type: "text", value: "mp3_24000", optional: true, suggest: formatSuggestions },
-      { name: "speaking_rate", type: "number", value: "1.0", optional: true },
+      {
+        name: "text",
+        type: "textarea",
+        value: "The quick brown fox jumps over the lazy dog.",
+        templates: [
+          {
+            label: "Greeting",
+            value: "Hi there! Thanks for calling. I can help you track an order, change a booking, or talk to a person.",
+          },
+          {
+            label: "News read",
+            value:
+              "Good evening. Markets closed higher today as tech shares rallied, while oil prices slipped for a third straight session.",
+          },
+          {
+            label: "Story",
+            value: "The lighthouse keeper climbed the last of the spiral stairs, lit the lamp, and watched the fog roll in from the sea.",
+          },
+          {
+            label: "Numbers & dates",
+            value: "Your order 4471 ships on March 3rd, 2027, and costs $129.99, or about one hundred thirty dollars.",
+          },
+          { label: "Tongue twister", value: "She sells seashells by the seashore, and the shells she sells are surely seashells." },
+        ],
+      },
+      { name: "voice_id", label: "Voice", type: "text", value: "", optional: true, source: "voices", display: "voices" },
+      {
+        name: "audio_format",
+        label: "Audio format & quality",
+        type: "text",
+        value: "mp3_24000",
+        optional: true,
+        source: "audio-formats",
+        display: "cards",
+      },
+      {
+        name: "speaking_rate",
+        type: "number",
+        value: "1.0",
+        optional: true,
+        range: { min: 0.25, max: 4, step: 0.05, unit: "×" },
+        placeholder: "1",
+        hint: "1× is the voice's natural pace",
+      },
       {
         name: "emotion_prompt",
+        label: "Emotion",
         type: "text",
         value: "",
         optional: true,
-        more: true,
-        hint: "refused with 400 where the engine has no emotion control",
+        placeholder: "Describe how it should sound, or pick one below: warm and slow, a little amused",
+        quick: ["cheerful and upbeat", "calm and reassuring", "excited sports commentator", "serious news anchor", "whispering a secret"],
+        gate: {
+          source: "voice-capabilities",
+          flag: "supports_emotion_control",
+          reason:
+            "This deployment's voice engine ({engine}) reports no emotion control, so the gateway refuses an emotion with 400. Leave it empty to synthesise, or type one to see the refusal.",
+          warn: true,
+        },
       },
-      { name: "use_ssml", type: "checkbox", value: false, more: true, hint: "refused where the engine reports no SSML" },
+      {
+        name: "use_ssml",
+        label: "Text is SSML",
+        type: "checkbox",
+        value: false,
+        more: true,
+        hint: "Read the text as SSML markup: pauses, emphasis, pronunciation",
+        gate: {
+          source: "voice-capabilities",
+          flag: "supports_ssml",
+          reason: "{engine} speech does not read SSML; the gateway would refuse it with 400.",
+        },
+      },
     ],
     afterMedia: offerRoundTrip,
     note:
@@ -578,7 +749,16 @@ export const ENDPOINTS: EndpointSpec[] = [
         pathOnly: true,
         hint: "omit for the deployment's",
       },
-      { name: "model", type: "text", value: "", optional: true, pathOnly: true, placeholder: "the engine's default" },
+      {
+        name: "model",
+        type: "text",
+        value: "",
+        optional: true,
+        pathOnly: true,
+        placeholder: "the engine's default",
+        choices: S2S_MODELS,
+        display: "cards",
+      },
     ],
     note:
       "Voices, sample rates, and features of a speech-to-speech model, read " +
@@ -616,20 +796,25 @@ export const ENDPOINTS: EndpointSpec[] = [
         suggest: () => openai.modelSuggestions("chat"),
         hint: "<engine>:<model>, a bare engine, or auto to route by difficulty",
       },
-      { name: "system", type: "text", value: "", optional: true, hint: "a system message" },
-      { name: "message", type: "textarea", value: "Explain in two sentences what an OpenAI-compatible endpoint lets a team do." },
+      { name: "system", type: "text", value: "", optional: true, hint: "a system message", quick: SYSTEM_PROMPTS },
+      {
+        name: "message",
+        type: "textarea",
+        value: "Explain in two sentences what an OpenAI-compatible endpoint lets a team do.",
+        templates: CHAT_PROMPTS,
+      },
       { name: "stream", type: "checkbox", value: true, hint: "OpenAI's chunk stream, ending with [DONE]" },
       { name: "include_usage", type: "checkbox", value: true, hint: "stream_options.include_usage: the usage chunk carries the outcome" },
       {
         name: "attach",
-        label: "attach files",
+        label: "Attach files",
         type: "file",
         multiple: true,
         accept: "image/png,image/jpeg,image/gif,image/webp,application/pdf,text/*,.md,.json,.xml,.csv",
         optional: true,
         hint: "sent as image_url and file parts, data URLs",
       },
-      { name: "max_completion_tokens", type: "number", value: null, optional: true, more: true },
+      { name: "max_completion_tokens", type: "number", value: null, optional: true, more: true, quick: TOKEN_LIMITS },
       {
         name: "temperature",
         type: "number",
@@ -638,8 +823,20 @@ export const ENDPOINTS: EndpointSpec[] = [
         more: true,
         step: 0.1,
         hint: "0 to 2; the outcome says if the engine dropped it",
+        range: { min: 0, max: 2, step: 0.1 },
+        placeholder: "1",
       },
-      { name: "top_p", type: "number", value: null, optional: true, more: true, step: 0.05, hint: "sent on to engines that take it" },
+      {
+        name: "top_p",
+        type: "number",
+        value: null,
+        optional: true,
+        more: true,
+        step: 0.05,
+        hint: "sent on to engines that take it",
+        range: { min: 0, max: 1, step: 0.05 },
+        placeholder: "1",
+      },
       { name: "stop", type: "text", value: "", optional: true, more: true, hint: "a stop sequence" },
       { name: "seed", type: "number", value: null, optional: true, more: true, hint: "for engines that take one" },
       {
@@ -651,7 +848,15 @@ export const ENDPOINTS: EndpointSpec[] = [
         more: true,
       },
       { name: "include_reasoning", type: "checkbox", value: false, more: true, hint: "reasoning_content, where the provider returns it" },
-      { name: "user", type: "text", value: "", optional: true, more: true, hint: "attributes the call when no X-Caller-Id is sent" },
+      {
+        name: "user",
+        type: "text",
+        value: "",
+        optional: true,
+        more: true,
+        hint: "attributes the call when no X-Caller-Id is sent",
+        source: "customers",
+      },
       {
         name: "response_format",
         type: "json",
@@ -659,8 +864,9 @@ export const ENDPOINTS: EndpointSpec[] = [
         optional: true,
         more: true,
         hint: '{"type": "json_schema", "json_schema": {...}} — runs buffered, then sent as chunks',
+        templates: RESPONSE_FORMATS,
       },
-      { name: "tools", type: "json", value: "", optional: true, more: true, hint: "function tools, OpenAI's shape" },
+      { name: "tools", type: "json", value: "", optional: true, more: true, hint: "function tools, OpenAI's shape", templates: CHAT_TOOLS },
       {
         name: "tool_choice",
         type: "text",
@@ -669,6 +875,8 @@ export const ENDPOINTS: EndpointSpec[] = [
         more: true,
         placeholder: "auto",
         hint: "auto, none, required (one tool only), or a function's name",
+        choices: TOOL_CHOICES,
+        display: "segmented",
       },
     ],
     build: openai.buildChat,
@@ -689,12 +897,30 @@ export const ENDPOINTS: EndpointSpec[] = [
     after: openai.afterResponses,
     fields: [
       { name: "model", type: "text", value: "claude:claude-haiku-5-5", suggest: () => openai.modelSuggestions("chat") },
-      { name: "instructions", type: "text", value: "Be brief.", optional: true },
-      { name: "input", type: "textarea", value: "What are two good uses for a model router?" },
+      { name: "instructions", type: "text", value: "Be brief.", optional: true, quick: SYSTEM_PROMPTS },
+      { name: "input", type: "textarea", value: "What are two good uses for a model router?", templates: CHAT_PROMPTS },
       { name: "stream", type: "checkbox", value: true, hint: "Responses events, ending with response.completed" },
-      { name: "max_output_tokens", type: "number", value: null, optional: true, more: true },
-      { name: "temperature", type: "number", value: null, optional: true, more: true, step: 0.1 },
-      { name: "top_p", type: "number", value: null, optional: true, more: true, step: 0.05 },
+      { name: "max_output_tokens", type: "number", value: null, optional: true, more: true, quick: TOKEN_LIMITS },
+      {
+        name: "temperature",
+        type: "number",
+        value: null,
+        optional: true,
+        more: true,
+        step: 0.1,
+        range: { min: 0, max: 2, step: 0.1 },
+        placeholder: "1",
+      },
+      {
+        name: "top_p",
+        type: "number",
+        value: null,
+        optional: true,
+        more: true,
+        step: 0.05,
+        range: { min: 0, max: 1, step: 0.05 },
+        placeholder: "1",
+      },
       {
         name: "reasoning_effort",
         type: "select",
@@ -717,8 +943,17 @@ export const ENDPOINTS: EndpointSpec[] = [
         optional: true,
         more: true,
         hint: 'text.format: {"type": "json_schema", "name": ..., "schema": {...}}',
+        templates: TEXT_FORMATS,
       },
-      { name: "tools", type: "json", value: "", optional: true, more: true, hint: "function tools only; built-in tools are a 400" },
+      {
+        name: "tools",
+        type: "json",
+        value: "",
+        optional: true,
+        more: true,
+        hint: "function tools only; built-in tools are a 400",
+        templates: RESPONSES_TOOLS,
+      },
       {
         name: "tool_choice",
         type: "text",
@@ -727,6 +962,8 @@ export const ENDPOINTS: EndpointSpec[] = [
         more: true,
         placeholder: "auto",
         hint: "auto, none, required (one tool only), or a function's name",
+        choices: TOOL_CHOICES,
+        display: "segmented",
       },
       {
         name: "safety_identifier",
@@ -735,6 +972,7 @@ export const ENDPOINTS: EndpointSpec[] = [
         optional: true,
         more: true,
         hint: "OpenAI's name for user: attributes the call",
+        source: "customers",
       },
     ],
     build: openai.buildResponses,
@@ -752,8 +990,14 @@ export const ENDPOINTS: EndpointSpec[] = [
     profile: true,
     after: openai.afterEmbeddings,
     fields: [
-      { name: "model", type: "text", value: "google-gemini", suggest: () => openai.modelSuggestions("embeddings") },
-      { name: "input", type: "lines", value: "the cat sat on the mat\na feline rested on a rug" },
+      {
+        name: "model",
+        type: "text",
+        value: "google-gemini",
+        suggest: () => openai.modelSuggestions("embeddings"),
+        choices: OPENAI_EMBED_MODELS,
+      },
+      { name: "input", type: "lines", value: "the cat sat on the mat\na feline rested on a rug", templates: EMBEDDING_INPUTS },
       { name: "encoding_format", type: "select", options: ["float", "base64"], value: "float" },
     ],
     build: openai.buildEmbeddings,
@@ -794,12 +1038,21 @@ export const ENDPOINTS: EndpointSpec[] = [
     },
     after: costTable,
     fields: [
-      { name: "from", type: "text", value: isoDay(-30), pathOnly: true, hint: "YYYY-MM-DD, UTC" },
-      { name: "to", type: "text", value: isoDay(), pathOnly: true },
-      { name: "group_by", type: "select", options: ["user", "team", "project", "key", "model"], value: "project", pathOnly: true },
+      { name: "period", type: "text", value: "", pathOnly: true, choices: PERIODS, display: "segmented", hint: "sets the dates below" },
+      { name: "from", type: "date", value: isoDay(-30), pathOnly: true, hint: "UTC days, both ends included" },
+      { name: "to", type: "date", value: isoDay(), pathOnly: true },
+      {
+        name: "group_by",
+        type: "select",
+        options: ["user", "team", "project", "key", "model"],
+        value: "project",
+        pathOnly: true,
+        choices: GROUP_BY,
+        display: "segmented",
+      },
       { name: "team", type: "text", value: "", optional: true, pathOnly: true, more: true },
-      { name: "project", type: "text", value: "", optional: true, pathOnly: true, more: true },
-      { name: "user", type: "text", value: "", optional: true, pathOnly: true, more: true },
+      { name: "project", type: "text", value: "", optional: true, pathOnly: true, more: true, source: "projects" },
+      { name: "user", type: "text", value: "", optional: true, pathOnly: true, more: true, source: "recent-users" },
     ],
     note:
       "The gateway's own per-day spend counters, in Redis. An API key sees " +
@@ -818,15 +1071,23 @@ export const ENDPOINTS: EndpointSpec[] = [
     tags: true,
     after: offerGrantKey,
     fields: [
-      { name: "run_id", type: "text", value: "run-42" },
+      { name: "run_id", type: "text", value: "run-42", source: "recent-runs" },
       shared.engine("claude"),
       shared.model(),
-      { name: "spend_limit_usd", type: "text", value: "0.05", hint: "a decimal string; the run stops at it with 402" },
-      { name: "ttl_seconds", type: "number", value: "900" },
+      { name: "spend_limit_usd", type: "text", value: "0.05", hint: "a decimal string; the run stops at it with 402", quick: SPEND_LIMITS },
+      { name: "ttl_seconds", type: "number", value: "900", label: "Expires after", quick: TTLS },
       { name: "workflow_id", type: "text", value: "", optional: true, more: true },
       { name: "session_id", type: "text", value: "", optional: true, more: true },
       { name: "caller_id", type: "text", value: "", optional: true, more: true },
-      { name: "profile_id", type: "text", value: "", optional: true, more: true, hint: "serve the run on a model profile's keys" },
+      {
+        name: "profile_id",
+        type: "text",
+        value: "",
+        optional: true,
+        more: true,
+        hint: "serve the run on a model profile's keys",
+        source: "recent-profiles",
+      },
     ],
     note:
       "The grant key lets an agent make turns for one run without holding " +
@@ -844,7 +1105,7 @@ export const ENDPOINTS: EndpointSpec[] = [
     method: "GET",
     path: (v) => `/v1/run-grants/${encodeURIComponent(String(v.run_id ?? ""))}`,
     after: offerGrantKey,
-    fields: [{ name: "run_id", type: "text", value: "run-42", pathOnly: true }],
+    fields: [{ name: "run_id", type: "text", value: "run-42", pathOnly: true, source: "recent-runs" }],
     note: "The run's spend so far. An issuer sees only its own grants; another key's answers 404.",
   },
   {
@@ -854,7 +1115,7 @@ export const ENDPOINTS: EndpointSpec[] = [
     label: "DELETE /v1/run-grants/{id}",
     method: "DELETE",
     path: (v) => `/v1/run-grants/${encodeURIComponent(String(v.run_id ?? ""))}`,
-    fields: [{ name: "run_id", type: "text", value: "run-42", pathOnly: true }],
+    fields: [{ name: "run_id", type: "text", value: "run-42", pathOnly: true, source: "recent-runs" }],
     note:
       "Ends the grant and every key it issued. Revoking twice is fine: the second answers revoked: false." +
       " Gateways before 1.45.2 do not admit DELETE across origins; there the browser refuses it and the page prints the curl command.",
@@ -868,12 +1129,13 @@ export const ENDPOINTS: EndpointSpec[] = [
     path: () => "/v1/user-tokens",
     after: offerUserToken,
     fields: [
-      { name: "user_id", type: "text", value: "user-42" },
+      { name: "user_id", type: "text", value: "user-42", source: "recent-users" },
       {
         name: "capabilities",
         type: "lines",
         value: "completions\nembeddings\nspeech",
-        hint: "one per line: completions, embeddings, images, videos, speech, speech_to_speech",
+        hint: "what the token opens; a route outside these answers 403. Hover one for what it covers",
+        choices: CAPABILITIES,
       },
       {
         name: "models",
@@ -882,8 +1144,8 @@ export const ENDPOINTS: EndpointSpec[] = [
         optional: true,
         hint: "one per line: claude, claude:claude-haiku-5-5, auto; empty for any",
       },
-      { name: "ttl_seconds", type: "number", value: "900", hint: "at most 3600" },
-      { name: "profile_id", type: "text", value: "", optional: true, more: true },
+      { name: "ttl_seconds", type: "number", value: "900", hint: "at most 3600", label: "Expires after", quick: TOKEN_TTLS },
+      { name: "profile_id", type: "text", value: "", optional: true, more: true, source: "recent-profiles" },
     ],
     build(_values, body) {
       if (!Array.isArray(body.models) || !body.models.length) delete body.models;
@@ -903,7 +1165,7 @@ export const ENDPOINTS: EndpointSpec[] = [
     label: "POST /v1/user-tokens/revoke",
     method: "POST",
     path: () => "/v1/user-tokens/revoke",
-    fields: [{ name: "user_id", type: "text", value: "user-42" }],
+    fields: [{ name: "user_id", type: "text", value: "user-42", source: "recent-users" }],
     note: "Refuses every token this key minted for the user up to now. Needs Redis.",
   },
   {
@@ -914,13 +1176,14 @@ export const ENDPOINTS: EndpointSpec[] = [
     method: "PUT",
     path: (v) => `/v1/model-profiles/${encodeURIComponent(String(v.profile_id ?? ""))}`,
     fields: [
-      { name: "profile_id", type: "text", value: "user-42", pathOnly: true },
+      { name: "profile_id", type: "text", value: "user-42", pathOnly: true, source: "recent-profiles" },
       {
         name: "document",
         type: "json",
         value: PROFILE_EXAMPLE,
         rows: 12,
         hint: "a models.json document naming each key by credential_ref",
+        templates: PROFILES,
       },
     ],
     build: (_values, body) => body.document as Body,
@@ -940,7 +1203,7 @@ export const ENDPOINTS: EndpointSpec[] = [
     label: "GET /v1/model-profiles/{id}",
     method: "GET",
     path: (v) => `/v1/model-profiles/${encodeURIComponent(String(v.profile_id ?? ""))}`,
-    fields: [{ name: "profile_id", type: "text", value: "user-42", pathOnly: true }],
+    fields: [{ name: "profile_id", type: "text", value: "user-42", pathOnly: true, source: "recent-profiles" }],
     note: "A key sees only the profiles registered under its own label.",
   },
   {
@@ -950,7 +1213,7 @@ export const ENDPOINTS: EndpointSpec[] = [
     label: "DELETE /v1/model-profiles/{id}",
     method: "DELETE",
     path: (v) => `/v1/model-profiles/${encodeURIComponent(String(v.profile_id ?? ""))}`,
-    fields: [{ name: "profile_id", type: "text", value: "user-42", pathOnly: true }],
+    fields: [{ name: "profile_id", type: "text", value: "user-42", pathOnly: true, source: "recent-profiles" }],
     note:
       "A live run grant keeps the profile version it was issued with; revoke the grant to stop it." +
       " Gateways before 1.45.2 do not admit DELETE across origins; there the browser refuses it and the page prints the curl command.",
@@ -965,7 +1228,17 @@ export const ENDPOINTS: EndpointSpec[] = [
     method: "GET",
     path: (v) => `/v1/admin/cache${v.limit ? `?limit=${v.limit}` : ""}`,
     after: cacheTables,
-    fields: [{ name: "limit", type: "number", value: 100, optional: true, pathOnly: true, hint: "entries to list, up to 1000" }],
+    fields: [
+      {
+        name: "limit",
+        type: "number",
+        value: 100,
+        optional: true,
+        pathOnly: true,
+        hint: "entries to list, up to 1000",
+        quick: CACHE_LIMITS,
+      },
+    ],
     note:
       "The response cache's counters and live entries, with the admin key. Send the same completion " +
       "twice, then look here: the second is a hit, costs $0, and reports what it saved.",

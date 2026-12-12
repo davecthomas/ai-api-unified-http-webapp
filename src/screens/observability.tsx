@@ -16,7 +16,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Activity, CircleDollarSign, Coins, Trash2, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Combobox } from "@/components/pickers/Combobox";
+import { Segmented } from "@/components/pickers/ChoiceButtons";
 import { DataTable, type Column } from "@/components/app/DataTable";
 import { CopyButton } from "@/components/app/CopyButton";
 import { Note, Section } from "@/components/app/Section";
@@ -25,7 +26,9 @@ import { load, save, usd } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { list, useActingAs } from "@/stores/context";
 import { SESSION, useLedger, type LedgerEntry } from "@/stores/ledger";
-import type { ScreenProps } from "@/endpoints/types";
+import { ENDPOINTS } from "@/endpoints/registry";
+import { title } from "@/endpoints/meta";
+import type { Choice, ScreenProps } from "@/endpoints/types";
 
 const ANY = "*";
 const NONE = "-";
@@ -36,21 +39,36 @@ type Show = "calls" | "cost" | "errors" | "all";
 interface Filters {
   customer: string;
   project: string;
+  engine: string;
+  model: string;
+  endpoint: string;
   period: Period;
   show: Show;
 }
 
-const PERIODS: [Period, string][] = [
-  ["session", "This session"],
-  ["today", "Today"],
-  ["week", "Last 7 days"],
-  ["all", "Every saved call"],
+type Facet = "customer" | "project" | "engine" | "model" | "endpoint";
+
+const FACET_KEY: Record<Facet, (e: LedgerEntry) => string | null> = {
+  customer: (e) => e.customer_id,
+  project: (e) => e.project_name,
+  engine: (e) => e.engine ?? null,
+  model: (e) => e.model ?? null,
+  endpoint: (e) => e.endpoint,
+};
+
+const ENDPOINT_TITLE = new Map(ENDPOINTS.map((e) => [e.id, title(e)]));
+
+const PERIOD_CHOICES: Choice[] = [
+  { value: "session", label: "This session", description: "Since this page loaded" },
+  { value: "today", label: "Today" },
+  { value: "week", label: "Last 7 days" },
+  { value: "all", label: "All saved", description: "Every call this browser has kept" },
 ];
-const SHOWS: [Show, string][] = [
-  ["calls", "Model calls"],
-  ["cost", "Priced calls"],
-  ["errors", "Errors"],
-  ["all", "Everything"],
+const SHOW_CHOICES: Choice[] = [
+  { value: "calls", label: "Model calls", description: "Calls that reached an engine or were priced" },
+  { value: "cost", label: "Priced", description: "Calls the gateway reported a cost for" },
+  { value: "errors", label: "Errors", description: "HTTP 400 and up, or a reported error" },
+  { value: "all", label: "Everything", description: "Every recorded call, health checks included" },
 ];
 
 function inPeriod(entry: LedgerEntry, period: Period): boolean {
@@ -189,13 +207,6 @@ const CALL_COLUMNS: Column<LedgerEntry>[] = [
   },
 ];
 
-// Names offered: the Acting-as lists, plus any the record holds.
-function known(entries: LedgerEntry[], key: "customer_id" | "project_name", listed: string[]): string[] {
-  const seen = new Set(listed);
-  for (const e of entries) if (e[key]) seen.add(e[key] as string);
-  return [...seen];
-}
-
 function jqLine({ customer, project }: Filters): string {
   const clauses: string[] = [];
   if (customer === NONE) clauses.push("(.tag_customer_id | not)");
@@ -206,38 +217,52 @@ function jqLine({ customer, project }: Filters): string {
   return `jq -c 'select(${clauses.join(" and ")})' cost-events.jsonl`;
 }
 
-function Filter<T extends string>({
+// One filter's choices: every value the selection holds (and, for customer
+// and project, the Acting-as lists), each with its calls and spend, so a
+// person picks by what they see rather than by a name they must remember.
+function facetChoices(entries: LedgerEntry[], facet: Facet, listed: string[], every: string, none?: string): Choice[] {
+  const stats = new Map<string, { calls: number; usd: number }>();
+  for (const name of listed) stats.set(name, { calls: 0, usd: 0 });
+  for (const e of entries) {
+    const v = FACET_KEY[facet](e);
+    if (!v) continue;
+    const g = stats.get(v) ?? { calls: 0, usd: 0 };
+    g.calls += 1;
+    g.usd += spend(e);
+    stats.set(v, g);
+  }
+  const rows = [...stats].sort((a, b) => b[1].usd - a[1].usd || b[1].calls - a[1].calls);
+  return [
+    { value: ANY, label: every },
+    ...(none ? [{ value: NONE, label: none, description: "Calls sent without one" }] : []),
+    ...rows.map(([value, g]) => ({
+      value,
+      label: facet === "endpoint" ? (ENDPOINT_TITLE.get(value) ?? value) : value,
+      description: `${g.calls.toLocaleString()} call${g.calls === 1 ? "" : "s"}${g.usd ? ` · ${usd(g.usd)}` : ""}`,
+      group: listed.includes(value) && !g.calls ? "From Acting as, no calls yet" : undefined,
+    })),
+  ];
+}
+
+function FacetFilter({
   id,
   label,
   value,
-  options,
+  choices,
   onChange,
-  mono,
 }: {
   id: string;
   label: string;
-  value: T;
-  options: [T, string][];
-  onChange: (v: T) => void;
-  mono?: boolean;
+  value: string;
+  choices: Choice[];
+  onChange: (v: string) => void;
 }) {
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id} className="text-xs">
         {label}
       </Label>
-      <Select value={value} onValueChange={(v) => onChange(v as T)}>
-        <SelectTrigger id={id} className="w-full text-[13px]">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {options.map(([v, l]) => (
-            <SelectItem key={v} value={v} className={cn("text-[13px]", mono && v !== ANY && v !== NONE && "font-mono")}>
-              {l}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      <Combobox id={id} value={value} onChange={(v) => onChange(v || ANY)} choices={choices} custom={false} />
     </div>
   );
 }
@@ -250,6 +275,9 @@ export function Observability(_props: ScreenProps) {
   const [filters, setFilters] = useState<Filters>(() => ({
     customer: ANY,
     project: ANY,
+    engine: ANY,
+    model: ANY,
+    endpoint: ANY,
     period: "session",
     show: "calls",
     ...load<Partial<Filters>>("obs.filters", {}),
@@ -257,19 +285,33 @@ export function Observability(_props: ScreenProps) {
   useEffect(() => save("obs.filters", filters), [filters]);
   const update = (patch: Partial<Filters>) => setFilters((f) => ({ ...f, ...patch }));
 
-  const customers = useMemo(() => known(entries, "customer_id", list(customersText)), [entries, customersText]);
-  const projects = useMemo(() => known(entries, "project_name", list(projectsText)), [entries, projectsText]);
+  // Counts in each filter follow the period and what is shown, not the other filters.
+  const base = useMemo(
+    () => entries.filter((e) => inPeriod(e, filters.period) && shown(e, filters.show)),
+    [entries, filters.period, filters.show],
+  );
+  const facets = useMemo(
+    () => ({
+      customer: facetChoices(base, "customer", list(customersText), "Every customer", "No customer"),
+      project: facetChoices(base, "project", list(projectsText), "Every project", "No project"),
+      engine: facetChoices(base, "engine", [], "Every engine"),
+      model: facetChoices(base, "model", [], "Every model"),
+      endpoint: facetChoices(base, "endpoint", [], "Every endpoint"),
+    }),
+    [base, customersText, projectsText],
+  );
 
   const selected = useMemo(
     () =>
-      entries.filter(
+      base.filter(
         (e) =>
-          inPeriod(e, filters.period) &&
           matches(e.customer_id, filters.customer) &&
           matches(e.project_name, filters.project) &&
-          shown(e, filters.show),
+          matches(e.engine ?? null, filters.engine) &&
+          matches(e.model ?? null, filters.model) &&
+          matches(e.endpoint, filters.endpoint),
       ),
-    [entries, filters],
+    [base, filters],
   );
   const spent = selected.reduce((sum, e) => sum + spend(e), 0);
   const errors = selected.filter(failed).length;
@@ -279,25 +321,52 @@ export function Observability(_props: ScreenProps) {
 
   return (
     <div className="@container space-y-6">
-      <div className="grid gap-3 @md:grid-cols-2 @3xl:grid-cols-4">
-        <Filter
-          id="obs-customer"
-          label="Customer"
-          value={filters.customer}
-          options={[[ANY, "Every customer"], [NONE, "No customer"], ...customers.map((c): [string, string] => [c, c])]}
-          onChange={(customer) => update({ customer })}
-          mono
-        />
-        <Filter
-          id="obs-project"
-          label="Project"
-          value={filters.project}
-          options={[[ANY, "Every project"], [NONE, "No project"], ...projects.map((p): [string, string] => [p, p])]}
-          onChange={(project) => update({ project })}
-          mono
-        />
-        <Filter id="obs-period" label="Period" value={filters.period} options={PERIODS} onChange={(period) => update({ period })} />
-        <Filter id="obs-show" label="Show" value={filters.show} options={SHOWS} onChange={(show) => update({ show })} />
+      <div className="space-y-3">
+        <div className="grid gap-3 @3xl:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="obs-period" className="text-xs">
+              Period
+            </Label>
+            <Segmented id="obs-period" value={filters.period} onChange={(v) => update({ period: v as Period })} choices={PERIOD_CHOICES} />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="obs-show" className="text-xs">
+              Show
+            </Label>
+            <Segmented id="obs-show" value={filters.show} onChange={(v) => update({ show: v as Show })} choices={SHOW_CHOICES} />
+          </div>
+        </div>
+        <div className="grid gap-3 @md:grid-cols-2 @3xl:grid-cols-5">
+          <FacetFilter
+            id="obs-customer"
+            label="Customer"
+            value={filters.customer}
+            choices={facets.customer}
+            onChange={(customer) => update({ customer })}
+          />
+          <FacetFilter
+            id="obs-project"
+            label="Project"
+            value={filters.project}
+            choices={facets.project}
+            onChange={(project) => update({ project })}
+          />
+          <FacetFilter
+            id="obs-engine"
+            label="Engine"
+            value={filters.engine}
+            choices={facets.engine}
+            onChange={(engine) => update({ engine })}
+          />
+          <FacetFilter id="obs-model" label="Model" value={filters.model} choices={facets.model} onChange={(model) => update({ model })} />
+          <FacetFilter
+            id="obs-endpoint"
+            label="Endpoint"
+            value={filters.endpoint}
+            choices={facets.endpoint}
+            onChange={(endpoint) => update({ endpoint })}
+          />
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3 @3xl:grid-cols-4">

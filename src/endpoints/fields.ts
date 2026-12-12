@@ -2,7 +2,8 @@
 // wherever it appears. Kept apart from the registry so screens can use them
 // without importing the endpoint list that imports the screens.
 
-import type { Body, FieldSpec, Option, Values } from "./types";
+import type { Body, FieldSpec, Values } from "./types";
+import { CACHE_CHOICES, RETRY_CHOICES, THINKING_CHOICES, TIMEOUTS, TOKEN_LIMITS } from "./examples";
 
 // anthropic, mistral and llama are model families hosted on Bedrock, and take
 // the Bedrock model ids; azure-openai needs a model (its deployment name).
@@ -20,10 +21,6 @@ export const ENGINES = [
 ];
 export const EMBED_ENGINES = ["google-gemini", "openai", "voyage"];
 
-const THINKING: Option[] = [["", "(deployment default)"], "off", "minimal", "low", "medium", "high", "max"];
-const RETRY: Option[] = [["", "(deployment default)"], "default", "none"];
-const CACHE: Option[] = [["", "off"], "default", "extended"];
-
 export const shared = {
   engine: (value = "claude"): FieldSpec => ({ name: "engine", type: "engine", options: ENGINES, value, hint: "auto routes by difficulty" }),
   model: (value = "claude-haiku-5-5"): FieldSpec => ({
@@ -33,12 +30,21 @@ export const shared = {
     optional: true,
     hint: "suggestions come from the gateway's catalog",
   }),
-  maxTokens: (value = ""): FieldSpec => ({ name: "max_response_tokens", type: "number", value, optional: true, more: true }),
-  timeout: (): FieldSpec => ({ name: "request_timeout_seconds", type: "number", value: "", optional: true, more: true }),
+  maxTokens: (value = ""): FieldSpec => ({
+    name: "max_response_tokens",
+    type: "number",
+    value,
+    optional: true,
+    more: true,
+    quick: TOKEN_LIMITS,
+  }),
+  timeout: (): FieldSpec => ({ name: "request_timeout_seconds", type: "number", value: "", optional: true, more: true, quick: TIMEOUTS }),
   thinking: (): FieldSpec => ({
     name: "thinking",
     type: "select",
-    options: THINKING,
+    choices: THINKING_CHOICES,
+    optional: true,
+    display: "segmented",
     value: "",
     more: true,
     hint: "one level, mapped onto each provider's control",
@@ -49,12 +55,16 @@ export const shared = {
     value: "",
     optional: true,
     more: true,
-    hint: "0 to 2; the response says whether the engine applied it",
+    range: { min: 0, max: 2, step: 0.1 },
+    placeholder: "1",
+    hint: "lower is steadier, higher is more varied; the response says whether the engine applied it",
   }),
   retry: (): FieldSpec => ({
     name: "retry_policy",
     type: "select",
-    options: RETRY,
+    choices: RETRY_CHOICES,
+    optional: true,
+    display: "segmented",
     value: "",
     more: true,
     hint: "none: one attempt, so a timeout reaches the fallback chain",
@@ -69,7 +79,8 @@ export const shared = {
   cache: (): FieldSpec => ({
     name: "prompt_cache",
     type: "select",
-    options: CACHE,
+    choices: CACHE_CHOICES,
+    display: "cards",
     value: "",
     more: true,
     hint: "cache the system prompt and tools as a reusable prefix",

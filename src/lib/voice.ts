@@ -5,17 +5,12 @@
 import { connection } from "@/stores/connection";
 import { record, send, withTags } from "@/lib/http";
 import { parseJson } from "@/lib/format";
-import type { Body, Suggestion } from "@/endpoints/types";
+import type { Body } from "@/endpoints/types";
+import type { VoiceCatalogue } from "@/lib/choices";
+import { fetchArtifact } from "@/lib/media";
 
 const VOICES = { id: "voices", label: "GET /v1/voices", profile: true } as const;
 const TRANSCRIBE = { id: "transcriptions", label: "POST /v1/transcriptions", tags: true, profile: true } as const;
-
-interface VoiceCatalogue {
-  default_voice_id?: string;
-  default_audio_format?: string;
-  voices: { voice_id: string; voice_name?: string; locale?: string; gender?: string }[];
-  audio_formats: { key: string; description: string }[];
-}
 
 // One request per base URL, shared by every field that asks.
 let catalogue: Promise<VoiceCatalogue | null> | null = null;
@@ -31,22 +26,43 @@ export function voices(): Promise<VoiceCatalogue | null> {
   return catalogue;
 }
 
-export async function voiceSuggestions(): Promise<Suggestion[]> {
-  const body = await voices();
-  if (!body) return [];
-  return body.voices.map((v) => ({
-    value: v.voice_id,
-    label: [v.voice_name, v.locale, v.gender, v.voice_id === body.default_voice_id ? "default" : ""].filter(Boolean).join(" · "),
-  }));
-}
+const SPEECH = { id: "speech", label: "POST /v1/speech", tags: true, profile: true } as const;
+const samples = new Map<string, Promise<string>>();
 
-export async function formatSuggestions(): Promise<Suggestion[]> {
-  const body = await voices();
-  if (!body) return [];
-  return body.audio_formats.map((f) => ({
-    value: f.key,
-    label: `${f.description}${f.key === body.default_audio_format ? " · default" : ""}`,
-  }));
+/**
+ * A short clip of one voice introducing itself, as an object URL. Each voice
+ * is synthesised once per gateway and kept for the session, and the call is
+ * recorded like any other, so its cost shows in Observability.
+ */
+export function previewVoice(voiceId: string, name: string): Promise<string> {
+  const key = `${connection.base()}|${voiceId}`;
+  let clip = samples.get(key);
+  if (!clip) {
+    clip = (async () => {
+      const started = performance.now();
+      const body: Body = withTags(SPEECH, {
+        text: `Hi, I'm ${name}. This is how I sound when I read your text aloud.`,
+        voice_id: voiceId,
+        audio_format: "mp3_24000",
+      });
+      const response = await send(SPEECH, { path: "/v1/speech", body });
+      const payload = parseJson<Body>(await response.text());
+      record(SPEECH, {
+        path: "/v1/speech",
+        status: response.status,
+        body: payload,
+        ms: Math.round(performance.now() - started),
+        tags: (body.tags as Record<string, string>) || null,
+      });
+      if (!response.ok || !payload) throw new Error(String(payload?.detail ?? `HTTP ${response.status}`));
+      const ref = payload.artifact as { url_path: string };
+      const { bytes } = await fetchArtifact(connection.base() + ref.url_path);
+      return URL.createObjectURL(bytes);
+    })();
+    clip.catch(() => samples.delete(key));
+    samples.set(key, clip);
+  }
+  return clip;
 }
 
 export function blobToBase64(blob: Blob): Promise<string> {
