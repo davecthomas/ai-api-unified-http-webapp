@@ -2,7 +2,8 @@
 // capability, searchable, with who calls are made for at the bottom.
 
 import { useMemo, useRef, useState, useEffect } from "react";
-import { Hexagon, Search } from "lucide-react";
+import { ChevronRight, Search, X } from "lucide-react";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
   Sidebar,
   SidebarContent,
@@ -19,6 +20,8 @@ import {
 } from "@/components/ui/sidebar";
 import { Input } from "@/components/ui/input";
 import { Kbd } from "@/components/ui/kbd";
+import { Button } from "@/components/ui/button";
+import { BrandMark } from "./Brand";
 import { GatewayStatus } from "./GatewayStatus";
 import { ActingAs } from "./ActingAs";
 import { MethodBadge } from "./MethodBadge";
@@ -27,10 +30,13 @@ import { GROUP_ICONS } from "@/endpoints/groups";
 import { route, summary, title } from "@/endpoints/meta";
 import { useUi } from "@/stores/ui";
 import { APP_VERSION } from "@/config/version";
+import { APP_NAME } from "@/config/app";
 
 export function AppSidebar() {
   const active = useUi((s) => s.active);
   const open = useUi((s) => s.open);
+  const navGroups = useUi((s) => s.navGroups);
+  const setNavGroup = useUi((s) => s.setNavGroup);
   const { isMobile, setOpenMobile } = useSidebar();
   const [filter, setFilter] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
@@ -54,19 +60,36 @@ export function AppSidebar() {
     return ENDPOINTS.filter((e) => `${title(e)} ${e.label} ${summary(e)}`.toLowerCase().includes(q));
   }, [filter]);
 
+  const searching = filter.trim() !== "";
+  const activeGroup = ENDPOINTS.find((e) => e.id === active)?.group;
+
+  // Going to an endpoint (from the palette, a link, a hash) shows its section,
+  // even one the user had closed.
+  useEffect(() => {
+    if (activeGroup && useUi.getState().navGroups[activeGroup] === false) setNavGroup(activeGroup, true);
+  }, [activeGroup, setNavGroup]);
+
   return (
-    <Sidebar collapsible="offcanvas">
+    // On a desktop the sidebar sits between the app's header and status bar,
+    // which carry the app's name and the gateway; on a phone it is a drawer
+    // over the whole page, so it carries both itself, and a close button.
+    <Sidebar collapsible="offcanvas" className="top-(--header-height)! bottom-(--footer-height)! h-auto!">
       <SidebarHeader className="gap-3 p-3">
-        <div className="flex items-center gap-2.5 px-1 pt-1">
-          <div className="flex size-8 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-sm">
-            <Hexagon className="size-4" strokeWidth={2.5} />
-          </div>
-          <div className="leading-tight">
-            <div className="text-sm font-semibold tracking-tight">ai-api-unified</div>
-            <div className="text-[11px] text-muted-foreground">Gateway console · v{APP_VERSION}</div>
-          </div>
-        </div>
-        <GatewayStatus />
+        {isMobile && (
+          <>
+            <div className="flex items-center gap-2.5 pl-1">
+              <BrandMark className="size-7" />
+              <div className="min-w-0 flex-1 leading-tight">
+                <p className="text-sm font-semibold tracking-tight">{APP_NAME}</p>
+                <p className="text-[11px] text-muted-foreground">v{APP_VERSION}</p>
+              </div>
+              <Button variant="ghost" size="icon" aria-label="Close the endpoint list" onClick={() => setOpenMobile(false)}>
+                <X className="size-5" />
+              </Button>
+            </div>
+            <GatewayStatus />
+          </>
+        )}
         <div className="relative">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -93,33 +116,55 @@ export function AppSidebar() {
           const items = matches.filter((e) => e.group === group.id);
           if (!items.length) return null;
           const Icon = GROUP_ICONS[group.id];
+          // Closed until opened, so every section fits above the fold; the
+          // open endpoint's section shows unless the user closed it, and a
+          // search opens every section with a match.
+          const isOpen = searching || (navGroups[group.id] ?? group.id === activeGroup);
+          const holdsActive = group.id === activeGroup;
           return (
-            <SidebarGroup key={group.id} className="py-1">
-              <SidebarGroupLabel className="gap-1.5 text-[11px] tracking-wide uppercase">
-                {Icon && <Icon className="size-3.5" />}
-                {group.label}
-              </SidebarGroupLabel>
-              <SidebarGroupContent>
-                <SidebarMenu>
-                  {items.map((endpoint) => (
-                    <SidebarMenuItem key={endpoint.id}>
-                      <SidebarMenuButton
-                        isActive={endpoint.id === active}
-                        onClick={() => {
-                          open(endpoint.id);
-                          if (isMobile) setOpenMobile(false);
-                        }}
-                        tooltip={endpoint.label}
-                        className="h-7.5 gap-2 text-[13px] data-[active=true]:font-medium pointer-coarse:h-10 pointer-coarse:text-sm"
-                      >
-                        <span className="flex-1 truncate">{title(endpoint)}</span>
-                        <MethodBadge method={route(endpoint).method} className="opacity-80" />
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  ))}
-                </SidebarMenu>
-              </SidebarGroupContent>
-            </SidebarGroup>
+            <Collapsible
+              key={group.id}
+              open={isOpen}
+              onOpenChange={(next) => !searching && setNavGroup(group.id, next)}
+              className="group/collapsible"
+            >
+              <SidebarGroup className="py-0.5">
+                <SidebarGroupLabel
+                  asChild
+                  className="h-8 cursor-pointer gap-1.5 text-[11px] tracking-wide uppercase hover:bg-sidebar-accent hover:text-sidebar-accent-foreground pointer-coarse:h-10"
+                >
+                  <CollapsibleTrigger className="w-full">
+                    {Icon && <Icon className="size-3.5" />}
+                    <span className="flex-1 text-left">{group.label}</span>
+                    {!isOpen && holdsActive && <span className="size-1.5 rounded-full bg-primary" aria-label="holds the open endpoint" />}
+                    <span className="font-mono text-[10px] text-muted-foreground tabular-nums normal-case">{items.length}</span>
+                    <ChevronRight className="size-3.5 text-muted-foreground transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
+                  </CollapsibleTrigger>
+                </SidebarGroupLabel>
+                <CollapsibleContent>
+                  <SidebarGroupContent>
+                    <SidebarMenu>
+                      {items.map((endpoint) => (
+                        <SidebarMenuItem key={endpoint.id}>
+                          <SidebarMenuButton
+                            isActive={endpoint.id === active}
+                            onClick={() => {
+                              open(endpoint.id);
+                              if (isMobile) setOpenMobile(false);
+                            }}
+                            tooltip={endpoint.label}
+                            className="h-7.5 gap-2 text-[13px] data-[active=true]:font-medium pointer-coarse:h-10 pointer-coarse:text-sm"
+                          >
+                            <span className="flex-1 truncate">{title(endpoint)}</span>
+                            <MethodBadge method={route(endpoint).method} className="opacity-80" />
+                          </SidebarMenuButton>
+                        </SidebarMenuItem>
+                      ))}
+                    </SidebarMenu>
+                  </SidebarGroupContent>
+                </CollapsibleContent>
+              </SidebarGroup>
+            </Collapsible>
           );
         })}
         {!matches.length && <p className="px-4 py-6 text-center text-xs text-muted-foreground">No endpoint matches “{filter}”.</p>}

@@ -1,15 +1,59 @@
 // The gateway's versions and Redis at a glance; a click opens Connection.
+// A pill in the header, and a fuller card in the phone drawer.
 
 import { ChevronRight } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useGateway } from "@/lib/gateway";
 import { useUi } from "@/stores/ui";
 import { TARGET_GATEWAY } from "@/config/version";
 import { cn } from "@/lib/utils";
 
-export function GatewayStatus() {
-  const { data, isLoading, isError } = useGateway();
+/** The status light's color: checking, not answering, older than targeted, or fine. */
+export function useGatewayTone() {
+  const q = useGateway();
+  const tone = q.isLoading
+    ? "bg-muted-foreground animate-pulse"
+    : q.isError
+      ? "bg-rose-500"
+      : q.data?.older
+        ? "bg-amber-500"
+        : "bg-emerald-500";
+  return { ...q, tone };
+}
+
+export function redisLabel(redis: string | null | undefined) {
+  return redis === "ok" ? "redis ok" : redis === "not_configured" ? "no redis" : `redis ${redis ?? "?"}`;
+}
+
+export function GatewayPill() {
+  const { data, isLoading, isError, tone } = useGatewayTone();
   const open = useUi((s) => s.setConnectionOpen);
-  const tone = isLoading ? "bg-muted-foreground animate-pulse" : isError ? "bg-rose-500" : data?.older ? "bg-amber-500" : "bg-emerald-500";
+  const label = isLoading ? "Checking…" : isError ? "Not answering" : `gateway ${data?.health.service_version}`;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          onClick={() => open(true)}
+          aria-label={`Connection: ${label}`}
+          className="flex h-8 items-center gap-2 rounded-lg border px-2.5 text-xs transition-colors outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 pointer-coarse:h-10"
+        >
+          <span className={cn("size-2 shrink-0 rounded-full", tone)} />
+          <span className={cn("font-mono max-sm:hidden", isError && "text-rose-600 dark:text-rose-400")}>{label}</span>
+        </button>
+      </TooltipTrigger>
+      <TooltipContent>
+        {data
+          ? `Library ${data.health.library_version} · API ${data.health.api_version} · ${redisLabel(data.redis)}${data.older ? ` · this console targets ${TARGET_GATEWAY}` : ""}. Click for the connection.`
+          : "Set the gateway's URL and key"}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+export function GatewayStatus() {
+  const { data, isLoading, isError, tone } = useGatewayTone();
+  const open = useUi((s) => s.setConnectionOpen);
   return (
     <button
       type="button"
@@ -32,8 +76,7 @@ export function GatewayStatus() {
           <>
             <span className="block truncate font-mono text-[11.5px] font-medium">gateway {data.health.service_version}</span>
             <span className="block truncate font-mono text-[10.5px] text-muted-foreground">
-              lib {data.health.library_version} ·{" "}
-              {data.redis === "ok" ? "redis ok" : data.redis === "not_configured" ? "no redis" : `redis ${data.redis ?? "?"}`}
+              lib {data.health.library_version} · {redisLabel(data.redis)}
               {data.older && ` · targets ${TARGET_GATEWAY}`}
             </span>
           </>

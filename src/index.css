@@ -189,3 +189,14 @@
     font-size: 16px;
   }
 }
+
+/* The app's header and status bar, which the desktop sidebar sits between. */
+:root {
+  --header-height: 3.5rem;
+  --footer-height: 1.75rem;
+}
+@media (width < 40rem) {
+  :root {
+    --header-height: 3.25rem;
+  }
+}
