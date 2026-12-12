@@ -27,10 +27,11 @@ import * as http from "./js/http.js";
 import * as pane from "./js/response.js";
 import * as media from "./js/media.js";
 import * as stream from "./js/stream.js";
+import { generate } from "./js/generate.js";
 import { GROUPS, ENDPOINTS } from "./js/endpoints.js";
 
 // Keep in sync with the README title.
-const VERSION = "1.7.0";
+const VERSION = "1.8.0";
 
 document.title = `ai-api-unified-http console ${VERSION}`;
 document.getElementById("version").textContent = VERSION;
@@ -117,6 +118,12 @@ function renderForm(options = {}) {
   });
   send.onclick = () => run(send);
   const actions = h("div", { class: "actions" }, send);
+  if (active.generate) {
+    const spec = active.generate;
+    const button = h("button", { type: "button", class: "secondary", text: `Generate a sample ${spec.field}` });
+    button.onclick = () => generate(spec, button);
+    actions.append(button);
+  }
 
   els.form.append(actions);
 }
