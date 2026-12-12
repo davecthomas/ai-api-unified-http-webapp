@@ -2,8 +2,11 @@
 // wherever it appears. Kept apart from endpoints.js so screens can use them
 // without importing the endpoint list that imports the screens.
 
+// anthropic, mistral and llama are model families hosted on Bedrock, and take
+// the Bedrock model ids; azure-openai needs a model (its deployment name).
 export const ENGINES = [
-  "claude", "openai", "openai-responses", "google-gemini", "bedrock", "auto",
+  "claude", "openai", "openai-responses", "google-gemini", "bedrock",
+  "azure-openai", "anthropic", "mistral", "llama", "auto",
 ];
 export const EMBED_ENGINES = ["google-gemini", "openai", "voyage"];
 

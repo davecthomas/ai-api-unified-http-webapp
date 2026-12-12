@@ -178,7 +178,7 @@ export function related(container, { endpoint }) {
     h("div", { class: "actions" }, compare),
     h("p", {
       class: "note",
-      text: "The sample console also embeds pictures (Multimodal); gateway 1.45.1's embeddings route takes text only.",
+      text: "The sample console also embeds pictures (Multimodal); gateway 1.45.2's embeddings route takes text only.",
     }),
   );
 }

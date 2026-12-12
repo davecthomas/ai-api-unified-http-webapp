@@ -1,10 +1,10 @@
-# ai-api-unified-http-webapp 1.13.0
+# ai-api-unified-http-webapp 1.14.0
 
 Browser console for
 [ai-api-unified-http](https://github.com/davecthomas/ai-api-unified-http). One
 tab per endpoint, grouped by capability, every field editable, so the service
 can be exercised by hand without curl. Brought up to date with gateway
-**1.45.1** (library 4.11.0); the page reads the version of whatever it is
+**1.45.2** (library 4.11.0); the page reads the version of whatever it is
 pointed at and flags an older one.
 
 Plain HTML and JavaScript modules with no build step and no framework. Styling comes
@@ -144,7 +144,7 @@ a reload lands where you were and `#conversation` links straight to it.
 | | `GET /v1/model-profiles/{id}` | A profile and its document |
 | | `DELETE /v1/model-profiles/{id}` | Delete a profile (prints `curl`) |
 | Service | `GET /v1/admin/cache` | The response cache's counters per operation and its live entries (admin key) |
-| | `DELETE /v1/admin/cache` | Clear the cache, or one operation's entries (prints curl; see below) |
+| | `DELETE /v1/admin/cache` | Clear the cache, or one operation's entries |
 | | `GET /healthz` | Liveness and versions, sent with **no** key |
 | | `GET /readyz` | Readiness: startup finished, Redis reachable |
 | | `GET /v1/models` | Model catalog with lifecycle and pricing |
@@ -228,11 +228,13 @@ key.
 
 ### PUT and DELETE from a browser
 
-Gateway 1.45.1 admits `GET` and `POST` across origins, not `PUT` or `DELETE`,
-so the browser refuses those requests at the preflight: registering or
-deleting a model profile and revoking a run grant. They are issuer routes,
-which an application's backend calls, so the page prints the same request as
-a `curl` command (key left as `$KEY`) instead of failing silently.
+From gateway 1.45.2 a browser can send `PUT` and `DELETE`, so registering or
+deleting a model profile, revoking a run grant, and clearing the response
+cache run from the page like any other call. Gateways before 1.45.2 admit
+only `GET` and `POST` across origins, and the browser refuses the rest at the
+preflight; against one of those the page prints the same request as a `curl`
+command (key left as `$KEY`, or `$ADMIN_KEY` for operator routes) instead of
+failing silently.
 
 ### The gateway badge
 
@@ -283,7 +285,7 @@ and OpenAI the same question, side by side, and counts the inputs they agree
 on. Type your own text to ask the case's question about it.
 
 The library's dedicated classifier engines (Gemini Decisions, OpenAI
-Decisions, Jev) report calibrated probabilities, but gateway 1.45.1 uses them
+Decisions, Jev) report calibrated probabilities, but gateway 1.45.2 uses them
 only inside routing and guardrails, with no route of their own, so these are
 hard answers from chat models and the tab says so. Pictures go to the model
 directly as media parts, where the sample describes them first because its
@@ -297,7 +299,7 @@ embedding distance measures.
 
 *Compare two texts*, below it, embeds a pair in one call and shows their
 cosine similarity, the sample's similarity pair. The sample also embeds
-pictures; gateway 1.45.1's embeddings route takes text only.
+pictures; gateway 1.45.2's embeddings route takes text only.
 
 **Examples.** The structured tab has the sample's two examples, contact
 extraction and a trip plan, beside the default: one click fills the prompt
@@ -358,8 +360,9 @@ headers included.
 cache as two tables: hits, misses, hit rate, and dollars saved per operation,
 then each live entry's operation, model, age, time left, what a hit saves,
 and size. Only metadata: keys are hashes, and no prompt or answer is shown.
-Clearing goes through `DELETE`, which gateway 1.45.1 does not admit across
-origins, so that tab prints the curl command with `$ADMIN_KEY`.
+Clearing goes through `DELETE`; against a gateway before 1.45.2, which does
+not admit it across origins, that tab prints the curl command with
+`$ADMIN_KEY` instead.
 
 **Difficulty routing, classify only.** The route tab sends a router document
 and a prompt to `POST /v1/route`, and the answer names the tier, how it was

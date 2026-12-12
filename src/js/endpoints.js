@@ -527,7 +527,7 @@ export const ENDPOINTS = [
     note:
       "Voices, sample rates, and features of a speech-to-speech model, read " +
       "from the library with no provider call and no credentials. Name the " +
-      "model with the engine: gateway 1.45.1 reports the deployment's own " +
+      "model with the engine: gateway 1.45.2 reports the deployment's own " +
       "model when only the engine is given.",
   },
   {
@@ -721,7 +721,7 @@ export const ENDPOINTS = [
     fields: [{ name: "run_id", type: "text", value: "run-42", pathOnly: true }],
     note:
       "Ends the grant and every key it issued. Revoking twice is fine: the second answers revoked: false." +
-      " Gateway 1.45.1 does not admit DELETE across origins, so the browser refuses it; the page prints the curl command instead.",
+      " Gateways before 1.45.2 do not admit DELETE across origins; there the browser refuses it and the page prints the curl command.",
   },
   {
     id: "user-token",
@@ -783,7 +783,7 @@ export const ENDPOINTS = [
       "registered and refuses a missing one with 424. Idempotent: the same " +
       "document returns the same content_hash. Set X-Model-Profile under " +
       "Acting as to run calls on it." +
-      " Gateway 1.45.1 does not admit PUT across origins, so the browser refuses it; the page prints the curl command instead.",
+      " Gateways before 1.45.2 do not admit PUT across origins; there the browser refuses it and the page prints the curl command.",
   },
   {
     id: "profile-get",
@@ -805,7 +805,7 @@ export const ENDPOINTS = [
     fields: [{ name: "profile_id", type: "text", value: "user-42", pathOnly: true }],
     note:
       "A live run grant keeps the profile version it was issued with; revoke the grant to stop it." +
-      " Gateway 1.45.1 does not admit DELETE across origins, so the browser refuses it; the page prints the curl command instead.",
+      " Gateways before 1.45.2 do not admit DELETE across origins; there the browser refuses it and the page prints the curl command.",
   },
 
   // --- Service -------------------------------------------------------------
@@ -838,8 +838,8 @@ export const ENDPOINTS = [
       pathOnly: true,
     }],
     note:
-      "Clears this worker's cache, or one operation's entries. Gateway 1.45.1 does not admit DELETE " +
-      "across origins, so the browser refuses it; the page prints the curl command, with $ADMIN_KEY.",
+      "Clears this worker's cache, or one operation's entries. Gateways before 1.45.2 do not admit " +
+      "DELETE across origins; there the browser refuses it and the page prints the curl command, with $ADMIN_KEY.",
   },
   {
     id: "health",

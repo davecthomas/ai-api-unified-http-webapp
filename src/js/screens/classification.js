@@ -4,7 +4,7 @@
 // (pick one), whether a condition holds (yes / no), or where it sits on an
 // ordered scale. The library's dedicated classifier engines (Gemini
 // Decisions, OpenAI Decisions, Jev) report calibrated probabilities, but
-// gateway 1.45.1 uses them only inside routing and guardrails and exposes no
+// gateway 1.45.2 uses them only inside routing and guardrails and exposes no
 // route for them. What it does expose is POST /v1/structured, which is how
 // the sample asks a chat model to classify: a JSON schema whose only field is
 // an enum of the allowed answers, so the model cannot answer anything else.

@@ -31,7 +31,7 @@ import { generate } from "./js/generate.js";
 import { GROUPS, ENDPOINTS } from "./js/endpoints.js";
 
 // Keep in sync with the README title.
-const VERSION = "1.13.0";
+const VERSION = "1.14.0";
 
 document.title = `ai-api-unified-http console ${VERSION}`;
 document.getElementById("version").textContent = VERSION;
@@ -239,8 +239,9 @@ async function run(button) {
     pane.chips(parsed, headers);
     if (endpoint.after && response.ok) endpoint.after(parsed, { values, request: body });
   } catch (error) {
-    // Gateway 1.45.1 admits GET and POST across origins, not PUT or DELETE,
-    // so a browser's preflight for those fails before the request is sent.
+    // Gateways before 1.45.2 admit GET and POST across origins, not PUT or
+    // DELETE, so a browser's preflight for those fails before the request is
+    // sent.
     // These are issuer and operator routes, which a backend calls; the
     // command below is that call.
     const blocked = endpoint.method === "PUT" || endpoint.method === "DELETE";
@@ -248,7 +249,8 @@ async function run(button) {
       "err",
       `${endpoint.method} ${path} → ${blocked ? "refused by the browser (CORS)" : "network error"}`,
       blocked
-        ? `${error}\n\nThe gateway's CORS policy allows GET and POST from a page, not ${endpoint.method}, ` +
+        ? `${error}\n\nThis gateway's CORS policy does not allow ${endpoint.method} from a page ` +
+            `(gateways before 1.45.2 allow only GET and POST), ` +
             `so the browser refused to send this. ${endpoint.admin
               ? "It is an operator route, which an operator's shell or tooling calls with the admin key."
               : "It is an issuer route, which an application's backend calls."} ` +
