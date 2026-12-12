@@ -1,24 +1,29 @@
-# ai-api-unified-http-webapp 1.15.0
+# ai-api-unified-http-webapp 2.0.0
 
 Browser console for
-[ai-api-unified-http](https://github.com/davecthomas/ai-api-unified-http). One
-tab per endpoint, grouped by capability, every field editable, so the service
-can be exercised by hand without curl. Brought up to date with gateway
-**1.45.3** (library 4.11.1); the page reads the version of whatever it is
-pointed at and flags an older one.
+[ai-api-unified-http](https://github.com/davecthomas/ai-api-unified-http).
+Every endpoint has a place in a sidebar grouped by capability. Each opens a
+form beside its response, every field editable, so you can exercise the
+service by hand without curl. Up to date with gateway **1.45.4** (library 4.12.0). The console
+reads the version of whatever it is pointed at and flags an older one.
 
-Plain HTML and JavaScript modules with no build step and no framework. Styling comes
-from [Pico CSS](https://picocss.com) (MIT), vendored into `src/vendor/` rather
-than loaded from a CDN, so the page works offline and pulls nothing at
-runtime. `src/console.css` adds only what a classless framework has no opinion
-about: the endpoint tab strip, the response pane, and the lineage banner.
+Built with [React 19](https://react.dev), [TypeScript](https://www.typescriptlang.org)
+(strict), and [Vite](https://vite.dev). Components come from
+[shadcn/ui](https://ui.shadcn.com) on [Radix](https://www.radix-ui.com)
+primitives, styled with [Tailwind CSS v4](https://tailwindcss.com).
+[TanStack Query](https://tanstack.com/query) handles server state,
+[Zustand](https://zustand.docs.pmnd.rs) handles client state, and
+[cmdk](https://cmdk.paco.me) drives the command palette. The layout follows
+the API consoles people already know (Stripe's, Vercel's, Anthropic's
+Workbench): a searchable left nav, a top bar naming the route, and request and
+response side by side in resizable panes.
 
 ## Where this sits
 
 ```
   ┌─────────────────────────────────────────────────────────────────┐
   │  ai-api-unified-http-webapp   ← you are here                    │
-  │  Browser console. Static HTML + JS, no build step.              │
+  │  Browser console. React + TypeScript, built with Vite.          │
   └───────────────────────────────┬─────────────────────────────────┘
                                   │  fetch + SSE, bearer token
                                   ▼
@@ -51,22 +56,29 @@ stays a lean wrapper rather than absorbing a sample consumer.
 
 ## Run
 
-Every command on this page runs in **this** repo.
+Every command on this page runs in **this** repo. It needs Node 22 or later.
+
+```bash
+make install                    # npm ci, once per clone
+```
 
 The console needs a service to call, not the service's source. Any reachable
 `ai-api-unified-http` will do, so the quickest start is to point it at one that
 is already deployed.
 
-Whatever you point it at has to admit this page's origin through CORS. The
-service's default already admits `http://localhost:3000`, which is where this
-serves. `make check` confirms it before you start blaming the page.
+Whatever you point it at has to admit the console's origin through CORS. The
+service's default already admits `http://localhost:3000`, where the console
+serves. `make check` confirms it before you start blaming the console.
 
 ### At a service you already have a URL for
 
 ```bash
-make open API=https://your-service.example KEY=your-key
+make open API=https://your-service.example
 make check API=https://your-service.example
 ```
+
+Then paste the key into the **Connection** dialog: click the gateway status at
+the top of the sidebar, or press ⌘K and choose *Connection settings*.
 
 ### At your own Cloud Run deployment
 
@@ -78,10 +90,9 @@ The base URL is read from the deployment rather than pasted, because a Cloud
 Run URL carries a generated hash that nobody remembers and that changes if the
 service is recreated.
 
-The key is not fetched into the URL. A deployed key spends real provider
-credits, and a URL lands in shell history and then browser history, so the
-command to read it is printed instead and the page's key field shows a
-placeholder. Paste it into the field, which is one place you can clear.
+The key is not fetched. A deployed key spends real provider credits, so
+`make remote` prints the command that reads it instead. Paste the key into the
+Connection dialog, which keeps it in one place you can clear.
 
 Needs `gcloud` installed and authenticated against a project you can read.
 
@@ -89,24 +100,41 @@ Needs `gcloud` installed and authenticated against a project you can read.
 
 This is the only mode that needs a second checkout:
 [ai-api-unified-http](https://github.com/davecthomas/ai-api-unified-http).
-Start it by following that repo's README — wherever you cloned it — then come
+Start it by following that repo's README (wherever you cloned it), then come
 back here:
 
 ```bash
 make serve                      # http://localhost:3000, expects the service on :8080
-make serve API=http://localhost:9000 KEY=my-key
+make serve API=http://localhost:9000
 ```
 
-`make serve` prints a URL carrying `?base=` and `?key=`, so the page opens
-already pointed at the right service with the key filled in. Both stay
-editable in the page. `make open` does the same and opens a browser.
+`make serve` runs the Vite dev server with hot reload. It prints a URL with
+`?base=`, so the console opens already pointed at the right service. The
+console's default keys are the service's dev keys (`local-dev-key`,
+`local-admin-key`), and both stay editable in the Connection dialog. A key
+never goes in the URL, where it would land in shell and browser history.
+`make open` does the same as `make serve` and opens a browser.
 
 ## What it exercises
 
-Tabs are grouped by capability. The selected tab is kept in the URL hash, so
-a reload lands where you were and `#conversation` links straight to it.
+The sidebar groups endpoints by capability, each with its method. The open
+endpoint is kept in the URL hash, so a reload lands where you were and
+`#conversation` links straight to it.
 
-| Group | Tab | Endpoint |
+- **⌘K** opens a command palette that finds any endpoint by name, route, or
+  what it does, and reaches the console's settings. **/** focuses the
+  sidebar search.
+- **⌘↵** sends the open form from anywhere on the page.
+- Each endpoint keeps its own form values, so switching away and back keeps
+  your edits. The reset button puts back the defaults.
+- The request and response panes resize, and the console remembers the
+  split. On a narrow screen they stack.
+- The response pane has three tabs: **Body**, the highlighted JSON with a copy
+  button; **Request**, what was sent; and **cURL**, the same request for a
+  shell with the key left as `$KEY`.
+- Dark and light themes, toggled from the top bar.
+
+| Group | Screen | Endpoint |
 |---|---|---|
 | Text | `POST /v1/completions` | Buffered, or SSE streaming; files and artifacts attached |
 | | `POST /v1/structured` | Schema-validated output; the schema is editable JSON |
@@ -152,7 +180,7 @@ a reload lands where you were and `#conversation` links straight to it.
 **Every knob the gateway takes is on the form.** The ones most calls leave
 alone (`thinking`, `temperature`, `retry_policy`, `request_timeout_seconds`,
 `fallback`, `prompt_cache`, image quality, video resolution, speech emotion)
-sit under a collapsed *More options*, so a tab still opens on the fields that
+sit under a collapsed *More options*, so a form still opens on the fields that
 matter.
 
 **Model fields suggest from the gateway's own catalog.** Type an engine and the
@@ -161,7 +189,7 @@ per million tokens and a *deprecated* mark where it applies. Retired models are
 left out. A model the library adds appears here the day the gateway pins that
 library, with no change to this page.
 
-**The status line says who answered and what it cost.** Chips under it name
+**The response says who answered and what it cost.** Chips under its status name
 the engine and model that served the call, whether a fallback or the response
 cache did, the difficulty tier when routed, `usd_cost` and `usd_total`, tokens,
 cache writes, the thinking level, whether the engine applied the requested
@@ -238,12 +266,14 @@ failing silently.
 
 ### The gateway badge
 
-The Connection section reads `/healthz` and `/readyz` whenever the base URL
-settles and shows the gateway and library versions and whether Redis is up.
+The gateway status at the top of the sidebar reads `/healthz` and `/readyz`
+every 30 seconds and whenever the base URL changes. It shows the gateway and
+library versions and whether Redis is up.
 Without Redis, run grants, model profiles, user-token revocation, and cost
 rollups answer 503, and the badge says so before you send one. A gateway older
 than the one this console was checked against (`TARGET_GATEWAY` in
-`src/js/connection.js`) is flagged, since newer tabs may answer 404 or 422.
+`src/config/version.ts`) is flagged amber, since newer screens may answer 404
+or 422.
 
 **Streaming renders as it arrives**, chunk by chunk with a running count.
 Buffering the whole SSE body first would show a finished answer and prove
@@ -256,8 +286,11 @@ page, because the service is stateless: each `conversation_token` is stored
 as the content of an assistant message in the position that turn happened,
 which is the contract the service expects, and the page never looks inside
 it. Send once, then ask "What is my favorite color?" to watch context carry
-across turns. The transcript above the form draws every turn, with the model
-that answered and its cost.
+across turns. The transcript fills the pane as a chat: your turns on the
+right, the model's on the left, rendered as markdown, with streamed text
+appearing as it arrives, thinking in a collapsible block, tool calls and
+results as cards, and the model and cost under every reply. The conversation
+survives switching to another endpoint and back.
 
 - **Tool-use demo** offers two tools the page itself runs, `lookup_ticket`
   (made-up tickets) and `get_current_time` (your clock), and asks about
@@ -282,10 +315,16 @@ log lines, spice levels, pump health, and four picture cases with the
 sample's original pictures). Each input is one `POST /v1/structured` whose
 schema allows only the case's answers. *Compare engines* asks Claude, Gemini,
 and OpenAI the same question, side by side, and counts the inputs they agree
-on. Type your own text to ask the case's question about it.
+on. Type your own text to ask the case's question about it. Every input has
+its own run button, a running batch can be stopped, and a scoreboard totals
+answers, cost, and latency. Where a case's own rules settle the answer (a
+1920s phrase, a falling chart), the console carries an expected answer and
+scores accuracy against it. Judgment calls, like whether a cat would knock
+something off a table, carry none, and the screen says the key is the
+console's, not the sample's.
 
 The library's dedicated classifier engines (Gemini Decisions, OpenAI
-Decisions, Jev) report calibrated probabilities, but gateway 1.45.3 uses them
+Decisions, Jev) report calibrated probabilities, but gateway 1.45.4 uses them
 only inside routing and guardrails, with no route of their own, so these are
 hard answers from chat models and the tab says so. Pictures go to the model
 directly as media parts, where the sample describes them first because its
@@ -302,7 +341,7 @@ says so in a note when it is not five.
 
 *Compare two texts*, below it, embeds a pair in one call and shows their
 cosine similarity, the sample's similarity pair. The sample also embeds
-pictures; gateway 1.45.3's embeddings route takes text only.
+pictures; gateway 1.45.4's embeddings route takes text only.
 
 **Examples.** The structured tab has the sample's two examples, contact
 extraction and a trip plan, beside the default: one click fills the prompt
@@ -327,7 +366,7 @@ fits.
 conversation the way the sample console does, through the gateway: pick
 Nova Sonic or OpenAI Realtime, a voice and a turn-detection mode from the
 model's capabilities, and press *Start talking*. An AudioWorklet
-(`src/js/pcm-worklet.js`) resamples the microphone to 16 kHz 16-bit PCM and
+(`public/pcm-worklet.js`) resamples the microphone to 16 kHz 16-bit PCM and
 sends a 32 ms frame at a time for the whole session, silence included, since
 Nova's reply runs on a clock the input audio drives. The reply comes back as
 24 kHz PCM, scheduled gap-free, and dropped at once on `interrupted`. Both
@@ -359,6 +398,9 @@ sides' words appear as they are spoken, with tool calls (the page answers
   `HTTP_CORS_ORIGINS` (the default covers `localhost:3000`).
 - Each session is one cost event when it closes, tagged with the customer
   and project and with `speech_session_id`, and one line in Observability.
+- Controls the model's capabilities rule out are disabled, and hovering one
+  says why. Leaving the screen ends the session and releases the microphone;
+  *Continue the last session* still has what it said.
 
 **OpenAI-compatible routes.** An OpenAI SDK reaches the gateway by changing
 `base_url`, and these four tabs show what it gets back: OpenAI's own shapes,
@@ -424,25 +466,27 @@ one, so both the public and gated paths are visible.
 
 ## Configuration
 
-Nothing is configured at build time. The API base URL and key come from the
-query string (`?base=`, `?key=`) and are editable in the page, so the page can
-be served from anywhere and pointed anywhere without a rebuild. Defaults are
-`http://localhost:8080` and `local-dev-key`, which match a service started
-with its own `make serve`.
+Nothing is configured at build time. The API base URL comes from the query
+string (`?base=`) or the Connection dialog, and the console remembers it. The
+keys are set in the same dialog. So one build can be served from anywhere and
+pointed anywhere. Defaults are `http://localhost:8080`, `local-dev-key`, and
+`local-admin-key`, which match a service started with its own `make serve`.
 
 ## Versioning
 
-Semantic versioning, independent of the service. The version lives in two
-places, kept in sync: the title of this file and `VERSION` in `src/app.js`,
-which renders beside the page heading. The service's version and this one move
-separately.
+Semantic versioning, independent of the service. The version lives in three
+places, kept in sync: the title of this file, `version` in `package.json`, and
+`APP_VERSION` in `src/config/version.ts`, which the sidebar shows under the
+console's name. `TARGET_GATEWAY` in that same file names the gateway release
+the console was last checked against.
 
-`1.0.0` marks the console covering the service's full v1 surface: every
-endpoint has a tab, streaming renders incrementally, and conversations carry
-context across turns.
+`1.0.0` marked the console covering the service's full v1 surface. `2.0.0`
+rebuilt it on React, TypeScript, and Vite with a sidebar layout. It covers the
+same endpoints, but it now needs Node to build and is no longer a folder of
+static files.
 
-Bump **minor** when a tab or field is added, **patch** for fixes and copy
-changes, and **major** if the page stops working against a service version it
+Bump **minor** when a screen or field is added, **patch** for fixes and copy
+changes, and **major** if the console stops working against a service version it
 previously supported.
 
 ## Contributing
@@ -453,49 +497,66 @@ previously supported.
 make hooks          # git config core.hooksPath .githooks
 ```
 
-That installs a `pre-push` hook refusing a direct push to `main`. A GitHub
-ruleset enforces the same rule server-side, so the hook is a faster failure
-rather than the thing standing in the way: it guards this clone only, and
-`git push --no-verify` bypasses it.
+That installs a `pre-push` hook that refuses a direct push to `main`. A GitHub
+ruleset enforces the same rule on the server, so the hook just fails faster.
+It guards this clone only, and `git push --no-verify` bypasses it.
+
+Every pull request runs `.github/workflows/ci.yml`: typecheck, lint, test,
+and build. `make verify` runs the same steps locally.
 
 ## Development
 
-No install step, no toolchain. Edit a file under `src/` and reload. `make
-serve` runs `scripts/serve.py`, Python's static server with `Cache-Control:
-no-cache`, so a reload never mixes an old module with a new one.
+```bash
+make serve          # dev server with hot reload
+npm test            # unit tests, plus a render of every endpoint (Vitest + Testing Library)
+npm run typecheck   # tsc, strict
+npm run lint        # oxlint
+make build          # production bundle in dist/
+```
 
-| File | Holds |
+### How it fits together
+
+One typed registry declares every endpoint (`EndpointSpec` in
+`src/endpoints/types.ts`), and everything else reads it. The sidebar, the
+command palette, the top bar, and the generic form are all built from the
+declarations, so a plain request/response endpoint needs no UI code of its own.
+An endpoint that is more than one request (a chat, a live voice session, a
+comparison) names a `screen` component instead. An endpoint whose answer is
+richer than JSON names an `after` renderer, which returns React nodes for the
+response pane.
+
+State lives in small Zustand stores, one per concern: the connection, *Acting
+as*, each endpoint's form values, the response pane, the ledger, and the UI.
+Code outside React reaches them through plain accessors (`connection.base()`,
+`actingAs.tags()`, `pane.write(...)`). The model catalog, the gateway status,
+and other server reads go through TanStack Query, so they are cached and
+deduplicated.
+
+| Path | Holds |
 |---|---|
-| `src/app.js` | Navigation, the generic form, sending, streams, conversation history |
-| `src/js/endpoints.js` | Every endpoint's declaration, grouped by capability |
-| `src/js/form.js` | Builds a form from field declarations and reads it back |
-| `src/js/http.js` | Credential, attribution headers, tags, SSE reading, the ledger hook |
-| `src/js/context.js` | The *Acting as* panel and the gateway's tag rules |
-| `src/js/connection.js` | Base URL, keys, the gateway badge, `TARGET_GATEWAY` |
-| `src/js/catalog.js` | Model suggestions from `GET /v1/models` |
-| `src/js/response.js` | The response pane: status, chips, media phases |
-| `src/js/media.js` | Artifact downloads, images, video jobs, speech |
-| `src/js/ledger.js` | The page's own record of every call it made |
-| `src/js/screens/observability.js` | Spend and calls by customer and project |
-| `src/js/screens/access.js` | Rollup tables; switching onto a minted grant key or user token |
-| `src/js/screens/conversation.js` | The chat, the tool loop, the presets |
-| `src/js/screens/route.js` | The routing decision in one line |
-| `src/js/tools.js` | The tools the page runs when a model calls them |
-| `src/js/stream.js` | Drawing the gateway's SSE streams as they arrive |
-| `src/js/fields.js` | Field declarations several tabs share |
-| `src/js/screens/classification.js` | Classification through structured output; compare engines |
-| `src/js/classification-cases.js` | The sample's cases, generated from its own definitions |
-| `src/js/screens/related.js` | Related & rank |
-| `src/js/generate.js` | The Generate-a-sample button |
-| `src/js/voice.js` | The voice catalogue, the microphone recorder, one transcription call |
-| `src/js/screens/transcription.js` | Speech to text from the microphone or a file |
-| `src/js/screens/speech.js` | The round trip; the speech-to-speech voice table |
-| `src/js/screens/speech-to-speech.js` | The live speech-to-speech session |
-| `src/js/pcm-worklet.js` | Microphone capture and resampling, on the audio thread |
-| `src/js/screens/openai.js` | OpenAI-compatible requests, both stream formats, the SDK snippet |
-| `src/js/screens/cache.js` | The response cache as tables |
-| `src/assets/` | The sample console's original pictures |
+| `src/App.tsx`, `src/main.tsx` | The shell: sidebar, top bar, workspace, dialogs; providers |
+| `src/endpoints/registry.ts` | Every endpoint's declaration, grouped by capability |
+| `src/endpoints/meta.ts` | Each endpoint's title, one-line summary, and route for the nav |
+| `src/endpoints/fields.ts` | Field declarations several endpoints share |
+| `src/components/app/` | Sidebar, top bar, command menu, dialogs, and shared building blocks (tables, stats, code blocks) |
+| `src/components/request/` | The generic form, its field controls, and the suggestion input |
+| `src/components/response/` | The response pane: status, chips, JSON, request, cURL |
+| `src/components/ui/` | shadcn/ui primitives, generated and owned here |
+| `src/stores/` | Connection, *Acting as*, forms, response, ledger, UI |
+| `src/lib/runner.ts` | Sending a declared endpoint and routing its answer |
+| `src/lib/http.ts` | Credentials, attribution headers, tags, SSE reading, the ledger hook, cURL |
+| `src/lib/stream.ts` | Drawing the gateway's SSE streams as they arrive |
+| `src/lib/media.ts` | Artifact downloads with progress, images, video jobs, speech |
+| `src/lib/catalog.ts` | Model suggestions from `GET /v1/models` |
+| `src/lib/voice.ts` | The voice catalogue, the microphone recorder, one transcription call |
+| `src/lib/realtime.ts` | The speech-to-speech socket, capture, and playback |
+| `src/lib/tools.ts` | The tools the console runs when a model calls them |
+| `src/screens/` | The multi-call screens and the richer response renderers |
+| `public/pcm-worklet.js` | Microphone capture and resampling, on the audio thread |
+| `public/assets/` | The sample console's original pictures |
 
 Adding an endpoint means adding an entry to `ENDPOINTS` in
-`src/js/endpoints.js`. Each entry declares its fields and the form is built
-from that declaration, so no form-handling code is written per endpoint.
+`src/endpoints/registry.ts` and its title and summary to `META` in
+`src/endpoints/meta.ts`. The registry test fails if either is missing.
+
+Adding a shadcn/ui component: `npx shadcn@latest add <name>`.

@@ -1,0 +1,111 @@
+// The left-hand pane: the request. A declared endpoint gets the generic form
+// and a Send button; a screen that is more than one request (a chat, a live
+// voice session, a comparison) draws itself.
+
+import { Suspense, useEffect, useState } from "react";
+import { Loader2, RotateCcw, Send, Sparkles } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Kbd } from "@/components/ui/kbd";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { EndpointForm } from "./EndpointForm";
+import { run } from "@/lib/runner";
+import { generate } from "@/lib/generate";
+import { useForms } from "@/stores/forms";
+import type { EndpointSpec } from "@/endpoints/types";
+
+export function RequestPane({ endpoint }: { endpoint: EndpointSpec }) {
+  const [busy, setBusy] = useState(false);
+  const [writing, setWriting] = useState(false);
+  const resetForm = useForms((s) => s.resetForm);
+  const Screen = endpoint.screen;
+
+  const send = async () => {
+    if (busy || Screen) return;
+    setBusy(true);
+    try {
+      await run(endpoint);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // ⌘↵ / Ctrl+↵ sends from anywhere on the page.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+        e.preventDefault();
+        void send();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="flex h-11 shrink-0 items-center gap-2 border-b px-4">
+        <span className="text-sm font-semibold">{Screen ? "Workspace" : "Request"}</span>
+        {!Screen && (
+          <div className="ml-auto flex items-center gap-1.5">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button variant="ghost" size="icon-sm" aria-label="Reset form" onClick={() => resetForm(endpoint.id)}>
+                  <RotateCcw />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Reset to the defaults</TooltipContent>
+            </Tooltip>
+            {endpoint.generate && (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={writing}
+                onClick={async () => {
+                  setWriting(true);
+                  try {
+                    await generate(endpoint.id, endpoint.generate!);
+                  } finally {
+                    setWriting(false);
+                  }
+                }}
+              >
+                {writing ? <Loader2 className="animate-spin" /> : <Sparkles />}
+                Sample {endpoint.generate.field}
+              </Button>
+            )}
+            <Button size="sm" onClick={send} disabled={busy}>
+              {busy ? <Loader2 className="animate-spin" /> : <Send />}
+              Send
+              <Kbd className="ml-1 bg-primary-foreground/15 text-primary-foreground">⌘↵</Kbd>
+            </Button>
+          </div>
+        )}
+      </div>
+      {/* A plain scroller rather than ScrollArea: a screen may fill the pane
+          (h-full), which Radix's viewport wrapper would not let it do. */}
+      <div className="min-h-0 flex-1 overflow-y-auto p-5 [scrollbar-gutter:stable] [scrollbar-width:thin]">
+        {Screen ? (
+          <Suspense fallback={<ScreenSkeleton />}>
+            <Screen endpoint={endpoint} />
+          </Suspense>
+        ) : (
+          <EndpointForm endpoint={endpoint} />
+        )}
+      </div>
+    </div>
+  );
+}
+
+function ScreenSkeleton() {
+  return (
+    <div className="space-y-4" aria-busy="true" aria-label="Loading">
+      <div className="grid grid-cols-2 gap-4">
+        <Skeleton className="h-14" />
+        <Skeleton className="h-14" />
+      </div>
+      <Skeleton className="h-64" />
+      <Skeleton className="h-20" />
+    </div>
+  );
+}
