@@ -1,11 +1,13 @@
-# ai-api-unified-http-webapp 1.4.0
+# ai-api-unified-http-webapp 1.5.0
 
 Browser console for
 [ai-api-unified-http](https://github.com/davecthomas/ai-api-unified-http). One
-tab per endpoint, every field editable, so the service can be exercised by
-hand without curl.
+tab per endpoint, grouped by capability, every field editable, so the service
+can be exercised by hand without curl. Brought up to date with gateway
+**1.45.1** (library 4.11.0); the page reads the version of whatever it is
+pointed at and flags an older one.
 
-Plain HTML and JavaScript with no build step and no framework. Styling comes
+Plain HTML and JavaScript modules with no build step and no framework. Styling comes
 from [Pico CSS](https://picocss.com) (MIT), vendored into `src/vendor/` rather
 than loaded from a CDN, so the page works offline and pulls nothing at
 runtime. `src/console.css` adds only what a classless framework has no opinion
@@ -101,24 +103,78 @@ editable in the page. `make open` does the same and opens a browser.
 
 ## What it exercises
 
-| Tab | Endpoint |
-|---|---|
-| `GET /healthz` | Liveness and versions — sent with **no** key, since the path is public |
-| `POST /v1/completions` | Buffered, or SSE streaming with the `stream` box |
-| `POST /v1/structured` | Schema-validated output; the schema is editable JSON |
-| `POST /v1/conversations/turn` | Multi-turn, with history kept in the page |
-| `POST /v1/embeddings` | One input per line |
-| `POST /v1/tokens/count` | Provider-side token count |
-| `POST /v1/batches` | Submit many prompts as one job, at batch pricing |
-| `GET /v1/batches/{id}` | Batch status and counts |
-| `GET /v1/batches/{id}/results` | Per-request results, once ended |
-| `POST /v1/batches/{id}/cancel` | Request cancellation |
-| `POST /v1/images` | Generate images, then download each with a progress bar |
-| `POST /v1/videos` | Start a video job, follow its progress, then download |
-| `GET /v1/artifacts/{id}` | Download an artifact, optionally interrupted and resumed |
-| `GET /v1/voices` | Voice catalogue with engine capabilities |
-| `POST /v1/speech` | Synthesize speech; plays inline with a download bar |
-| `GET /v1/models` | Model catalog with lifecycle and pricing |
+Tabs are grouped by capability. The selected tab is kept in the URL hash, so
+a reload lands where you were and `#conversation` links straight to it.
+
+| Group | Tab | Endpoint |
+|---|---|---|
+| Text | `POST /v1/completions` | Buffered, or SSE streaming; files and artifacts attached |
+| | `POST /v1/structured` | Schema-validated output; the schema is editable JSON |
+| | `POST /v1/conversations/turn` | Multi-turn with history kept in the page; buffered or streamed |
+| | `POST /v1/embeddings` | One input per line, optional `input_type` |
+| | `POST /v1/tokens/count` | Provider-side token count |
+| Batches | `POST /v1/batches` | Submit many prompts as one job, at batch pricing |
+| | `GET /v1/batches/{id}` | Batch status and counts |
+| | `GET /v1/batches/{id}/results` | Per-request results, once ended |
+| | `POST /v1/batches/{id}/cancel` | Request cancellation |
+| Images & video | `POST /v1/images` | Generate images, then download each with a progress bar |
+| | `POST /v1/videos` | Start a video job, follow its progress, then download |
+| | `GET /v1/artifacts/{id}` | Download an artifact, optionally interrupted and resumed |
+| Voice | `GET /v1/voices` | Voice catalogue with engine capabilities |
+| | `POST /v1/speech` | Synthesize speech; plays inline with a download bar |
+| Service | `GET /healthz` | Liveness and versions, sent with **no** key |
+| | `GET /readyz` | Readiness: startup finished, Redis reachable |
+| | `GET /v1/models` | Model catalog with lifecycle and pricing |
+
+**Every knob the gateway takes is on the form.** The ones most calls leave
+alone (`thinking`, `temperature`, `retry_policy`, `request_timeout_seconds`,
+`fallback`, `prompt_cache`, image quality, video resolution, speech emotion)
+sit under a collapsed *More options*, so a tab still opens on the fields that
+matter.
+
+**Model fields suggest from the gateway's own catalog.** Type an engine and the
+model field offers what `GET /v1/models` lists for it, with each model's price
+per million tokens and a *deprecated* mark where it applies. Retired models are
+left out. A model the library adds appears here the day the gateway pins that
+library, with no change to this page.
+
+**The status line says who answered and what it cost.** Chips under it name
+the engine and model that served the call, whether a fallback or the response
+cache did, the difficulty tier when routed, `usd_cost` and `usd_total`, tokens,
+cache writes, the thinking level, whether the engine applied the requested
+temperature, and the remaining rate-limit budget.
+
+### Acting as: tags and attribution
+
+Gateway 1.45 takes a `tags` object on every route that calls a model, and the
+library writes each tag onto every event the call logs, cost events included,
+as `tag_<name>`. The *Acting as* panel picks a customer and a project, and
+every model call carries them as `customer_id` and `project_name`, the same
+two tags the sample console uses:
+
+```json
+{"engine": "claude", "prompt": "...", "tags": {"customer_id": "cus_acme", "project_name": "support-bot"}}
+```
+
+The second is `project_name`, not `project`, because the gateway sets
+`project` itself and refuses it from a client. The panel checks every tag
+against the gateway's rules as you type (names, lengths, the reserved list)
+and says what would be refused, but still sends it, so the real 400
+`invalid_tags` can be seen.
+
+The same panel holds the older attribution headers (`X-Caller-Id`,
+`X-Session-Id`, `X-Workflow-Id`, `X-Team-Id`, `X-Project-Id`), which feed the
+gateway's cost rollups, and `X-Model-Profile`, sent only on the routes that
+take it. Everything in it persists in the browser's local storage.
+
+### The gateway badge
+
+The Connection section reads `/healthz` and `/readyz` whenever the base URL
+settles and shows the gateway and library versions and whether Redis is up.
+Without Redis, run grants, model profiles, user-token revocation, and cost
+rollups answer 503, and the badge says so before you send one. A gateway older
+than the one this console was checked against (`TARGET_GATEWAY` in
+`src/js/connection.js`) is flagged, since newer tabs may answer 404 or 422.
 
 **Streaming renders as it arrives**, chunk by chunk with a running count.
 Buffering the whole SSE body first would show a finished answer and prove
@@ -132,17 +188,16 @@ message in the position that turn happened, which is the contract the service
 expects. Send once, then ask "What is my favorite color?" to watch context
 carry across turns. The token is opaque and this page never looks inside it.
 
-**Completions can carry an image.** Pick a local file, which is sent base64
-and counts against the service's 1 MiB body limit — or paste an `artifact_id`
+**Completions can carry files.** Pick images, PDFs, or text files, which are
+sent base64 under the gateway's 28 MiB media limit, or paste an `artifact_id`
 from the images tab, which costs the body nothing because the bytes never
 leave the server. Generate an image, paste its id, and ask about it: that
 round trip is the demo.
 
-**The status line prices each call.** `$0.000205, 173 tokens` appears beside
-the HTTP status when the response carries cost. Cache writes are named
-separately when present, because they are the counterintuitive part: writing
-to a prompt cache bills above the input rate, and a caller warming a large
-cache pays mostly for that.
+**A streamed turn shows its keepalives.** Only Claude streams a conversation
+turn natively; other engines send the turn whole when it is done, with an SSE
+comment every 15 seconds meanwhile. The status line counts them, so a quiet
+stream reads as waiting rather than stuck.
 
 **Two progress bars, because progress means two different things.** While a
 video generates there are no bytes, so nothing can be measured: the service
@@ -204,9 +259,23 @@ rather than the thing standing in the way: it guards this clone only, and
 
 ## Development
 
-No install step, no toolchain. Edit `src/index.html` or `src/app.js` and
-reload.
+No install step, no toolchain. Edit a file under `src/` and reload. `make
+serve` runs `scripts/serve.py`, Python's static server with `Cache-Control:
+no-cache`, so a reload never mixes an old module with a new one.
 
-Adding an endpoint means adding an entry to `ENDPOINTS` in `src/app.js`. Each
-entry declares its fields and the form is built from that declaration, so no
-form-handling code is written per endpoint.
+| File | Holds |
+|---|---|
+| `src/app.js` | Navigation, the generic form, sending, streams, conversation history |
+| `src/js/endpoints.js` | Every endpoint's declaration, grouped by capability |
+| `src/js/form.js` | Builds a form from field declarations and reads it back |
+| `src/js/http.js` | Credential, attribution headers, tags, SSE reading, the ledger hook |
+| `src/js/context.js` | The *Acting as* panel and the gateway's tag rules |
+| `src/js/connection.js` | Base URL, keys, the gateway badge, `TARGET_GATEWAY` |
+| `src/js/catalog.js` | Model suggestions from `GET /v1/models` |
+| `src/js/response.js` | The response pane: status, chips, media phases |
+| `src/js/media.js` | Artifact downloads, images, video jobs, speech |
+| `src/js/ledger.js` | The page's own record of every call it made |
+
+Adding an endpoint means adding an entry to `ENDPOINTS` in
+`src/js/endpoints.js`. Each entry declares its fields and the form is built
+from that declaration, so no form-handling code is written per endpoint.

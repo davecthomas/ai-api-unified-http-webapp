@@ -59,7 +59,7 @@ serve:
 	@echo "  service:  $(API)"
 	@echo "  Ctrl-C stops."
 	@echo ""
-	@cd src && python3 -m http.server $(PORT)
+	@python3 scripts/serve.py $(PORT) src
 
 open:
 	@( sleep 1; open "$(URL)" 2>/dev/null || xdg-open "$(URL)" 2>/dev/null || true ) &
