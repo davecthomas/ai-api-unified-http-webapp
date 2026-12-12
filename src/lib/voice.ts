@@ -12,16 +12,19 @@ import { fetchArtifact } from "@/lib/media";
 const VOICES = { id: "voices", label: "GET /v1/voices", profile: true } as const;
 const TRANSCRIBE = { id: "transcriptions", label: "POST /v1/transcriptions", tags: true, profile: true } as const;
 
-// One request per base URL, shared by every field that asks.
-let catalogue: Promise<VoiceCatalogue | null> | null = null;
-let catalogueBase: string | null = null;
+// One request per base URL and speech model, shared by every field that asks.
+// Each model reports its own voices and capabilities (gateway 1.46.0).
+const catalogues = new Map<string, Promise<VoiceCatalogue | null>>();
 
-export function voices(): Promise<VoiceCatalogue | null> {
-  if (!catalogue || catalogueBase !== connection.base()) {
-    catalogueBase = connection.base();
-    catalogue = send(VOICES, { method: "GET", path: "/v1/voices" })
+export function voices(model = ""): Promise<VoiceCatalogue | null> {
+  const key = `${connection.base()}|${model}`;
+  let catalogue = catalogues.get(key);
+  if (!catalogue) {
+    const path = "/v1/voices" + (model ? `?model=${encodeURIComponent(model)}` : "");
+    catalogue = send(VOICES, { method: "GET", path })
       .then((r) => (r.ok ? (r.json() as Promise<VoiceCatalogue>) : null))
       .catch(() => null);
+    catalogues.set(key, catalogue);
   }
   return catalogue;
 }
@@ -34,8 +37,8 @@ const samples = new Map<string, Promise<string>>();
  * is synthesised once per gateway and kept for the session, and the call is
  * recorded like any other, so its cost shows in Observability.
  */
-export function previewVoice(voiceId: string, name: string): Promise<string> {
-  const key = `${connection.base()}|${voiceId}`;
+export function previewVoice(voiceId: string, name: string, model = ""): Promise<string> {
+  const key = `${connection.base()}|${model}|${voiceId}`;
   let clip = samples.get(key);
   if (!clip) {
     clip = (async () => {
@@ -44,6 +47,7 @@ export function previewVoice(voiceId: string, name: string): Promise<string> {
         text: `Hi, I'm ${name}. This is how I sound when I read your text aloud.`,
         voice_id: voiceId,
         audio_format: "mp3_24000",
+        ...(model ? { model } : {}),
       });
       const response = await send(SPEECH, { path: "/v1/speech", body });
       const payload = parseJson<Body>(await response.text());

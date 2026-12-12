@@ -4,7 +4,7 @@
 
 <h1 align="center">Sample Web App for ai-api-unified-http</h1>
 
-<p align="center"><code>ai-api-unified-http-webapp</code> 2.3.0</p>
+<p align="center"><code>ai-api-unified-http-webapp</code> 2.4.0</p>
 
 <p align="center">
   <strong>Web app sample showing use of the AI API Unified HTTP gateway.</strong><br>
@@ -14,9 +14,9 @@
 
 <p align="center">
   <a href="https://github.com/davecthomas/ai-api-unified-http-webapp/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/davecthomas/ai-api-unified-http-webapp/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <img alt="Version 2.3.0" src="https://img.shields.io/badge/version-2.3.0-6366f1">
-  <a href="https://github.com/davecthomas/ai-api-unified-http"><img alt="Checked against gateway 1.45.5" src="https://img.shields.io/badge/gateway-1.45.5-0ea5e9"></a>
-  <a href="https://pypi.org/project/ai-api-unified/"><img alt="ai-api-unified 4.12.1" src="https://img.shields.io/badge/ai--api--unified-4.12.1-3776ab?logo=python&logoColor=white"></a>
+  <img alt="Version 2.4.0" src="https://img.shields.io/badge/version-2.4.0-6366f1">
+  <a href="https://github.com/davecthomas/ai-api-unified-http"><img alt="Checked against gateway 1.46.0" src="https://img.shields.io/badge/gateway-1.46.0-0ea5e9"></a>
+  <a href="https://pypi.org/project/ai-api-unified/"><img alt="ai-api-unified 4.13.0" src="https://img.shields.io/badge/ai--api--unified-4.13.0-3776ab?logo=python&logoColor=white"></a>
   <a href="https://github.com/davecthomas/ai-api-unified-http-webapp/commits/main"><img alt="Last commit" src="https://img.shields.io/github/last-commit/davecthomas/ai-api-unified-http-webapp"></a>
   <br>
   <img alt="React 19" src="https://img.shields.io/badge/React-19-149eca?logo=react&logoColor=white">
@@ -29,7 +29,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/console-desktop.jpg" width="74%" alt="The app on a desktop in the dark theme. The header names the app and shows gateway 1.45.5. The sidebar has every section closed but Voice. The text-to-speech form has the Shimmer voice chosen, and the response shows an audio player and the JSON. The status bar along the bottom lists the versions.">
+  <img src="docs/console-desktop.jpg" width="74%" alt="The app on a desktop in the dark theme. The header names the app and shows gateway 1.46.0. The sidebar has every section closed but Voice. The text-to-speech form has the GPT-4o Mini TTS model and the Coral voice chosen, and the response shows an audio player and the JSON. The status bar along the bottom lists the versions.">
   &nbsp;
   <img src="docs/console-phone.png" width="22%" alt="The app on a phone in the light theme. The header shows the app name over two lines. The Request and Response switch is open on the response: status, audio player, and JSON. The status bar shows the versions.">
 </p>
@@ -47,7 +47,7 @@ browser counterpart of the terminal
 [sample app](https://github.com/davecthomas/sample-ai-api-unified): the same
 cases and screens, reached through the gateway instead of the library.
 
-Checked against gateway **1.45.5** (library 4.12.1). The console reads the
+Checked against gateway **1.46.0** (library 4.13.0). The console reads the
 version of whatever you point it at and flags an older one.
 
 Built with [React 19](https://react.dev), [TypeScript](https://www.typescriptlang.org)
@@ -95,14 +95,14 @@ become views behind a switch.
 
 | Layer | Repository | Version checked against | Role |
 |---|---|---|---|
-| Console | [ai-api-unified-http-webapp](https://github.com/davecthomas/ai-api-unified-http-webapp) | **2.3.0** (this repo) | Exercises every gateway endpoint by hand, in a browser. |
-| Service | [ai-api-unified-http](https://github.com/davecthomas/ai-api-unified-http) | **1.45.5** | Exposes the library over HTTP, with an OpenAPI spec and generated TypeScript clients. |
-| **Library** | **[ai-api-unified](https://github.com/davecthomas/ai-api-unified)** ([PyPI](https://pypi.org/project/ai-api-unified/)) | **4.12.1**, the version the gateway pins | **The product.** Everything above exists to show it working. |
+| Console | [ai-api-unified-http-webapp](https://github.com/davecthomas/ai-api-unified-http-webapp) | **2.4.0** (this repo) | Exercises every gateway endpoint by hand, in a browser. |
+| Service | [ai-api-unified-http](https://github.com/davecthomas/ai-api-unified-http) | **1.46.0** | Exposes the library over HTTP, with an OpenAPI spec and generated TypeScript clients. |
+| **Library** | **[ai-api-unified](https://github.com/davecthomas/ai-api-unified)** ([PyPI](https://pypi.org/project/ai-api-unified/)) | **4.13.0**, the version the gateway pins | **The product.** Everything above exists to show it working. |
 | Sample | [sample-ai-api-unified](https://github.com/davecthomas/sample-ai-api-unified) | **0.13.0** | A terminal app (Textual) that calls the library directly. This console follows its screens and cases. |
 
 The layers are separate repos so each versions on its own, and so the service
 stays a lean wrapper rather than absorbing a sample consumer. An older gateway
-still works: the gateway status in the header turns amber below 1.45.5, and where a
+still works: the gateway status in the header turns amber below 1.46.0, and where a
 route or method is missing the console says so (before 1.45.2, for one, a
 browser cannot send `PUT` or `DELETE`, so those tabs print the `curl` command).
 
@@ -196,6 +196,12 @@ know is a picker, labeled in words with its API name beside it in small type:
   play button that has the voice introduce itself (one short speech call,
   recorded like any other). Audio formats are cards that say what each trades:
   compressed, lossless, or uncompressed, and the sample rate.
+- **Speech models** are cards in words (High Definition TTS, Standard TTS,
+  GPT-4o Mini TTS) with the API name beside each. Each card marks the
+  default, emotion control, and the shutdown date the gateway announces. The
+  voices, formats, emotion and SSML options, and the speaking-rate range follow
+  the model picked. Where the engine takes the model from the voice (Azure),
+  the picker is left out.
 - **Models** are a searchable list from `GET /v1/models` for the engine
   beside it, priced per million tokens, with deprecated models marked by
   their shutdown date and retired ones left out. A model the library adds
@@ -216,7 +222,7 @@ know is a picker, labeled in words with its API name beside it in small type:
   prompt, tool definitions, routers, batch rows, model profiles, and a row of
   example prompts on every prompt box.
 - A control the deployment rules out says why. Where seeing the refusal is
-  the point, as with a speech emotion on an engine without emotion control,
+  the point, as with a speech emotion on a model without emotion control,
   the field stays open and warns instead.
 
 | Group | Screen | Endpoint |
@@ -236,7 +242,7 @@ know is a picker, labeled in words with its API name beside it in small type:
 | Images & video | `POST /v1/images` | Generate images, then download each with a progress bar |
 | | `POST /v1/videos` | Start a video job, follow its progress, then download |
 | | `GET /v1/artifacts/{id}` | Download an artifact, optionally interrupted and resumed |
-| Voice | `GET /v1/voices` | Voice catalogue with engine capabilities |
+| Voice | `GET /v1/voices` | Voice catalogue: the engine's models and what each supports |
 | | `POST /v1/speech` | Synthesize speech; plays inline; transcribe it back and score the match |
 | | `GET /v1/transcriptions/engines` | Engines that transcribe, and which this caller has keys for |
 | | `POST /v1/transcriptions` | Speech to text from the microphone or a file, falling back across engines |
@@ -427,7 +433,7 @@ something off a table, have none, and the screen says the key is the
 console's, not the sample's.
 
 The library's dedicated classifier engines (Gemini Decisions, OpenAI
-Decisions, Jev) report calibrated probabilities, but gateway 1.45.5 uses them
+Decisions, Jev) report calibrated probabilities, but gateway 1.46.0 uses them
 only inside routing and guardrails, with no route of their own, so these are
 hard answers from chat models and the tab says so. Pictures go to the model
 directly as media parts, where the sample describes them first because its
@@ -444,7 +450,7 @@ says so in a note when it is not five.
 
 *Compare two texts*, below it, embeds a pair in one call and shows their
 cosine similarity, the sample's similarity pair. The sample also embeds
-pictures; gateway 1.45.5's embeddings route takes text only.
+pictures; gateway 1.46.0's embeddings route takes text only.
 
 **Examples.** The structured tab has the sample's two examples, contact
 extraction and a trip plan, beside the default: one click fills the prompt
@@ -456,9 +462,11 @@ the sample's screens do. It is an ordinary tagged, priced call, and it shows
 in Observability.
 
 **Voice, both directions.** The speech tab offers the voices and audio formats
-from `GET /v1/voices` as cards, each voice with a sample to hear. The gateway
-does not yet let a request choose the speech model (HD or standard); the
-console will offer it when `GET /v1/voices` lists models. After a clip plays,
+from `GET /v1/voices` as cards, each voice with a sample to hear. A *Speech
+model* picker above them chooses the engine's model (gateway 1.46.0), and
+everything below it follows the choice. Emotion is open on GPT-4o Mini TTS
+and warns on the HD and standard models, which refuse it, and each voice
+sample speaks with the chosen model. After a clip plays,
 *Transcribe it back* sends it to `POST /v1/transcriptions` and scores how many
 of the words came back, the sample console's speech-to-text round trip. The transcription tab records
 from the microphone (the browser's own `audio/webm;codecs=opus`, or
@@ -591,6 +599,8 @@ static files. `2.1.0` turned typed fields into pickers. `2.2.0` made it work
 on phones and tablets, and gave it a name, an icon, and a home-screen
 manifest. `2.3.0` added the app header and the status bar with the versions,
 collapsible sections in the sidebar, and a close button on the phone drawer.
+`2.4.0` follows gateway 1.46.0: a speech request chooses its model, and the
+voice catalogue lists the engine's models.
 
 Bump **minor** when a screen or field is added, **patch** for fixes and copy
 changes, and **major** if the console stops working against a service version it

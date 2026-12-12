@@ -113,7 +113,11 @@ export function ResponsePanel({ switched = false }: { switched?: boolean }) {
               {r.previews.length > 0 && (
                 <div className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-3">
                   {r.previews.map((p) => (
-                    <figure key={p.id} className="overflow-hidden rounded-lg border bg-muted/30">
+                    // A clip takes the whole row, so its player and caption have room.
+                    <figure
+                      key={p.id}
+                      className={cn("overflow-hidden rounded-lg border bg-muted/30", p.mime.startsWith("audio/") && "col-span-full")}
+                    >
                       {p.mime.startsWith("video/") ? (
                         <video src={p.url} controls className="w-full" />
                       ) : p.mime.startsWith("audio/") ? (
@@ -122,7 +126,7 @@ export function ResponsePanel({ switched = false }: { switched?: boolean }) {
                         <img src={p.url} alt={p.caption} className="w-full" />
                       )}
                       <figcaption className="flex items-center justify-between gap-2 px-2 py-1.5 font-mono text-[11px] text-muted-foreground">
-                        <span className="truncate">{p.caption}</span>
+                        <span className="min-w-0 break-words">{p.caption}</span>
                         <a href={p.url} target="_blank" rel="noreferrer" className="shrink-0 hover:text-foreground" aria-label="Open">
                           <ArrowUpRight className="size-3.5" />
                         </a>

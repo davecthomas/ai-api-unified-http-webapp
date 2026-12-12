@@ -86,7 +86,14 @@ export async function renderSpeech(payload: Body, { started }: { started: number
   pane.preview(
     result.bytes,
     result.mime,
-    `${(payload.voice_id as string) || "default voice"} · ${kb(result.received)}${seconds ? ` · ${seconds.toFixed(1)}s` : ""}`,
+    [
+      (payload.voice_id as string) || "default voice",
+      payload.model as string | undefined,
+      kb(result.received),
+      seconds ? `${seconds.toFixed(1)}s` : "",
+    ]
+      .filter(Boolean)
+      .join(" · "),
   );
   pane.write("ok", `speech ready in ${Math.round(performance.now() - started)} ms`, pretty(payload));
   return { blob: result.bytes, mime: result.mime };

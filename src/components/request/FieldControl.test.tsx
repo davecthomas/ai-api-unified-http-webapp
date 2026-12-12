@@ -4,6 +4,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { EndpointForm } from "./EndpointForm";
 import { ENDPOINTS } from "@/endpoints/registry";
 import { readValues, useForms } from "@/stores/forms";
+import { useConnection } from "@/stores/connection";
 import type { EndpointSpec } from "@/endpoints/types";
 
 const endpoint = (id: string) => ENDPOINTS.find((e) => e.id === id) as EndpointSpec;
@@ -68,5 +69,95 @@ describe("pickers", () => {
     // Thinking sits under More options, collapsed; the open form shows it.
     fireEvent.click(screen.getByText("More options"));
     expect(screen.getAllByRole("radio", { name: "Default" }).some((el) => el.getAttribute("aria-checked") === "true")).toBe(true);
+  });
+});
+
+describe("speech model (gateway 1.46.0)", () => {
+  const caps = (emotion: boolean) => ({
+    supports_ssml: false,
+    supports_streaming: true,
+    supports_emotion_control: emotion,
+    min_speaking_rate: 0.25,
+    max_speaking_rate: emotion ? 4 : 1.5,
+  });
+  const models = [
+    { name: "tts-1-hd", display_name: "OpenAI High Definition TTS model", is_default: true, capabilities: caps(false) },
+    { name: "gpt-4o-mini-tts", display_name: "GPT-4o Mini TTS model", capabilities: caps(true) },
+  ];
+  const catalogue = (model: string, extra: object = {}) => ({
+    engine: "openai",
+    model,
+    models,
+    default_model: "tts-1-hd",
+    model_selectable: true,
+    default_voice_id: "alloy",
+    default_audio_format: "mp3_24000",
+    voices: [{ voice_id: "alloy", voice_name: "Alloy" }],
+    audio_formats: [{ key: "mp3_24000", description: "MP3", sample_rate_hz: 24000 }],
+    capabilities: caps(model === "gpt-4o-mini-tts"),
+    ...extra,
+  });
+
+  // Each model's catalogue is already loaded, as the gateway would answer it.
+  function renderSpeech(extra: object = {}) {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, enabled: false } } });
+    const base = useConnection.getState().baseUrl.trim().replace(/\/$/, "");
+    client.setQueryData(["voices", base, ""], catalogue("tts-1-hd", extra));
+    client.setQueryData(["voices", base, "tts-1-hd"], catalogue("tts-1-hd", extra));
+    client.setQueryData(["voices", base, "gpt-4o-mini-tts"], catalogue("gpt-4o-mini-tts", extra));
+    return render(
+      <QueryClientProvider client={client}>
+        <TooltipProvider>
+          <EndpointForm endpoint={endpoint("speech")} />
+        </TooltipProvider>
+      </QueryClientProvider>,
+    );
+  }
+
+  it("offers the engine's models by name, and sends the one picked", () => {
+    renderSpeech();
+    expect(screen.getByRole("radio", { name: /Default.*High Definition TTS/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: /GPT-4o Mini TTS/ }));
+    expect(readValues(endpoint("speech")).model).toBe("gpt-4o-mini-tts");
+  });
+
+  it("warns about an emotion for a model without emotion control, and not for one with it", () => {
+    renderSpeech();
+    fireEvent.click(screen.getByRole("radio", { name: /^High Definition TTS/ }));
+    expect(screen.getByText(/The tts-1-hd model \(openai\) reports no emotion control/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: /GPT-4o Mini TTS/ }));
+    expect(screen.queryByText(/reports no emotion control/)).not.toBeInTheDocument();
+  });
+
+  it("narrows the speaking rate to what the chosen model accepts", () => {
+    renderSpeech();
+    fireEvent.click(screen.getByRole("radio", { name: /^High Definition TTS/ }));
+    expect(screen.getByRole("slider")).toHaveAttribute("aria-valuemax", "1.5");
+    fireEvent.click(screen.getByRole("radio", { name: /GPT-4o Mini TTS/ }));
+    expect(screen.getByRole("slider")).toHaveAttribute("aria-valuemax", "4");
+  });
+
+  it("leaves the model out where the engine takes it from the voice", () => {
+    useForms.setState({ forms: { speech: { model: "tts-1-hd" } } });
+    renderSpeech({ model_selectable: false });
+    expect(screen.queryByText("Speech model")).not.toBeInTheDocument();
+    // A model held from another gateway is cleared, so it is not sent and refused.
+    expect(readValues(endpoint("speech")).model).toBeFalsy();
+  });
+});
+
+describe("speech model on an older gateway", () => {
+  it("is left out when the catalogue offers no models", () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, enabled: false } } });
+    const base = useConnection.getState().baseUrl.trim().replace(/\/$/, "");
+    client.setQueryData(["voices", base, ""], { engine: "openai", voices: [], audio_formats: [], capabilities: {} });
+    render(
+      <QueryClientProvider client={client}>
+        <TooltipProvider>
+          <EndpointForm endpoint={endpoint("speech")} />
+        </TooltipProvider>
+      </QueryClientProvider>,
+    );
+    expect(screen.queryByText("Speech model")).not.toBeInTheDocument();
   });
 });

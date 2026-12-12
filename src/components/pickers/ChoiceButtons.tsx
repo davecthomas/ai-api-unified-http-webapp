@@ -55,8 +55,17 @@ export function Segmented({ id, value, onChange, choices, noneLabel, disabled }:
 }
 
 export function ChoiceCards({ id, value, onChange, choices, noneLabel, disabled }: Props) {
+  // Name what "Default" means when the catalogue marks a default choice.
+  const fallback = choices.find((c) => c.badges?.includes("default"));
   const all: Choice[] = noneLabel
-    ? [{ value: "", label: noneLabel, description: "Not sent: the deployment decides" }, ...choices]
+    ? [
+        {
+          value: "",
+          label: noneLabel,
+          description: fallback ? `Not sent: the deployment's default, ${fallback.label}` : "Not sent: the deployment decides",
+        },
+        ...choices,
+      ]
     : choices;
   return (
     <div id={id} role="radiogroup" className="grid gap-2 @md:grid-cols-2 @3xl:grid-cols-3">
@@ -71,13 +80,14 @@ export function ChoiceCards({ id, value, onChange, choices, noneLabel, disabled 
               disabled={disabled || Boolean(c.disabled)}
               onClick={() => onChange(c.value, c)}
               className={cn(
-                "relative flex h-full w-full flex-col items-start gap-1 rounded-lg border border-input bg-card/40 p-3 text-left transition-colors outline-none",
+                "relative flex h-full w-full min-w-0 flex-col items-start gap-1 rounded-lg border border-input bg-card/40 p-3 text-left transition-colors outline-none",
                 "hover:border-primary/40 hover:bg-accent/40 focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50",
                 on && "border-primary bg-primary/5 ring-1 ring-primary/40",
               )}
             >
-              <span className="flex w-full items-center gap-2 pr-5">
+              <span className="flex w-full flex-wrap items-center gap-x-2 gap-y-1 pr-5">
                 <span className={cn("text-sm font-medium", !c.value && "text-muted-foreground")}>{c.label}</span>
+                {c.code && <code className="text-[11px] text-muted-foreground">{c.code}</code>}
                 <Badges badges={c.badges} />
               </span>
               {c.description && <span className="text-xs leading-snug text-muted-foreground">{c.description}</span>}

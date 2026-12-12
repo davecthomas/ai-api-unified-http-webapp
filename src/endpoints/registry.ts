@@ -48,7 +48,7 @@ import { costTable, offerGrantKey, offerUserToken } from "@/screens/access";
 import { routeResult } from "@/screens/route";
 import * as openai from "@/screens/openai";
 import { cacheTables } from "@/screens/cache";
-import { offerRoundTrip, speechCapabilities } from "@/screens/speech";
+import { offerRoundTrip, speechCapabilities, voiceCatalogue } from "@/screens/speech";
 
 // The multi-call screens load when first opened, so the first paint carries
 // only the shell and the generic form. The request pane shows a skeleton
@@ -596,8 +596,14 @@ export const ENDPOINTS: EndpointSpec[] = [
     label: "GET /v1/voices",
     method: "GET",
     profile: true,
-    path: (v) => "/v1/voices" + (v.locale ? `?locale=${encodeURIComponent(String(v.locale ?? ""))}` : ""),
+    path: (v) => {
+      const query = new URLSearchParams();
+      if (v.model) query.set("model", String(v.model));
+      if (v.locale) query.set("locale", String(v.locale));
+      return "/v1/voices" + (query.size ? `?${query}` : "");
+    },
     fields: [
+      shared.speechModel({ pathOnly: true, hint: "Each model reports its own voices and capabilities" }),
       {
         name: "locale",
         type: "text",
@@ -609,10 +615,11 @@ export const ENDPOINTS: EndpointSpec[] = [
         source: "locales",
       },
     ],
+    after: voiceCatalogue,
     note:
-      "Read capabilities before building a speech request: engines disagree " +
-      "on streaming, emotion control, and SSML, and the ones that lack a " +
-      "feature refuse it rather than ignoring it.",
+      "Read capabilities before building a speech request: engines and their " +
+      "models disagree on streaming, emotion control, and SSML, and the ones " +
+      "that lack a feature refuse it rather than ignoring it.",
   },
   {
     id: "speech",
@@ -650,6 +657,7 @@ export const ENDPOINTS: EndpointSpec[] = [
           { label: "Tongue twister", value: "She sells seashells by the seashore, and the shells she sells are surely seashells." },
         ],
       },
+      shared.speechModel({ hint: "Which of the engine's models speaks. The voices, formats, and options below follow it." }),
       { name: "voice_id", label: "Voice", type: "text", value: "", optional: true, source: "voices", display: "voices" },
       {
         name: "audio_format",
@@ -666,8 +674,9 @@ export const ENDPOINTS: EndpointSpec[] = [
         value: "1.0",
         optional: true,
         range: { min: 0.25, max: 4, step: 0.05, unit: "×" },
+        rangeFrom: { min: "min_speaking_rate", max: "max_speaking_rate" },
         placeholder: "1",
-        hint: "1× is the voice's natural pace",
+        hint: "1× is the voice's natural pace; the range is what the chosen model accepts",
       },
       {
         name: "emotion_prompt",
@@ -681,7 +690,7 @@ export const ENDPOINTS: EndpointSpec[] = [
           source: "voice-capabilities",
           flag: "supports_emotion_control",
           reason:
-            "This deployment's voice engine ({engine}) reports no emotion control, so the gateway refuses an emotion with 400. Leave it empty to synthesise, or type one to see the refusal.",
+            "The {model} model ({engine}) reports no emotion control, so the gateway refuses an emotion with 400. Choose a model marked “emotion”, leave this empty, or type one to see the refusal.",
           warn: true,
         },
       },
@@ -695,7 +704,7 @@ export const ENDPOINTS: EndpointSpec[] = [
         gate: {
           source: "voice-capabilities",
           flag: "supports_ssml",
-          reason: "{engine} speech does not read SSML; the gateway would refuse it with 400.",
+          reason: "The {model} model ({engine}) does not read SSML; the gateway would refuse it with 400.",
         },
       },
     ],

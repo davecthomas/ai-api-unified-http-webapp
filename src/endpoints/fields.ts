@@ -22,6 +22,27 @@ export const ENGINES = [
 export const EMBED_ENGINES = ["google-gemini", "openai", "voyage"];
 
 export const shared = {
+  /**
+   * The speech model, from the voice catalogue (gateway 1.46.0). Left out
+   * where the engine takes the model from the voice (Azure), which refuses
+   * the field with 400.
+   */
+  speechModel: (extra: Partial<FieldSpec> = {}): FieldSpec => ({
+    name: "model",
+    label: "Speech model",
+    type: "text",
+    value: "",
+    optional: true,
+    source: "voice-models",
+    display: "cards",
+    gate: {
+      source: "voice-catalogue",
+      flag: "model_selectable",
+      hide: true,
+      reason: "{engine} takes the model from the voice, so there is no model to choose.",
+    },
+    ...extra,
+  }),
   engine: (value = "claude"): FieldSpec => ({ name: "engine", type: "engine", options: ENGINES, value, hint: "auto routes by difficulty" }),
   model: (value = "claude-haiku-5-5"): FieldSpec => ({
     name: "model",
