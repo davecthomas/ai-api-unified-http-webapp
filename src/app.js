@@ -17,9 +17,7 @@
 //     the whole SSE body first would display a finished answer and prove
 //     nothing about streaming.
 //   - The conversation tab keeps history in the page, because the service is
-//     stateless. It stores the returned conversation_token as the content of
-//     an assistant message positioned where that turn happened, which is the
-//     contract the service expects.
+//     stateless (js/screens/conversation.js).
 
 import { h, pretty, parseJson } from "./js/dom.js";
 import * as connection from "./js/connection.js";
@@ -28,10 +26,11 @@ import * as form from "./js/form.js";
 import * as http from "./js/http.js";
 import * as pane from "./js/response.js";
 import * as media from "./js/media.js";
+import * as stream from "./js/stream.js";
 import { GROUPS, ENDPOINTS } from "./js/endpoints.js";
 
 // Keep in sync with the README title.
-const VERSION = "1.6.0";
+const VERSION = "1.7.0";
 
 document.title = `ai-api-unified-http console ${VERSION}`;
 document.getElementById("version").textContent = VERSION;
@@ -44,7 +43,6 @@ const els = {
 
 const byId = new Map(ENDPOINTS.map((e) => [e.id, e]));
 let active = byId.get(location.hash.slice(1)) || byId.get("completions");
-let history = []; // conversation tab only
 
 // --- Navigation --------------------------------------------------------------
 //
@@ -120,41 +118,12 @@ function renderForm(options = {}) {
   send.onclick = () => run(send);
   const actions = h("div", { class: "actions" }, send);
 
-  if (active.conversation) {
-    actions.append(
-      h("button", {
-        type: "button",
-        class: "secondary",
-        text: `Reset history (${history.length} messages)`,
-        onclick: () => {
-          history = [];
-          renderForm();
-          pane.write("muted", "Conversation history cleared.", "");
-        },
-      }),
-    );
-  }
   els.form.append(actions);
 }
 
 // --- Request -----------------------------------------------------------------
 
 function buildBody(endpoint, values) {
-  if (endpoint.conversation) {
-    // The service holds no state, so the full history travels every turn.
-    // The previous turn's token sits where that turn happened, which is why
-    // this page tracks position instead of letting the service append.
-    const messages = [...history];
-    if (values.message) messages.push({ role: "user", content: values.message });
-    const body = { messages };
-    for (const [key, value] of Object.entries(values)) {
-      if (key === "message" || value === null || value === undefined) continue;
-      body[key] = value;
-    }
-    if (body.prompt_cache) body.prompt_cache = { retention: body.prompt_cache };
-    return body;
-  }
-
   const fields = endpoint.fields || [];
   const json = new Set(fields.filter((f) => f.type === "json").map((f) => f.name));
   // Some fields only address the resource (a batch id, the engine holding
@@ -189,7 +158,7 @@ async function run(button) {
   button.disabled = true;
   const started = performance.now();
   pane.reset();
-  pane.write("muted", `${endpoint.method} ${path} …`, body ? `request body:\n${pretty(redact(body))}` : "");
+  pane.write("muted", `${endpoint.method} ${path} …`, body ? `request body:\n${pretty(http.redact(body))}` : "");
   const sentTags = body && (body.tags || body.metadata) ? (body.tags || body.metadata) : null;
 
   // The artifact route answers with bytes, so it goes straight to the
@@ -211,10 +180,9 @@ async function run(button) {
     const streaming = (response.headers.get("content-type") || "").includes("text/event-stream");
 
     if (streaming && response.ok) {
-      const done = await renderStream(endpoint, response, started);
+      const done = await stream.render(response, started);
       const ms = Math.round(performance.now() - started);
       http.record(endpoint, { path, status: response.status, body: done, ms, tags: sentTags, stream: true });
-      if (endpoint.conversation && done && !done.error) rememberTurn(values, done);
       return;
     }
 
@@ -241,7 +209,6 @@ async function run(button) {
       pretty(text) + pane.explain(response.status, text),
     );
     pane.chips(parsed, headers);
-    if (endpoint.conversation && response.ok) rememberTurn(values, parsed);
     if (endpoint.after && response.ok) endpoint.after(parsed, { values });
   } catch (error) {
     // Gateway 1.45.1 admits GET and POST across origins, not PUT or DELETE,
@@ -261,87 +228,6 @@ async function run(button) {
   } finally {
     button.disabled = false;
   }
-}
-
-// Base64 bodies are huge and unreadable; show their size instead.
-function redact(body) {
-  return JSON.parse(
-    JSON.stringify(body, (key, value) =>
-      (key === "data" || key === "audio_base64") && typeof value === "string" && value.length > 200
-        ? `<${Math.round((value.length * 3) / 4 / 1024)} kB base64>`
-        : value,
-    ),
-  );
-}
-
-// --- Streams -----------------------------------------------------------------
-//
-// Completions send `chunk` events with text and finish with `done`, which
-// names the model that answered and its cost. A streamed conversation turn
-// sends `chunk` events (text, or thinking with include_thinking) and finishes
-// with `done` carrying the whole turn a buffered call would return. Either can
-// end with an `error` event instead: the 200 status line was already sent when
-// the stream broke, so the failure arrives in-band and is still a failure.
-
-async function renderStream(endpoint, response, started) {
-  let text = "";
-  let thinking = "";
-  let chunks = 0;
-  let keepalives = 0;
-  let done = null;
-
-  pane.status("ok", "stream open…");
-  pane.out("");
-
-  const show = () => {
-    pane.out((thinking ? `[thinking]\n${thinking}\n\n[answer]\n` : "") + text);
-  };
-
-  for await (const { event, data } of http.events(response)) {
-    const ms = Math.round(performance.now() - started);
-    if (event === "comment") {
-      keepalives += 1;
-      pane.status("ok", `waiting… ${keepalives} keepalive(s), ${ms} ms — this engine sends the turn in one piece`);
-    } else if (event === "chunk") {
-      chunks += 1;
-      if (data.thinking) thinking += data.thinking;
-      if (data.text) text += data.text;
-      pane.status("ok", `streaming… ${chunks} chunks, ${ms} ms`);
-      show();
-    } else if (event === "done") {
-      done = data;
-      pane.status("ok", `stream complete → ${data.chunks ?? chunks} chunks, ${ms} ms`);
-      pane.chips(data);
-      if (endpoint.conversation) {
-        pane.out(
-          (data.thinking_text ? `[thinking]\n${data.thinking_text}\n\n[answer]\n` : "") +
-            (data.text || text) +
-            `\n\n--- done event ---\n${pretty(data)}`,
-        );
-      }
-    } else if (event === "error") {
-      done = data;
-      pane.status("err", `stream failed after ${data.chunks_delivered ?? chunks} chunks`);
-      pane.out(`${text}\n\n--- ${data.error} ---\n${data.detail || ""}`);
-    }
-  }
-  return done;
-}
-
-// --- Conversation ------------------------------------------------------------
-
-function rememberTurn(values, turn) {
-  if (values.message) history.push({ role: "user", content: values.message });
-  if (turn.conversation_token) {
-    // Stored as the assistant turn's content, in the position it happened.
-    // The token is opaque; this page never looks inside it.
-    history.push({ role: "assistant", content: turn.conversation_token });
-  }
-  renderForm();
-  // Clear only the message, so the next turn starts on an empty box while
-  // the engine, model, and system prompt stay as chosen.
-  form.setValue("message", "");
-  document.getElementById("f_message")?.focus();
 }
 
 // --- Boot --------------------------------------------------------------------

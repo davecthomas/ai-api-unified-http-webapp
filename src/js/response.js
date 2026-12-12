@@ -59,7 +59,7 @@ export function reset() {
 // the body: a transcript, a ranking, a comparison table.
 export function extra(...nodes) {
   els.extra.hidden = false;
-  els.extra.replaceChildren(...nodes);
+  els.extra.replaceChildren(...nodes.flat().filter((n) => n !== null && n !== undefined && n !== false));
   return els.extra;
 }
 

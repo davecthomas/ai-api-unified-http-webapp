@@ -415,3 +415,95 @@ pre.cmd {
 #extra .actions {
   margin-top: 0.75rem;
 }
+
+/* --- Conversation transcript ------------------------------------------------
+   The page's history drawn as a chat. Tool calls and results are shown in the
+   flow, because the loop between them is what the tool-use demo exists to
+   show. */
+
+.chat {
+  max-height: 28rem;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.9rem;
+  margin-bottom: 1.25rem;
+  border: 1px solid var(--pico-form-element-border-color);
+  border-radius: var(--console-radius);
+  background: var(--pico-card-sectioning-background-color);
+}
+
+.msg {
+  max-width: 85%;
+  padding: 0.55rem 0.8rem;
+  border-radius: 0.8rem;
+  font-size: 0.92rem;
+  border: 1px solid var(--pico-form-element-border-color);
+  background: var(--pico-background-color);
+}
+
+.msg .who {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--pico-muted-color);
+  margin-bottom: 0.2rem;
+}
+
+.msg .body {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.msg .meta {
+  font-family: var(--console-mono);
+  font-size: 0.72rem;
+  color: var(--pico-muted-color);
+  margin-top: 0.3rem;
+}
+
+.msg.user {
+  align-self: flex-end;
+  border-color: var(--pico-primary);
+}
+
+.msg.assistant {
+  align-self: flex-start;
+}
+
+.msg.tool {
+  align-self: flex-start;
+  max-width: 95%;
+  border-style: dashed;
+}
+
+.msg.tool code.body {
+  display: block;
+  font-size: 0.78rem;
+  background: none;
+  padding: 0;
+}
+
+.msg.tool-error {
+  border-color: #b45309;
+}
+
+.msg.note-msg {
+  align-self: center;
+  border: 0;
+  background: none;
+  color: var(--pico-muted-color);
+  font-size: 0.85rem;
+}
+
+.msg details.thinking summary {
+  font-size: 0.78rem;
+  color: var(--pico-muted-color);
+}
+
+.msg details.thinking div {
+  font-size: 0.82rem;
+  color: var(--pico-muted-color);
+  white-space: pre-wrap;
+}
