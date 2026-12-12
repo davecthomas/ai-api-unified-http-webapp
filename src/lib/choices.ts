@@ -46,12 +46,27 @@ export interface AudioFormat {
   sample_rate_hz?: number;
 }
 
+export interface VoiceModel {
+  name: string;
+  display_name?: string;
+  description?: string;
+  is_default?: boolean;
+  capabilities?: Record<string, boolean | number>;
+}
+
 export interface VoiceCatalogue {
   engine?: string;
+  /** The model this catalogue describes (gateway 1.46.0 and later). */
+  model?: string;
+  models?: VoiceModel[];
+  default_model?: string;
+  /** False where the engine takes the model from the voice and refuses a model field. */
+  model_selectable?: boolean;
   default_voice_id?: string;
   default_audio_format?: string;
   voices: VoiceEntry[];
   audio_formats: AudioFormat[];
+  /** What `model` supports. */
   capabilities?: Record<string, boolean | number>;
 }
 
@@ -87,6 +102,34 @@ export function voiceChoices(catalogue: VoiceCatalogue | null): Choice[] {
       badges: isDefault ? ["default"] : [],
       group: localeName(v.locale),
       meta: { locale: v.locale ?? "", gender: v.gender ?? "", accent: v.accent ?? "" },
+    };
+  });
+}
+
+/**
+ * Speech models as a listener would choose them: the friendly name, what it
+ * is for, and marks for the default, emotion control, SSML, and a shutdown
+ * date the gateway's description announces.
+ */
+export function voiceModelChoices(catalogue: VoiceCatalogue | null): Choice[] {
+  if (!catalogue?.models?.length || catalogue.model_selectable === false) return [];
+  return catalogue.models.map((m) => {
+    let description = m.description ?? "";
+    const retires = description.match(/shuts? (?:it )?down on (\d{4}-\d{2}-\d{2})/)?.[1];
+    if (retires) description = description.replace(/^Deprecated:[^.]*\.\s*/, "");
+    const caps = m.capabilities ?? {};
+    const name = (m.display_name || m.name).replace(/^(OpenAI|Azure|Google|AWS|Amazon)\s+/, "").replace(/\s+model$/i, "");
+    return {
+      value: m.name,
+      label: name,
+      code: name.toLowerCase() === m.name.toLowerCase() ? undefined : m.name,
+      description: description || undefined,
+      badges: [
+        m.is_default || m.name === catalogue.default_model ? "default" : "",
+        caps.supports_emotion_control ? "emotion" : "",
+        caps.supports_ssml ? "SSML" : "",
+        retires ? `retires ${retires}` : "",
+      ].filter(Boolean),
     };
   });
 }

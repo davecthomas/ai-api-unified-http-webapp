@@ -26,9 +26,11 @@ interface Props {
   preview?: boolean;
   /** What happens with no voice chosen, when the catalogue marks no default. */
   defaultLabel?: string;
+  /** The speech model the previews speak with; "" for the deployment's default. */
+  model?: string;
 }
 
-function useSampler() {
+function useSampler(model: string) {
   const audio = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState<string | null>(null);
   const [loading, setLoading] = useState<string | null>(null);
@@ -42,7 +44,7 @@ function useSampler() {
     stop();
     setLoading(voice.value);
     try {
-      const url = await previewVoice(voice.value, voice.label);
+      const url = await previewVoice(voice.value, voice.label, model);
       const el = new Audio(url);
       audio.current = el;
       el.onended = () => setPlaying(null);
@@ -58,11 +60,11 @@ function useSampler() {
   return { play, playing, loading };
 }
 
-export function VoicePicker({ id, value, onChange, choices, loading, preview = true, defaultLabel }: Props) {
+export function VoicePicker({ id, value, onChange, choices, loading, preview = true, defaultLabel, model = "" }: Props) {
   const [query, setQuery] = useState("");
   const [gender, setGender] = useState("");
   const [locale, setLocale] = useState("");
-  const sampler = useSampler();
+  const sampler = useSampler(model);
 
   const genders = useMemo(() => [...new Set(choices.map((c) => c.meta?.gender).filter(Boolean))] as string[], [choices]);
   const locales = useMemo(() => [...new Set(choices.map((c) => c.group).filter(Boolean))] as string[], [choices]);

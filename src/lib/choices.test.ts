@@ -1,4 +1,13 @@
-import { engineChoices, formatChoices, localeChoices, modelChoices, recentChoices, voiceChoices, type VoiceCatalogue } from "./choices";
+import {
+  engineChoices,
+  formatChoices,
+  localeChoices,
+  modelChoices,
+  recentChoices,
+  voiceChoices,
+  voiceModelChoices,
+  type VoiceCatalogue,
+} from "./choices";
 import { humanize } from "./format";
 
 const catalogue: VoiceCatalogue = {
@@ -37,6 +46,48 @@ describe("voiceChoices", () => {
     expect(amy).toMatchObject({ label: "Amy", description: "Female" });
   });
   it("is empty without a catalogue", () => expect(voiceChoices(null)).toEqual([]));
+});
+
+describe("voiceModelChoices", () => {
+  const withModels: VoiceCatalogue = {
+    ...catalogue,
+    model: "tts-1-hd",
+    default_model: "tts-1-hd",
+    model_selectable: true,
+    models: [
+      {
+        name: "tts-1-hd",
+        display_name: "OpenAI High Definition TTS model",
+        description: "Deprecated: OpenAI shuts it down on 2027-01-06. Highest quality; twice the price of tts-1.",
+        is_default: true,
+        capabilities: { supports_emotion_control: false, supports_ssml: false },
+      },
+      {
+        name: "gpt-4o-mini-tts",
+        display_name: "GPT-4o Mini TTS model",
+        description: "Follows delivery instructions.",
+        capabilities: { supports_emotion_control: true, supports_ssml: false },
+      },
+    ],
+  };
+
+  it("names each model in words, keeps the API name beside it, and marks what sets it apart", () => {
+    const [hd, mini] = voiceModelChoices(withModels);
+    expect(hd).toMatchObject({
+      value: "tts-1-hd",
+      label: "High Definition TTS",
+      code: "tts-1-hd",
+      description: "Highest quality; twice the price of tts-1.",
+      badges: ["default", "retires 2027-01-06"],
+    });
+    expect(mini).toMatchObject({ label: "GPT-4o Mini TTS", description: "Follows delivery instructions.", badges: ["emotion"] });
+  });
+
+  it("offers nothing where the engine takes the model from the voice", () => {
+    expect(voiceModelChoices({ ...withModels, model_selectable: false })).toEqual([]);
+  });
+
+  it("offers nothing from a gateway older than 1.46.0", () => expect(voiceModelChoices(catalogue)).toEqual([]));
 });
 
 describe("formatChoices", () => {

@@ -3,7 +3,7 @@
 // models), and starting points for the long fields nobody should have to
 // write from a blank box (schemas, tools, routers, prompts).
 //
-// The model and size lists follow the library the gateway pins (4.12.1);
+// The model and size lists follow the library the gateway pins (4.13.0);
 // a picker built from one still takes a typed value it does not list.
 
 import type { Choice, Option, Template } from "./types";

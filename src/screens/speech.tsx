@@ -1,5 +1,6 @@
-// Speech extras: the round trip after a synthesis, and the speech-to-speech
-// capabilities drawn as a voice table.
+// Speech extras: the round trip after a synthesis, the voice catalogue's
+// models and capabilities, and the speech-to-speech capabilities drawn as a
+// voice table.
 
 import { useState } from "react";
 import { Check, Loader2, RefreshCcw, X } from "lucide-react";
@@ -8,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { DataTable } from "@/components/app/DataTable";
 import { Note, Section } from "@/components/app/Section";
 import { transcribe, wordMatch } from "@/lib/voice";
+import { voiceModelChoices, type VoiceCatalogue } from "@/lib/choices";
 import type { Body, Values } from "@/endpoints/types";
 
 // Synthesize, then transcribe the clip back and compare: two engines, two
@@ -92,28 +94,90 @@ interface Voice {
   other_locales?: string[];
 }
 
+/** The capability flags as badges, struck through where the model lacks one. */
+function CapabilityBadges({ caps }: { caps: Record<string, unknown> }) {
+  const flags = Object.entries(caps).filter(([, v]) => typeof v === "boolean") as [string, boolean][];
+  if (!flags.length) return null;
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {flags.map(([k, v]) => (
+        <Badge
+          key={k}
+          variant={v ? "secondary" : "outline"}
+          className={v ? "" : "text-muted-foreground line-through decoration-muted-foreground/50"}
+        >
+          {k.replace(/^supports_/, "").replace(/_/g, " ")}
+        </Badge>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * GET /v1/voices drawn for reading: what the described model supports, and
+ * every model the engine offers with what sets each apart.
+ */
+export function voiceCatalogue(body: Body) {
+  const catalogue = body as unknown as VoiceCatalogue;
+  if (!Array.isArray(catalogue.voices)) return null;
+  const caps = catalogue.capabilities ?? {};
+  const rate =
+    typeof caps.min_speaking_rate === "number" && typeof caps.max_speaking_rate === "number"
+      ? ` · speaking rate ${caps.min_speaking_rate}×–${caps.max_speaking_rate}×`
+      : "";
+  const models = voiceModelChoices(catalogue);
+  return (
+    <>
+      <Section
+        title={[catalogue.engine, catalogue.model].filter(Boolean).join(" · ") || "Voices"}
+        description={`${catalogue.voices.length} voices · default ${catalogue.default_voice_id ?? "none"}, ${catalogue.default_audio_format ?? "any format"}${rate}`}
+      >
+        <CapabilityBadges caps={caps} />
+      </Section>
+      {models.length > 0 && (
+        <Section title="Models" description="Send one as model on POST /v1/speech. Each reports its own voices and capabilities.">
+          <DataTable
+            columns={[
+              {
+                label: "model",
+                value: (m: (typeof models)[number]) => (
+                  <span className="flex flex-col gap-1">
+                    <span className="font-medium">{m.label}</span>
+                    <code className="text-[11px] text-muted-foreground">{m.value}</code>
+                    {(m.badges ?? []).length > 0 && (
+                      <span className="flex flex-wrap gap-1">
+                        {(m.badges ?? []).map((b) => (
+                          <Badge key={b} variant="outline" className="text-[10px]">
+                            {b}
+                          </Badge>
+                        ))}
+                      </span>
+                    )}
+                  </span>
+                ),
+              },
+              { label: "about", value: (m) => <span className="whitespace-normal text-muted-foreground">{m.description}</span> },
+            ]}
+            rows={models}
+          />
+        </Section>
+      )}
+      {catalogue.model_selectable === false && (
+        <Note>{catalogue.engine} takes the model from the voice: each voice belongs to one model, and a model field is refused.</Note>
+      )}
+    </>
+  );
+}
+
 export function speechCapabilities(body: Body) {
   const voices = body.voices as Voice[] | undefined;
   if (!voices) return null;
-  const features = Object.entries(body).filter(([, v]) => typeof v === "boolean") as [string, boolean][];
   return (
     <Section
       title={`${body.engine} · ${body.model}`}
       description={`${voices.length} voices · input ${(body.input_sample_rates as number[]).join("/")} Hz, output ${(body.output_sample_rates as number[]).join("/")} Hz · context ${Number(body.context_window_length).toLocaleString()} tokens`}
     >
-      {features.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {features.map(([k, v]) => (
-            <Badge
-              key={k}
-              variant={v ? "secondary" : "outline"}
-              className={v ? "" : "text-muted-foreground line-through decoration-muted-foreground/50"}
-            >
-              {k.replace(/^supports_/, "").replace(/_/g, " ")}
-            </Badge>
-          ))}
-        </div>
-      )}
+      <CapabilityBadges caps={body} />
       <DataTable
         columns={[
           { label: "voice", value: (v: Voice) => <code className="text-xs">{v.voice_id}</code> },

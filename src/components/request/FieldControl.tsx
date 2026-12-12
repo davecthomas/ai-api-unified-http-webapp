@@ -3,6 +3,7 @@
 // would want for that (voice cards, a slider, a described list, buttons in
 // a row) and keeps the raw value in the form store.
 
+import { useEffect } from "react";
 import { Paperclip, TriangleAlert, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -14,7 +15,7 @@ import { Combobox } from "@/components/pickers/Combobox";
 import { ChoiceCards, MultiChoice, Segmented } from "@/components/pickers/ChoiceButtons";
 import { VoicePicker } from "@/components/pickers/VoicePicker";
 import { QuickValues, RangeField, TemplateChips, optionPairs } from "@/components/pickers/ValueHelpers";
-import { useChoices, useGate } from "@/components/pickers/useChoices";
+import { useChoices, useGate, useRange, useVoiceModel } from "@/components/pickers/useChoices";
 import { LabeledField } from "./LabeledField";
 import { readFiles } from "@/lib/files";
 import { humanize, kb } from "@/lib/format";
@@ -68,6 +69,7 @@ function Picker({
   disabled?: boolean;
 }) {
   const { choices, loading } = useChoices(endpoint, field);
+  const model = useVoiceModel(endpoint);
   const setValues = useForms((s) => s.setValues);
   const pick = (v: string, choice?: Choice) => {
     set(v);
@@ -79,7 +81,7 @@ function Picker({
   const noneLabel = field.optional && !hasEmpty ? "Default" : undefined;
 
   if (field.type === "lines") return <MultiChoice id={id} value={value} onChange={set} choices={choices} />;
-  if (display === "voices") return <VoicePicker id={id} value={value} onChange={set} choices={choices} loading={loading} />;
+  if (display === "voices") return <VoicePicker id={id} value={value} onChange={set} choices={choices} loading={loading} model={model} />;
   if (display === "segmented")
     return <Segmented id={id} value={value} onChange={pick} choices={choices} noneLabel={noneLabel} disabled={disabled} />;
   if (display === "cards")
@@ -109,13 +111,23 @@ function Picker({
 export function FieldControl({ endpoint, field }: { endpoint: EndpointSpec; field: FieldSpec }) {
   const [raw, setRaw] = useField(endpoint, field.name);
   const setValues = useForms((s) => s.setValues);
-  const ruledOut = useGate(field);
-  // A blocking gate disables the control; a warning gate leaves it usable.
+  const ruledOut = useGate(endpoint, field);
+  const range = useRange(endpoint, field);
+  // A blocking gate disables the control; a warning gate leaves it usable;
+  // a hiding gate leaves it out, as a choice this deployment does not offer.
   const gate = field.gate?.warn ? null : ruledOut;
   const warning = field.gate?.warn ? ruledOut : null;
   const id = `${endpoint.id}-${field.name}`;
   const label = field.label || humanize(field.name);
   const apiName = field.name;
+  const hidden = Boolean(ruledOut && field.gate?.hide);
+  // A field the deployment does not offer sends nothing, even if it held a
+  // value from another gateway.
+  useEffect(() => {
+    if (hidden && raw) setRaw("");
+  }, [hidden, raw, setRaw]);
+
+  if (hidden) return null;
 
   if (field.type === "checkbox") {
     return (
@@ -192,7 +204,7 @@ export function FieldControl({ endpoint, field }: { endpoint: EndpointSpec; fiel
         id={id}
         value={text}
         onChange={(v) => setRaw(v)}
-        range={field.range}
+        range={range ?? field.range}
         rest={rest}
         optional={field.optional}
         disabled={disabled}

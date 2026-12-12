@@ -31,11 +31,14 @@ export interface Choice {
   fills?: Record<string, string>;
   /** Free-form facts a specialised picker reads (a voice's locale). */
   meta?: Record<string, string>;
+  /** The API's own name for the choice, shown small beside the label when the label is a friendlier one. */
+  code?: string;
 }
 
 /** A catalogue a picker reads its choices from, loaded and cached once. */
 export type SourceName =
   | "voices"
+  | "voice-models"
   | "audio-formats"
   | "locales"
   | "transcription-engines"
@@ -48,12 +51,20 @@ export type SourceName =
   | "customers"
   | "projects";
 
-/** A control the deployment's capabilities can rule out, with the reason. */
+/**
+ * A control the deployment's capabilities can rule out, with the reason.
+ * Voice gates read the catalogue for the model the form has chosen, since
+ * each speech model reports its own capabilities.
+ */
 export interface Gate {
-  source: "voice-capabilities";
-  /** The capability flag that must be true. */
+  /** voice-capabilities: a flag in the catalogue's capabilities; voice-catalogue: a top-level flag. */
+  source: "voice-capabilities" | "voice-catalogue";
+  /** The flag that must be true. */
   flag: string;
+  /** Why, with {engine} and {model} filled in. */
   reason: string;
+  /** Leave the control out entirely while the gate is shut: a choice the deployment does not offer. */
+  hide?: boolean;
   /**
    * Leave the control usable and warn instead of disabling it: typing your
    * own value and seeing the gateway refuse it is part of exploring.
@@ -104,6 +115,8 @@ export interface FieldSpec {
   custom?: boolean;
   /** A number field drawn as a slider over this range. */
   range?: { min: number; max: number; step: number; unit?: string };
+  /** Capabilities in the voice catalogue that narrow the range for the chosen model. */
+  rangeFrom?: { min: string; max: string };
   /** One-click values offered beside a text or number field. */
   quick?: readonly Option[];
   /** Ready-made values for a long text or JSON field. */
