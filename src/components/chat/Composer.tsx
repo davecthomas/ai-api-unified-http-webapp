@@ -124,7 +124,7 @@ export function Composer({ spec, busy, onSend }: { spec: EndpointSpec; busy: boo
         <Button size="sm" className="ml-auto" disabled={busy || !text.trim()} onClick={onSend}>
           {busy ? <Loader2 className="animate-spin" /> : <Send />}
           Send
-          <Kbd className="ml-1 bg-primary-foreground/15 text-primary-foreground">⌘↵</Kbd>
+          <Kbd className="ml-1 bg-primary-foreground/15 text-primary-foreground max-md:hidden pointer-coarse:hidden">⌘↵</Kbd>
         </Button>
       </div>
     </div>

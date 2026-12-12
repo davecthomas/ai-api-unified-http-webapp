@@ -15,6 +15,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
+  useSidebar,
 } from "@/components/ui/sidebar";
 import { Input } from "@/components/ui/input";
 import { Kbd } from "@/components/ui/kbd";
@@ -30,6 +31,7 @@ import { APP_VERSION } from "@/config/version";
 export function AppSidebar() {
   const active = useUi((s) => s.active);
   const open = useUi((s) => s.open);
+  const { isMobile, setOpenMobile } = useSidebar();
   const [filter, setFilter] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -61,7 +63,7 @@ export function AppSidebar() {
           </div>
           <div className="leading-tight">
             <div className="text-sm font-semibold tracking-tight">ai-api-unified</div>
-            <div className="text-[11px] text-muted-foreground">HTTP console · v{APP_VERSION}</div>
+            <div className="text-[11px] text-muted-foreground">Gateway console · v{APP_VERSION}</div>
           </div>
         </div>
         <GatewayStatus />
@@ -82,7 +84,7 @@ export function AppSidebar() {
             placeholder="Search endpoints"
             className="h-8 bg-background/60 pr-8 pl-8 text-[13px]"
           />
-          <Kbd className="absolute top-1/2 right-2 -translate-y-1/2">/</Kbd>
+          <Kbd className="absolute top-1/2 right-2 -translate-y-1/2 pointer-coarse:hidden">/</Kbd>
         </div>
       </SidebarHeader>
 
@@ -103,9 +105,12 @@ export function AppSidebar() {
                     <SidebarMenuItem key={endpoint.id}>
                       <SidebarMenuButton
                         isActive={endpoint.id === active}
-                        onClick={() => open(endpoint.id)}
+                        onClick={() => {
+                          open(endpoint.id);
+                          if (isMobile) setOpenMobile(false);
+                        }}
                         tooltip={endpoint.label}
-                        className="h-7.5 gap-2 text-[13px] data-[active=true]:font-medium"
+                        className="h-7.5 gap-2 text-[13px] data-[active=true]:font-medium pointer-coarse:h-10 pointer-coarse:text-sm"
                       >
                         <span className="flex-1 truncate">{title(endpoint)}</span>
                         <MethodBadge method={route(endpoint).method} className="opacity-80" />

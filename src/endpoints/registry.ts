@@ -288,6 +288,7 @@ export const ENDPOINTS: EndpointSpec[] = [
     tags: true,
     profile: true,
     screen: Conversation,
+    drawsInPlace: true,
   },
   {
     id: "embeddings",
@@ -774,6 +775,7 @@ export const ENDPOINTS: EndpointSpec[] = [
     method: "WS",
     tags: true,
     screen: SpeechToSpeech,
+    drawsInPlace: true,
   },
 
   // --- OpenAI-compatible --------------------------------------------------
@@ -1024,6 +1026,7 @@ export const ENDPOINTS: EndpointSpec[] = [
     group: "spend",
     label: "Observability",
     screen: Observability,
+    drawsInPlace: true,
   },
   {
     id: "costs",

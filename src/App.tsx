@@ -14,7 +14,6 @@ import { ENDPOINTS } from "@/endpoints/registry";
 import { title } from "@/endpoints/meta";
 import { useUi } from "@/stores/ui";
 import { pane } from "@/stores/response";
-import { APP_VERSION } from "@/config/version";
 
 const byId = new Map(ENDPOINTS.map((e) => [e.id, e]));
 
@@ -30,7 +29,7 @@ export default function App() {
   // A new endpoint starts with an empty response pane.
   useEffect(() => {
     pane.clear();
-    document.title = `${title(endpoint)} · ai-api-unified console ${APP_VERSION}`;
+    document.title = `${title(endpoint)} · ai-api-unified Console`;
   }, [endpoint]);
 
   return (

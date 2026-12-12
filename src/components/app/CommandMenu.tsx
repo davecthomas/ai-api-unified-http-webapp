@@ -58,11 +58,18 @@ export function CommandMenu() {
   };
 
   return (
-    <CommandDialog open={ui.commandOpen} onOpenChange={ui.setCommandOpen} title="Jump to" description="Search endpoints and actions">
+    <CommandDialog
+      open={ui.commandOpen}
+      onOpenChange={ui.setCommandOpen}
+      title="Jump to"
+      description="Search endpoints and actions"
+      // On a phone, at the top: centred, the keyboard would cover its results.
+      className="max-sm:top-3 max-sm:translate-y-0"
+    >
       {/* This CommandDialog is only the dialog; cmdk's root goes inside it. */}
       <Command filter={rank}>
         <CommandInput placeholder="Search endpoints, routes, and actions…" />
-        <CommandList className="max-h-[420px]">
+        <CommandList className="max-h-[420px] max-sm:max-h-[45svh]">
           <CommandEmpty>Nothing matches.</CommandEmpty>
           {GROUPS.map((group) => {
             const Icon = GROUP_ICONS[group.id];
@@ -77,8 +84,8 @@ export function CommandMenu() {
                     className="gap-2.5"
                   >
                     {Icon && <Icon className="text-muted-foreground" />}
-                    <span className="truncate">{title(e)}</span>
-                    <span className="truncate font-mono text-[11px] text-muted-foreground">{route(e).path}</span>
+                    <span className="truncate max-sm:shrink-0">{title(e)}</span>
+                    <span className="truncate font-mono text-[11px] text-muted-foreground max-sm:hidden">{route(e).path}</span>
                     <MethodBadge method={route(e).method} className="ml-auto" />
                   </CommandItem>
                 ))}

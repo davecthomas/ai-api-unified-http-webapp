@@ -63,31 +63,34 @@ function EmptyState() {
       <div className="space-y-1">
         <p className="text-sm font-medium">No response yet</p>
         <p className="text-xs text-muted-foreground">
-          Send the request to see the status, cost, and body here. <Kbd>⌘</Kbd> <Kbd>↵</Kbd>
+          Send the request to see the status, cost, and body here.{" "}
+          <span className="max-md:hidden pointer-coarse:hidden">
+            <Kbd>⌘</Kbd> <Kbd>↵</Kbd>
+          </span>
         </p>
       </div>
     </div>
   );
 }
 
-export function ResponsePanel() {
+export function ResponsePanel({ switched = false }: { switched?: boolean }) {
   const r = useResponse();
   const idle = r.tone === "idle" && !r.request && !r.extra && !r.body;
 
   return (
     <Tabs defaultValue="response" className="flex h-full min-h-0 flex-col gap-0">
       <div className="flex h-11 shrink-0 items-center gap-2 border-b px-4">
-        <span className="text-sm font-semibold">Response</span>
+        {!switched && <span className="text-sm font-semibold">Response</span>}
         <StatusPill status={r.httpStatus} ms={r.ms} />
         {r.tone === "pending" && <Loader2 className="size-3.5 animate-spin text-muted-foreground" />}
-        <TabsList className="ml-auto h-7">
-          <TabsTrigger value="response" className="h-6 px-2 text-xs">
+        <TabsList className="ml-auto h-7 pointer-coarse:h-9">
+          <TabsTrigger value="response" className="h-6 px-2 text-xs pointer-coarse:h-8 pointer-coarse:px-3">
             Body
           </TabsTrigger>
-          <TabsTrigger value="request" className="h-6 px-2 text-xs" disabled={!r.request}>
+          <TabsTrigger value="request" className="h-6 px-2 text-xs pointer-coarse:h-8 pointer-coarse:px-3" disabled={!r.request}>
             Request
           </TabsTrigger>
-          <TabsTrigger value="curl" className="h-6 px-2 text-xs" disabled={!r.request}>
+          <TabsTrigger value="curl" className="h-6 px-2 text-xs pointer-coarse:h-8 pointer-coarse:px-3" disabled={!r.request}>
             cURL
           </TabsTrigger>
         </TabsList>
