@@ -45,7 +45,120 @@ hgroup .ver {
   font-weight: 700;
 }
 
-/* --- Endpoint tabs ------------------------------------------------------ */
+/* Classless Pico has no grid helper, so fields that belong side by side get
+   one here. auto-fit drops to one column on a narrow window by itself. */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  column-gap: 1rem;
+}
+
+/* --- Gateway badge, credential, chips ----------------------------------- */
+
+.badge {
+  font-family: var(--console-mono);
+  font-size: 0.85rem;
+  padding: 0.45rem 0.8rem;
+  border-radius: var(--console-radius);
+  border: 1px solid var(--pico-form-element-border-color);
+  background: var(--pico-card-sectioning-background-color);
+  margin-bottom: 1rem;
+}
+
+.credential {
+  font-size: 0.9rem;
+  padding: 0.6rem 0.8rem;
+  border-left: 4px solid #b45309;
+  background: var(--pico-card-sectioning-background-color);
+  border-radius: var(--console-radius);
+}
+
+button.link {
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  width: auto;
+  color: var(--pico-primary);
+  text-decoration: underline;
+  font-size: inherit;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0 0 0.75rem;
+  min-height: 0;
+}
+
+.chip {
+  font-family: var(--console-mono);
+  font-size: 0.78rem;
+  padding: 0.15rem 0.55rem;
+  border-radius: 1rem;
+  border: 1px solid var(--pico-form-element-border-color);
+  color: var(--pico-contrast);
+  white-space: nowrap;
+}
+
+.chip.cost { border-color: var(--pico-primary); color: var(--pico-primary); font-weight: 600; }
+.chip.ok-chip { border-color: var(--pico-ins-color); color: var(--pico-ins-color); }
+.chip.warn-chip { border-color: #b45309; color: #b45309; }
+.chip.muted-chip { color: var(--pico-muted-color); }
+
+@media (prefers-color-scheme: dark) {
+  .chip.warn-chip { border-color: #fbbf24; color: #fbbf24; }
+  .credential { border-left-color: #fbbf24; }
+}
+
+details.more {
+  margin-top: 1rem;
+}
+
+details.more summary,
+#acting details summary {
+  font-size: 0.9rem;
+  color: var(--pico-muted-color);
+}
+
+.note.warn { color: #b45309; }
+
+/* --- Capability groups and endpoint tabs -------------------------------- */
+
+.groups {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 0;
+  margin-bottom: 0.9rem;
+  padding: 0;
+  border-bottom: 1px solid var(--pico-form-element-border-color);
+}
+
+.groups button {
+  width: auto;
+  margin: 0 0 -1px;
+  padding: 0.55rem 1rem;
+  font-size: 1rem;
+  --pico-color: var(--pico-muted-color);
+  background: transparent;
+  color: var(--pico-muted-color);
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+}
+
+.groups button:hover {
+  color: var(--pico-contrast);
+  background: transparent;
+}
+
+.groups button[aria-selected="true"] {
+  color: var(--pico-contrast);
+  border-bottom-color: var(--pico-primary);
+  font-weight: 600;
+}
 
 .tabs {
   display: flex;

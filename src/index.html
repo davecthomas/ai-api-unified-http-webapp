@@ -40,6 +40,7 @@
 
     <section>
       <h2>Connection</h2>
+      <p id="gateway" class="badge muted">checking the gateway…</p>
       <div class="grid">
         <label>
           API base URL
@@ -50,23 +51,36 @@
           <small>sent as <code>Authorization: Bearer</code></small>
           <input id="apikey" spellcheck="false" autocomplete="off">
         </label>
+        <label>
+          Admin key
+          <small>only the <code>/v1/admin</code> routes</small>
+          <input id="adminkey" spellcheck="false" autocomplete="off">
+        </label>
       </div>
+      <p id="credential" class="credential" hidden></p>
       <p class="note">
         Clear the key to see the real <strong>401</strong>. The service's
-        <code>make serve</code> uses <code>local-dev-key</code> unless
-        <code>DEV_API_KEY</code> is set.
+        <code>make serve</code> uses <code>local-dev-key</code> and
+        <code>local-admin-key</code> unless <code>DEV_API_KEY</code> or
+        <code>DEV_ADMIN_KEY</code> is set.
       </p>
     </section>
 
+    <!-- Who calls are made for: tags on every model call, attribution
+         headers, and the model profile. Built by js/context.js. -->
+    <section id="acting"></section>
+
     <section>
       <h2>Endpoint</h2>
-      <nav class="tabs" id="tabs" role="tablist"></nav>
-      <form id="form" autocomplete="off"></form>
+      <nav class="groups" id="groups" role="tablist" aria-label="Capability"></nav>
+      <nav class="tabs" id="tabs" role="tablist" aria-label="Endpoint"></nav>
+      <form id="form" autocomplete="off" onsubmit="return false"></form>
     </section>
 
     <section>
       <h2>Response</h2>
       <p id="status" class="muted">Pick an endpoint, edit the inputs, and send.</p>
+      <p id="chips" class="chips"></p>
 
       <!-- Only shown for generated media. Generation and transfer are separate
            phases with separate bars, because they are measured differently:
@@ -90,10 +104,11 @@
       </div>
 
       <div id="preview" hidden></div>
+      <div id="extra" hidden></div>
       <div id="out">No request sent yet.</div>
     </section>
   </main>
 
-  <script src="app.js"></script>
+  <script type="module" src="app.js"></script>
 </body>
 </html>
