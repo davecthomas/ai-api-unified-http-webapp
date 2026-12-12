@@ -1,6 +1,7 @@
 {
   "name": "ai-api-unified-http-webapp",
   "private": true,
+  "license": "MIT",
   "version": "2.3.0",
   "type": "module",
   "scripts": {
