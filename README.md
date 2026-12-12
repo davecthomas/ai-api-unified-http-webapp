@@ -2,7 +2,9 @@
   <img src="public/favicon.svg" width="88" height="88" alt="">
 </p>
 
-<h1 align="center">ai-api-unified-http-webapp 2.2.0</h1>
+<h1 align="center">Sample Web App for ai-api-unified-http</h1>
+
+<p align="center"><code>ai-api-unified-http-webapp</code> 2.3.0</p>
 
 <p align="center">
   <strong>Web app sample showing use of the AI API Unified HTTP gateway.</strong><br>
@@ -12,7 +14,7 @@
 
 <p align="center">
   <a href="https://github.com/davecthomas/ai-api-unified-http-webapp/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/davecthomas/ai-api-unified-http-webapp/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <img alt="Version 2.2.0" src="https://img.shields.io/badge/version-2.2.0-6366f1">
+  <img alt="Version 2.3.0" src="https://img.shields.io/badge/version-2.3.0-6366f1">
   <a href="https://github.com/davecthomas/ai-api-unified-http"><img alt="Checked against gateway 1.45.5" src="https://img.shields.io/badge/gateway-1.45.5-0ea5e9"></a>
   <a href="https://pypi.org/project/ai-api-unified/"><img alt="ai-api-unified 4.12.1" src="https://img.shields.io/badge/ai--api--unified-4.12.1-3776ab?logo=python&logoColor=white"></a>
   <a href="https://github.com/davecthomas/ai-api-unified-http-webapp/commits/main"><img alt="Last commit" src="https://img.shields.io/github/last-commit/davecthomas/ai-api-unified-http-webapp"></a>
@@ -26,9 +28,9 @@
 </p>
 
 <p align="center">
-  <img src="docs/console-desktop.jpg" width="74%" alt="The console on a desktop in the dark theme. The text-to-speech form has the Shimmer voice chosen, and the response shows an audio player and the JSON.">
+  <img src="docs/console-desktop.jpg" width="74%" alt="The app on a desktop in the dark theme. The header names the app and shows gateway 1.45.5. The sidebar has every section closed but Voice. The text-to-speech form has the Shimmer voice chosen, and the response shows an audio player and the JSON. The status bar along the bottom lists the versions.">
   &nbsp;
-  <img src="docs/console-phone.png" width="22%" alt="The console on a phone in the light theme. The Request and Response switch is open on the response: status, audio player, and JSON.">
+  <img src="docs/console-phone.png" width="22%" alt="The app on a phone in the light theme. The header shows the app name over two lines. The Request and Response switch is open on the response: status, audio player, and JSON. The status bar shows the versions.">
 </p>
 
 [ai-api-unified](https://github.com/davecthomas/ai-api-unified) is one Python
@@ -55,9 +57,11 @@ primitives, styled with [Tailwind CSS v4](https://tailwindcss.com).
 [Zustand](https://zustand.docs.pmnd.rs) handles client state, and
 [cmdk](https://cmdk.paco.me) drives the command palette. The layout follows
 the API consoles people already know (Stripe's, Vercel's, Anthropic's
-Workbench): a searchable left nav, a top bar naming the route, and request and
-response side by side in resizable panes. On a phone the two become views
-behind a switch.
+Workbench). A header names the app and the gateway it is talking to. A left
+nav with collapsible sections lists the endpoints, and a page header names the
+open route. Request and response sit side by side in resizable panes, and a
+status bar along the bottom shows the versions. On a phone the two panes
+become views behind a switch.
 
 ## Where this sits
 
@@ -90,14 +94,14 @@ behind a switch.
 
 | Layer | Repository | Version checked against | Role |
 |---|---|---|---|
-| Console | [ai-api-unified-http-webapp](https://github.com/davecthomas/ai-api-unified-http-webapp) | **2.2.0** (this repo) | Exercises every gateway endpoint by hand, in a browser. |
+| Console | [ai-api-unified-http-webapp](https://github.com/davecthomas/ai-api-unified-http-webapp) | **2.3.0** (this repo) | Exercises every gateway endpoint by hand, in a browser. |
 | Service | [ai-api-unified-http](https://github.com/davecthomas/ai-api-unified-http) | **1.45.5** | Exposes the library over HTTP, with an OpenAPI spec and generated TypeScript clients. |
 | **Library** | **[ai-api-unified](https://github.com/davecthomas/ai-api-unified)** ([PyPI](https://pypi.org/project/ai-api-unified/)) | **4.12.1**, the version the gateway pins | **The product.** Everything above exists to show it working. |
 | Sample | [sample-ai-api-unified](https://github.com/davecthomas/sample-ai-api-unified) | **0.13.0** | A terminal app (Textual) that calls the library directly. This console follows its screens and cases. |
 
 The layers are separate repos so each versions on its own, and so the service
 stays a lean wrapper rather than absorbing a sample consumer. An older gateway
-still works: the badge in the sidebar turns amber below 1.45.5, and where a
+still works: the gateway status in the header turns amber below 1.45.5, and where a
 route or method is missing the console says so (before 1.45.2, for one, a
 browser cannot send `PUT` or `DELETE`, so those tabs print the `curl` command).
 
@@ -124,8 +128,8 @@ make open API=https://your-service.example
 make check API=https://your-service.example
 ```
 
-Then paste the key into the **Connection** dialog: click the gateway status at
-the top of the sidebar, or press ⌘K and choose *Connection settings*.
+Then paste the key into the **Connection** dialog: click the gateway status in
+the header or the status bar, or press ⌘K and choose *Connection settings*.
 
 ### At your own Cloud Run deployment
 
@@ -164,9 +168,12 @@ never goes in the URL, where it would land in shell and browser history.
 
 ## What it exercises
 
-The sidebar groups endpoints by capability, each with its method. The URL
-hash holds the open endpoint, so a reload lands where you were and
-`#conversation` links straight to it.
+The sidebar groups endpoints by capability, each with its method. Each
+section stays closed until you open it, so every capability fits on one
+screen. The open endpoint's section starts open, a search opens every section
+with a match, and the page remembers which sections you opened. The URL hash
+holds the open endpoint, so a reload lands where you were and `#conversation`
+links straight to it.
 
 - **⌘K** opens a command palette that finds any endpoint by name, route, or
   what it does, and reaches the console's settings. **/** focuses the
@@ -278,8 +285,9 @@ open lays out like a phone:
   Observability) stay put and mark the response unread instead.
 - Both views stay mounted, so a live voice session or a half-filled form
   survives a look at the response.
-- The sidebar is a drawer that closes once you pick an endpoint, and a search
-  button stands in for ⌘K.
+- The sidebar is a drawer with the app's name, the gateway status, and a close
+  button at the top. It also closes once you pick an endpoint. A search button
+  in the header stands in for ⌘K.
 - On a touch screen, buttons, tabs, and chips grow to finger size and keyboard
   hints are hidden. Text fields use 16 px type, so iOS does not zoom the page
   when you tap into one.
@@ -357,9 +365,11 @@ failing silently.
 
 ### The gateway badge
 
-The gateway status at the top of the sidebar reads `/healthz` and `/readyz`
-every 30 seconds and whenever the base URL changes. It shows the gateway and
-library versions and whether Redis is up.
+The gateway status in the header reads `/healthz` and `/readyz` every 30
+seconds and whenever the base URL changes. The status bar along the bottom
+shows the gateway, library, and API versions and whether Redis is up, beside
+this console's own version. A gateway that refuses the health check, or a URL
+that is not a gateway, reads *not answering*.
 Without Redis, run grants, model profiles, user-token revocation, and cost
 rollups answer 503, and the badge says so before you send one. The badge turns
 amber for a gateway older than the one this console was checked against
@@ -569,9 +579,8 @@ pointed anywhere. Defaults are `http://localhost:8080`, `local-dev-key`, and
 ## Versioning
 
 Semantic versioning, independent of the service. The version lives in three
-places, kept in sync: the title of this file, `version` in `package.json`, and
-`APP_VERSION` in `src/config/version.ts`, which the sidebar shows under the
-console's name. `TARGET_GATEWAY` in that same file names the gateway release
+places, kept in sync: the line under this file's title, `version` in `package.json`, and
+`APP_VERSION` in `src/config/version.ts`, which the status bar shows. `TARGET_GATEWAY` in that same file names the gateway release
 the console was last checked against.
 
 `1.0.0` marked the console covering the service's full v1 surface. `2.0.0`
@@ -579,7 +588,8 @@ rebuilt it on React, TypeScript, and Vite with a sidebar layout. It covers the
 same endpoints, but it now needs Node to build and is no longer a folder of
 static files. `2.1.0` turned typed fields into pickers. `2.2.0` made it work
 on phones and tablets, and gave it a name, an icon, and a home-screen
-manifest.
+manifest. `2.3.0` added the app header and the status bar with the versions,
+collapsible sections in the sidebar, and a close button on the phone drawer.
 
 Bump **minor** when a screen or field is added, **patch** for fixes and copy
 changes, and **major** if the console stops working against a service version it
@@ -614,7 +624,7 @@ make build          # production bundle in dist/
 
 One typed registry declares every endpoint (`EndpointSpec` in
 `src/endpoints/types.ts`), and everything else reads it. The sidebar, the
-command palette, the top bar, and the generic form are all built from the
+command palette, the page header, and the generic form are all built from the
 declarations, so a plain request/response endpoint needs no UI code of its own.
 An endpoint that is more than one request (a chat, a live voice session, a
 comparison) names a `screen` component instead. An endpoint whose answer is
@@ -637,12 +647,12 @@ deduplicated.
 
 | Path | Holds |
 |---|---|
-| `src/App.tsx`, `src/main.tsx` | The shell: sidebar, top bar, workspace, dialogs; providers |
+| `src/App.tsx`, `src/main.tsx` | The shell: app header, sidebar, page header, workspace, status bar, dialogs; providers |
 | `src/endpoints/registry.ts` | Every endpoint's declaration, grouped by capability |
 | `src/endpoints/meta.ts` | Each endpoint's title, one-line summary, and route for the nav |
 | `src/endpoints/fields.ts` | Field declarations several endpoints share |
 | `src/endpoints/examples.ts` | Described choices the gateway does not publish (sizes, video and embedding models) and templates for long fields |
-| `src/components/app/` | Sidebar, top bar, command menu, dialogs, and shared building blocks (tables, stats, code blocks) |
+| `src/components/app/` | App header, status bar, sidebar, page header, command menu, dialogs, and shared building blocks (tables, stats, code blocks) |
 | `src/components/request/` | The generic form and the field control that picks a picker for each field |
 | `src/components/pickers/` | The pickers: searchable list, buttons, cards, voice cards, slider, one-click values, templates, and `useChoices`, which feeds them |
 | `src/components/response/` | The response pane: status, chips, JSON, request, cURL |
@@ -662,6 +672,7 @@ deduplicated.
 | `public/assets/` | The sample console's original pictures |
 | `public/favicon.svg`, `public/site.webmanifest` | The icon (with PNG sizes beside it) and the home-screen manifest |
 | `src/hooks/` | The workspace's measured width and the phone breakpoint |
+| `src/config/` | The app's name, its version, the gateway version it was checked against, and links to the related repositories |
 | `docs/` | The screenshots on this page |
 
 Adding an endpoint means adding an entry to `ENDPOINTS` in

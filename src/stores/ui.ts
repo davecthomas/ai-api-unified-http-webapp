@@ -1,4 +1,5 @@
-// Which endpoint is open, which dialogs are showing, and the color scheme.
+// Which endpoint is open, which dialogs are showing, the color scheme, and
+// which sidebar sections the user opened or closed.
 // The open endpoint lives in the URL hash, so a reload lands where you were
 // and #conversation links straight to it.
 
@@ -13,6 +14,12 @@ interface UiState {
   actingAsOpen: boolean;
   commandOpen: boolean;
   theme: Theme;
+  /**
+   * Sidebar sections the user opened (true) or closed (false). A section the
+   * user has not touched is closed, unless it holds the open endpoint.
+   */
+  navGroups: Record<string, boolean>;
+  setNavGroup: (id: string, open: boolean) => void;
   open: (id: string) => void;
   setConnectionOpen: (open: boolean) => void;
   setActingAsOpen: (open: boolean) => void;
@@ -28,6 +35,13 @@ export const useUi = create<UiState>((set) => ({
   actingAsOpen: false,
   commandOpen: false,
   theme: load<Theme>("theme", "dark"),
+  navGroups: load<Record<string, boolean>>("navGroups", {}),
+  setNavGroup: (id, open) =>
+    set((s) => {
+      const navGroups = { ...s.navGroups, [id]: open };
+      save("navGroups", navGroups);
+      return { navGroups };
+    }),
   open: (active) => {
     if (fromHash() !== active) history.replaceState(null, "", `#${active}`);
     set({ active, commandOpen: false });

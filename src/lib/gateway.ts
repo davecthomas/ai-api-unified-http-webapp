@@ -28,7 +28,13 @@ export interface GatewayStatus {
 
 async function probe(base: string): Promise<GatewayStatus> {
   const [health, ready] = await Promise.all([
-    fetch(`${base}/healthz`).then((r) => r.json() as Promise<Health>),
+    // A refusal or a stranger's page is "not answering", never a gateway of
+    // version undefined.
+    fetch(`${base}/healthz`).then(async (r) => {
+      const body = (await r.json()) as Partial<Health>;
+      if (!r.ok || typeof body.service_version !== "string") throw new Error(`healthz answered ${r.status}`);
+      return body as Health;
+    }),
     fetch(`${base}/readyz`)
       .then((r) => r.json() as Promise<Ready>)
       .catch(() => null),
