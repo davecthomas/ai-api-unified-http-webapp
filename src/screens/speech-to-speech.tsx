@@ -586,6 +586,18 @@ function SessionHero({ session, onStart, onStop }: { session: Session | null; on
 
 // --- The screen ----------------------------------------------------------------
 
+/** The engines a session can run on, for the provider switch. */
+export const S2S_ENGINES: readonly string[] = ENGINES.map((e) => e.value);
+
+/**
+ * The provider switch moves the session's engine, or back to the
+ * deployment's with none. The model belongs to the engine, so it goes back
+ * to the engine's default.
+ */
+export function followProvider(engine: string | undefined) {
+  useSettings.getState().update({ engine: engine ?? "", model: "" });
+}
+
 export function SpeechToSpeech(_props: ScreenProps) {
   const settings = useSettings();
   const update = settings.update;

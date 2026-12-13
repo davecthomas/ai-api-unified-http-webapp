@@ -185,6 +185,17 @@ function EnginePicker({
   );
 }
 
+/** The engines this console knows how to describe, for the provider switch. */
+export const TRANSCRIPTION_ENGINES: readonly string[] = Object.keys(ENGINE_ABOUT);
+
+/**
+ * The provider switch narrows transcription to its engine, or back to the
+ * gateway's own order with none.
+ */
+export function followProvider(engine: string | undefined) {
+  useForm.getState().update({ engines: engine ? [engine] : [] });
+}
+
 export function Transcription({ endpoint }: ScreenProps) {
   const form = useForm();
   const recorder = useRecorder();

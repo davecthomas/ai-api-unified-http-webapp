@@ -21,6 +21,8 @@ import { readFiles } from "@/lib/files";
 import { humanize, kb } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useField, useForms } from "@/stores/forms";
+import { useUi } from "@/stores/ui";
+import { engineFor, offeredEngines, providerById } from "@/lib/providers";
 import type { Choice, EndpointSpec, FieldSpec, FileData } from "@/endpoints/types";
 
 export function isWide(field: FieldSpec): boolean {
@@ -151,11 +153,38 @@ function Clearable({
   );
 }
 
+/**
+ * How an engine field stands against the provider switch: set by it, set
+ * apart from it on this screen (with a way back), or out of its reach.
+ */
+function ProviderNote({ endpoint, field, value }: { endpoint: EndpointSpec; field: FieldSpec; value: string }) {
+  const provider = providerById(useUi((s) => s.provider));
+  const setValues = useForms((s) => s.setValues);
+  if (!provider) return null;
+  const engine = engineFor(provider.id, offeredEngines(field));
+  if (!engine) return <>{provider.label} has no engine for this, so this screen keeps its own.</>;
+  if (value === engine) return <>Set by the provider switch: {provider.label}. A change here is for this screen only.</>;
+  const hasModel = (endpoint.fields ?? []).some((f) => f.name === "model");
+  return (
+    <>
+      Set apart from the provider switch ({provider.label}).{" "}
+      <button
+        type="button"
+        className="font-medium text-primary underline-offset-2 hover:underline"
+        onClick={() => setValues(endpoint.id, { [field.name]: engine, ...(hasModel ? { model: "" } : {}) })}
+      >
+        Use {engine}
+      </button>
+    </>
+  );
+}
+
 export function FieldControl({ endpoint, field }: { endpoint: EndpointSpec; field: FieldSpec }) {
   const [raw, setRaw] = useField(endpoint, field.name);
   const setValues = useForms((s) => s.setValues);
   const ruledOut = useGate(endpoint, field);
   const range = useRange(endpoint, field);
+  const provider = useUi((s) => s.provider);
   // A blocking gate disables the control; a warning gate leaves it usable;
   // a hiding gate leaves it out, as a choice this deployment does not offer.
   const gate = field.gate?.warn ? null : ruledOut;
@@ -313,7 +342,14 @@ export function FieldControl({ endpoint, field }: { endpoint: EndpointSpec; fiel
   );
 
   return (
-    <LabeledField id={id} label={label} apiName={apiName} optional={field.optional} hint={gate || field.hint} muted={Boolean(gate)}>
+    <LabeledField
+      id={id}
+      label={label}
+      apiName={apiName}
+      optional={field.optional}
+      hint={gate || (field.followsProvider && provider ? <ProviderNote endpoint={endpoint} field={field} value={text} /> : field.hint)}
+      muted={Boolean(gate)}
+    >
       <Why reason={gate} className="block">
         <div className="space-y-2">
           {control}

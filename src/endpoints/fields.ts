@@ -43,11 +43,19 @@ export const shared = {
     },
     ...extra,
   }),
-  engine: (value = "claude"): FieldSpec => ({ name: "engine", type: "engine", options: ENGINES, value, hint: "auto routes by difficulty" }),
-  model: (value = "claude-haiku-5-5"): FieldSpec => ({
+  engine: (value = "claude"): FieldSpec => ({
+    name: "engine",
+    type: "engine",
+    options: ENGINES,
+    value,
+    hint: "auto routes by difficulty",
+    followsProvider: true,
+  }),
+  model: (value = "claude-haiku-5-5", defaultFor = "claude"): FieldSpec => ({
     name: "model",
     type: "model",
     value,
+    defaultFor,
     optional: true,
     hint: "suggestions come from the gateway's catalog",
   }),

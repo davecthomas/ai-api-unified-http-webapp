@@ -299,7 +299,7 @@ export const ENDPOINTS: EndpointSpec[] = [
     tags: true,
     profile: true,
     fields: [
-      { name: "engine", type: "engine", options: EMBED_ENGINES, value: "google-gemini" },
+      { name: "engine", type: "engine", options: EMBED_ENGINES, value: "google-gemini", followsProvider: true },
       { name: "model", type: "text", value: "", optional: true, placeholder: "engine default" },
       { name: "inputs", type: "lines", value: "hello world\nthe second input", hint: "one input per line", templates: EMBEDDING_INPUTS },
       {
@@ -523,7 +523,15 @@ export const ENDPOINTS: EndpointSpec[] = [
     media: "video",
     fields: [
       { name: "prompt", type: "textarea", value: "A sunset over calm water.", templates: VIDEO_PROMPTS },
-      { name: "engine", type: "text", value: "", optional: true, placeholder: "the deployment's video engine", choices: VIDEO_ENGINES },
+      {
+        name: "engine",
+        type: "text",
+        value: "",
+        optional: true,
+        placeholder: "the deployment's video engine",
+        choices: VIDEO_ENGINES,
+        followsProvider: true,
+      },
       { name: "model", type: "text", value: "", optional: true, choices: VIDEO_MODELS, placeholder: "the engine's default model" },
       {
         name: "duration_seconds",
@@ -758,6 +766,7 @@ export const ENDPOINTS: EndpointSpec[] = [
         optional: true,
         pathOnly: true,
         hint: "omit for the deployment's",
+        followsProvider: true,
       },
       {
         name: "model",
@@ -1306,7 +1315,16 @@ export const ENDPOINTS: EndpointSpec[] = [
     label: "GET /v1/models",
     method: "GET",
     path: (v) => `/v1/models?engine=${encodeURIComponent(String(v.engine ?? ""))}`,
-    fields: [{ name: "engine", type: "engine", options: ENGINES.filter((e) => e !== "auto"), value: "claude", pathOnly: true }],
+    fields: [
+      {
+        name: "engine",
+        type: "engine",
+        options: ENGINES.filter((e) => e !== "auto"),
+        value: "claude",
+        pathOnly: true,
+        followsProvider: true,
+      },
+    ],
     note:
       "engine is required: listing every engine would build a client per " +
       "engine on one request. 'models' is what the provider reports and " +
