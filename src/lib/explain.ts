@@ -24,5 +24,19 @@ export function explain(status: number, text: string): string {
   if (status === 429) return "Rate limited. Retry-After says when to try again.";
   if (/needs a model/i.test(text))
     return "This engine has no default model: name one (for azure-openai, the deployment's name). From library 4.12.0 the gateway answers this with a 400.";
+  if (status === 400 && text.includes("provider_rejected_request"))
+    return "The provider refused the request as sent. The detail quotes its reason.";
+  // The gateway's own checks answer with a bare detail and no error code.
+  if (status === 400 && !hasErrorCode(text))
+    return "The gateway's own checks refused the request before any provider call. The detail says what to change.";
   return "";
+}
+
+function hasErrorCode(text: string): boolean {
+  try {
+    const body: unknown = JSON.parse(text);
+    return Boolean(body && typeof body === "object" && typeof (body as Record<string, unknown>).error === "string");
+  } catch {
+    return false;
+  }
 }
