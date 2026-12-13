@@ -4,7 +4,7 @@
 
 <h1 align="center">Sample Web App for ai-api-unified-http</h1>
 
-<p align="center"><code>ai-api-unified-http-webapp</code> 2.7.2</p>
+<p align="center"><code>ai-api-unified-http-webapp</code> 2.7.3</p>
 
 <p align="center">
   <strong>Web app sample showing use of the AI API Unified HTTP gateway.</strong><br>
@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="https://github.com/davecthomas/ai-api-unified-http-webapp/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/davecthomas/ai-api-unified-http-webapp/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <img alt="Version 2.7.2" src="https://img.shields.io/badge/version-2.7.2-6366f1">
+  <img alt="Version 2.7.3" src="https://img.shields.io/badge/version-2.7.3-6366f1">
   <a href="https://github.com/davecthomas/ai-api-unified-http"><img alt="Checked against gateway 2.1.0" src="https://img.shields.io/badge/gateway-2.1.0-0ea5e9"></a>
   <a href="https://pypi.org/project/ai-api-unified/"><img alt="ai-api-unified 4.15.0" src="https://img.shields.io/badge/ai--api--unified-4.15.0-3776ab?logo=python&logoColor=white"></a>
   <a href="https://github.com/davecthomas/ai-api-unified-http-webapp/commits/main"><img alt="Last commit" src="https://img.shields.io/github/last-commit/davecthomas/ai-api-unified-http-webapp"></a>
@@ -96,7 +96,7 @@ become views behind a switch.
 
 | Layer | Repository | Version checked against | Role |
 |---|---|---|---|
-| Console | [ai-api-unified-http-webapp](https://github.com/davecthomas/ai-api-unified-http-webapp) | **2.7.2** (this repo) | Exercises every gateway endpoint by hand, in a browser. |
+| Console | [ai-api-unified-http-webapp](https://github.com/davecthomas/ai-api-unified-http-webapp) | **2.7.3** (this repo) | Exercises every gateway endpoint by hand, in a browser. |
 | Service | [ai-api-unified-http](https://github.com/davecthomas/ai-api-unified-http) | **2.1.0** ([PR #100](https://github.com/davecthomas/ai-api-unified-http/pull/100), in review) | Exposes the library over HTTP, with an OpenAPI spec and generated TypeScript clients. |
 | **Library** | **[ai-api-unified](https://github.com/davecthomas/ai-api-unified)** ([PyPI](https://pypi.org/project/ai-api-unified/)) | **4.15.0**, the version the gateway pins | **The product.** Everything above exists to show it working. |
 | Sample | [sample-ai-api-unified](https://github.com/davecthomas/sample-ai-api-unified) | **0.13.0** | A terminal app (Textual) that calls the library directly. This console follows its screens and cases. |
@@ -630,10 +630,16 @@ console generated (an image, a clip, a video), which costs the body nothing
 because the bytes never leave the server. Generate an image, pick it, and ask
 about it: that round trip is the demo.
 
-**A streamed turn shows its keepalives.** Only Claude streams a conversation
-turn natively; other engines send the turn whole when it finishes, with an SSE
-comment every 15 seconds meanwhile. The status line counts them, so a quiet
-stream reads as waiting rather than stuck.
+**A streamed turn shows its keepalives.** On a gateway with library 4.15.0 or
+older, only Claude streams a conversation turn as the model writes. Other
+engines send the turn whole when it finishes, with an SSE comment every 15
+seconds meanwhile. The status line counts them, so a quiet stream reads as
+waiting rather than stuck. From library 4.16.0, openai, openai-responses,
+google-gemini, and bedrock stream turns too.
+
+**A stream can fail partway.** When a streamed turn fails after some text has
+arrived, the chat keeps that text and marks it cut off. It stays out of the
+history, and your message stays in the box to send again.
 
 **Two progress bars, because progress means two different things.** While a
 video generates there are no bytes, so nothing can be measured: the service
@@ -692,7 +698,9 @@ built-in tools picker on Completions and Conversation, with each answer's tool
 uses, fee, and sources. `2.7.1` reads the tool fee from `builtin_tool_usd` and
 `usd_cost` alone, the only pricing fields the gateway sends. `2.7.2` explains a
 400 with no `error` code: the gateway's own checks refused it, and its `detail`
-says what to change.
+says what to change. `2.7.3` keeps the text of a streamed turn that fails
+partway, marked cut off, ready for library 4.16.0, where every major engine
+streams turns.
 
 Bump **minor** when you add a screen or field, **patch** for fixes and copy
 changes, and **major** if the console stops working against a service version it
