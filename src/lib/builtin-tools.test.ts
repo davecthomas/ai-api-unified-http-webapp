@@ -165,6 +165,12 @@ describe("a new model keeps what it offers", () => {
     expect(dropped).toEqual(["Web search's Search context size", "Web fetch", "Shell"]);
   });
 
+  it("keeps caller-run kinds on a turn, where you answer them", () => {
+    const { kept, dropped } = prune({ shell: { options: {} } }, tools([SEARCH, SHELL]), true);
+    expect(kept).toEqual({ shell: { options: {} } });
+    expect(dropped).toEqual([]);
+  });
+
   it("starts MCP and file search on the deployment's only server or store", () => {
     const mcp: ToolSpec = { ...SEARCH, kind: "mcp", options: [] };
     expect(startPick(mcp, tools([mcp], { mcpServers: ["docs"] }))).toEqual({ options: {}, servers: ["docs"] });

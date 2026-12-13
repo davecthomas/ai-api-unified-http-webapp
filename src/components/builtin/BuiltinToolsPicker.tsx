@@ -303,10 +303,13 @@ export function BuiltinToolsPicker({
   endpoint,
   field,
   ownTools = false,
+  callerRun = false,
 }: {
   endpoint: EndpointSpec;
   field: FieldSpec;
   ownTools?: boolean;
+  /** A conversation turn: offer the kinds the caller runs, answered by hand in the chat. */
+  callerRun?: boolean;
 }) {
   const id = `${endpoint.id}-${field.name}`;
   const [raw, setRaw] = useField(endpoint, field.name);
@@ -330,7 +333,7 @@ export function BuiltinToolsPicker({
   // A new model keeps only what it offers, and says what went.
   useEffect(() => {
     if (!tools) return;
-    const { kept, dropped: gone } = prune(selection, tools);
+    const { kept, dropped: gone } = prune(selection, tools, callerRun);
     if (gone.length) {
       setRaw(serialize(kept));
       setDropped(gone);
@@ -339,6 +342,7 @@ export function BuiltinToolsPicker({
 
   const offered = providerTools(tools?.specs ?? null);
   const askers = callerTools(tools?.specs ?? null);
+  const yours = callerRun ? askers : [];
   const provider = providerOf(engine)?.label;
   const where = tools?.model || model || "the engine's default model";
   const issues = problems(selection, tools, ownTools);
@@ -390,7 +394,7 @@ export function BuiltinToolsPicker({
         </p>
       </Notice>
     );
-  } else if (!offered.length) {
+  } else if (!offered.length && !yours.length) {
     body = (
       <Notice>
         {engine === "openai" ? (
@@ -423,11 +427,27 @@ export function BuiltinToolsPicker({
   } else {
     body = (
       <div className="space-y-3">
-        <div className="grid gap-2 @xl:grid-cols-2" role="group" aria-label="Built-in tools">
-          {offered.map((spec) => (
-            <ToolCard key={spec.kind} spec={spec} on={Boolean(selection[spec.kind])} onToggle={() => toggle(spec)} />
-          ))}
-        </div>
+        {offered.length > 0 && (
+          <div className="grid gap-2 @xl:grid-cols-2" role="group" aria-label="Built-in tools">
+            {offered.map((spec) => (
+              <ToolCard key={spec.kind} spec={spec} on={Boolean(selection[spec.kind])} onToggle={() => toggle(spec)} />
+            ))}
+          </div>
+        )}
+        {yours.length > 0 && (
+          <div className="space-y-1.5">
+            <p className="text-[12px] font-medium">You run these</p>
+            <p className="text-[11.5px] text-muted-foreground">
+              The model asks for one, and the chat waits while you type the result, such as a command's output. Nothing runs on this page or
+              on the gateway.
+            </p>
+            <div className="grid gap-2 @xl:grid-cols-2" role="group" aria-label="Tools you run">
+              {yours.map((spec) => (
+                <ToolCard key={spec.kind} spec={spec} on={Boolean(selection[spec.kind])} onToggle={() => toggle(spec)} />
+              ))}
+            </div>
+          </div>
+        )}
         {tools &&
           Object.entries(selection).map(([kind, picked]) => {
             const spec = tools.specs?.[kind];
@@ -443,10 +463,11 @@ export function BuiltinToolsPicker({
               />
             ) : null;
           })}
-        {askers.length > 0 && (
+        {askers.length > 0 && !callerRun && (
           <p className="text-[11.5px] text-muted-foreground">
             {askers.map((s) => kindLabel(s.kind)).join(", ")} {askers.length === 1 ? "is" : "are"} left out: the model asks the caller to
-            run {askers.length === 1 ? "it" : "them"}, and this page has nothing to run {askers.length === 1 ? "it" : "them"} with.
+            run {askers.length === 1 ? "it" : "them"}, and a completion can't wait for an answer. Conversation offers{" "}
+            {askers.length === 1 ? "it" : "them"}, and you type the result.
           </p>
         )}
       </div>
@@ -471,7 +492,7 @@ export function BuiltinToolsPicker({
           Compare engines
         </Button>
       </div>
-      {offered.length > 0 && (
+      {(offered.length > 0 || yours.length > 0) && (
         <p id={id} className="text-xs text-muted-foreground">
           Tools {provider ?? "the provider"} runs during the call, then answers with what they found. These are the ones{" "}
           <span className="font-mono">{tools?.model}</span> has here.

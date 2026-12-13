@@ -6,6 +6,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Markdown } from "@/components/app/Markdown";
 import { ChipRow } from "@/components/response/ChipRow";
 import { BuiltinResults } from "@/components/builtin/BuiltinResults";
+import { kindLabel } from "@/lib/builtin-tools";
 import { cn } from "@/lib/utils";
 import type { Entry } from "./session";
 
@@ -127,7 +128,11 @@ export function Message({ entry }: { entry: Entry }) {
               />
             )}
             <span className="font-medium text-muted-foreground">
-              {call ? "tool call" : `result from ${entry.by === "page" ? "this page" : "you"}`}
+              {call
+                ? entry.builtin
+                  ? `${kindLabel(entry.builtin)} request, for you to run`
+                  : "tool call"
+                : `result from ${entry.by === "page" ? "this page" : "you"}`}
             </span>
             <span className="font-mono font-semibold">{entry.name}</span>
             {failed && <span className="rounded bg-rose-500/15 px-1 font-mono text-[10px] text-rose-700 dark:text-rose-300">is_error</span>}

@@ -1,7 +1,7 @@
 import { ENDPOINTS } from "@/endpoints/registry";
 import { CONVERSATION_FIELDS } from "@/screens/conversation";
 import { useForms } from "@/stores/forms";
-import { buildPayload, converse, DEFAULT_SYSTEM, resetHistory, useSession } from "./session";
+import { answerPending, buildPayload, converse, DEFAULT_SYSTEM, resetHistory, useSession } from "./session";
 import type { EndpointSpec } from "@/endpoints/types";
 
 // The screen supplies the fields, as it does when it renders.
@@ -66,5 +66,46 @@ describe("a stream that fails after text arrived", () => {
     useForms.getState().setValues("conversation", { stream: true });
     await converse(conversation, { question: { text: "Hi", files: [] } });
     expect(useSession.getState().transcript.map((e) => e.kind)).toEqual(["error"]);
+  });
+});
+
+describe("a built-in call the caller runs", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    resetHistory();
+  });
+
+  it("waits for you instead of running a page tool, and your answer joins the history", async () => {
+    const turns = [
+      {
+        text: null,
+        finish_reason: "tool_use",
+        conversation_token: "tok1",
+        tool_calls: [{ id: "toolu_1", name: "bash", input: { command: "ls" }, builtin_tool: "shell" }],
+      },
+      { text: "Two files.", finish_reason: "complete", conversation_token: "tok2", tool_calls: [] },
+    ];
+    const sent: Record<string, unknown>[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        sent.push(JSON.parse(String(init?.body)));
+        return new Response(JSON.stringify(turns[sent.length - 1]), { status: 200, headers: { "content-type": "application/json" } });
+      }),
+    );
+    await converse(conversation, { question: { text: "List the files.", files: [] } });
+    expect(useSession.getState().pending).toEqual([turns[0].tool_calls[0]]);
+    expect(useSession.getState().transcript.find((e) => e.kind === "tool_call")).toMatchObject({ builtin: "shell" });
+
+    answerPending(conversation, { toolu_1: { result: { output: "a.txt\nb.txt" }, is_error: false } });
+    await vi.waitFor(() => expect(useSession.getState().busy).toBe(false));
+    expect(sent).toHaveLength(2);
+    expect((sent[1].messages as unknown[]).at(-1)).toEqual({
+      type: "tool_result",
+      tool_call_id: "toolu_1",
+      result: { output: "a.txt\nb.txt" },
+      is_error: false,
+    });
+    expect(useSession.getState().transcript.at(-1)).toMatchObject({ kind: "assistant", text: "Two files." });
   });
 });
