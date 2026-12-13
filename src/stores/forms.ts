@@ -1,5 +1,5 @@
 // What each endpoint's form holds, kept per endpoint so switching tabs and
-// back keeps your edits, and a value typed on one tab never leaks into
+// back keeps your edits. A value typed on one tab never leaks into
 // another tab with a field of the same name.
 
 import { create } from "zustand";
@@ -52,8 +52,9 @@ export function rawOf(endpoint: EndpointSpec, field: FieldSpec): Raw {
   return held && Object.hasOwn(held, field.name) ? held[field.name] : initial(field);
 }
 
-// Raw control values as a request reads them: empty text is null, numbers are
-// numbers, lines are a list, JSON stays a string until the body is built.
+// Raw control values as a request reads them. An empty text box is null,
+// numbers are numbers, lines are a list, and JSON stays a string until the body
+// is built.
 export function read(field: FieldSpec, raw: Raw): unknown {
   switch (field.type) {
     case "file": {

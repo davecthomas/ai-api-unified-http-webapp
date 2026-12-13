@@ -3,7 +3,7 @@
 // questions of the same inputs. Pictures are the sample's own originals,
 // served from public/assets/.
 //
-// `expected` is this console's answer key, not the sample's: it is set only
+// `expected` is this console's answer key, not the sample's. It is set only
 // where the case's own rules settle the answer (a payroll deposit is income;
 // a lit red lamp means stop). Inputs that are judgment calls (the mixed-up
 // slang, an expiring certificate, every cat case) carry none, and accuracy

@@ -1,5 +1,6 @@
-// Small sets drawn so every option is visible at once: a row of buttons for
-// short values, described cards when each option needs a line of its own.
+// Small sets drawn so every option is visible at once. A row of buttons suits
+// short values, and described cards suit options that each need a line of their
+// own.
 
 import { Check } from "lucide-react";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";

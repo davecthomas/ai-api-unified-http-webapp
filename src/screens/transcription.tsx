@@ -1,10 +1,10 @@
 // POST /v1/transcriptions from the microphone or a file.
 //
-// The gateway tries openai, then google (or the order you give), and moves to
+// The gateway tries openai, then google (or the order you give). It moves to
 // the next engine when one rejects its key, is rate limited, out of quota, or
-// down; `attempts` lists the ones that failed first. A recording goes as the
+// down. `attempts` lists the ones that failed first. A recording goes as the
 // browser made it. The body is JSON with the audio in base64, so it counts
-// against the gateway's general request limit (1 MiB by default): a minute
+// against the gateway's general request limit (1 MiB by default). A minute
 // of speech from the microphone fits easily.
 
 import { useEffect, useRef, useState } from "react";

@@ -1,9 +1,9 @@
 // The response panel's state, and the imperative `pane` API screens write to.
 //
 // A request is one sequence of writes (pending, streaming, done) that several
-// layers make: the runner, a stream reader, a media downloader, a screen's own
-// renderer. A store they all write to keeps those layers independent of the
-// panel that draws it.
+// layers make. Its writers are the runner, a stream reader, a media downloader,
+// and a screen's own renderer. A store they all write to keeps those layers
+// independent of the panel that draws it.
 
 import type { ReactNode } from "react";
 import { create } from "zustand";

@@ -1,5 +1,6 @@
-// What the Spend and Access tabs draw after a successful call: the rollup as
-// a table, and a way to switch the console onto a credential it just minted.
+// What the Spend and Access tabs draw after a successful call. They show the
+// rollup as a table, and a way to switch the console onto a credential it just
+// minted.
 
 import { KeyRound, ShieldCheck } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";

@@ -1,24 +1,24 @@
 // WS /v1/speech-to-speech: one live spoken conversation through the gateway,
 // as the sample console holds one.
 //
-// The browser cannot set headers on a WebSocket, so the key or user token goes
+// The browser cannot set headers on a WebSocket. So the key or user token goes
 // in session.start's `authorization` field (never the query string, which the
-// gateway refuses to read). The microphone is captured by an AudioWorklet,
-// resampled to 16 kHz 16-bit PCM, and sent as binary frames for the whole
-// session, silence included: Nova plays its reply on a clock the input audio
-// drives. The model's voice comes back as 24 kHz PCM and is scheduled on an
-// AudioContext, gap-free, and dropped at once on `interrupted`.
+// gateway refuses to read). An AudioWorklet captures the microphone and
+// resamples it to 16 kHz 16-bit PCM. The audio goes out as binary frames for
+// the whole session, silence included: Nova plays its reply on a clock the
+// input audio drives. The model's voice comes back as 24 kHz PCM and is
+// scheduled on an AudioContext, gap-free, and dropped at once on `interrupted`.
 //
 // The echo guard sends silence while the reply plays (and half a second
-// after), so through speakers the model does not hear itself and interrupt.
+// after). Through speakers, the model then does not hear itself and interrupt.
 // With headphones, turn it off to talk over the model.
 //
 // A session can be shown a picture (an `image` frame, where the capabilities
-// say supports_image_input), carry the last session's exchanges in as
-// `history`, and choose what happens when the conversation outgrows the
+// say supports_image_input). It can carry the last session's exchanges in as
+// `history`. It can also choose what happens when the conversation outgrows the
 // model's context (`context_overflow`).
 //
-// This module holds no React: the screen subscribes to a Session and draws
+// This module holds no React. The screen subscribes to a Session and draws
 // whatever it holds, so the socket and audio logic can be read on its own.
 
 import { connection } from "@/stores/connection";
@@ -512,7 +512,7 @@ export class Session {
     // The assistant's preview (final: false) arrives before its audio, the
     // spoken text (final: true) after, and replaces it. Engines send previews
     // differently: Nova Sonic a whole sentence at a time, OpenAI Realtime word
-    // fragments (" and", "’s"), so a preview that does not repeat the text so
+    // fragments (" and", "’s"). So a preview that does not repeat the text so
     // far is appended to it.
     const last = this.lines[this.lines.length - 1];
     if (last && last.kind === "speech" && last.role === role && !last.final) {

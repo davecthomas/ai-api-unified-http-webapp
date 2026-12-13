@@ -1,6 +1,6 @@
-// The status bar along the bottom: this app's version, the gateway's, the
-// library's and the API's as the gateway reports them, Redis, the URL calls
-// go to, and the related repositories.
+// The status bar along the bottom. It shows this app's version, then the
+// gateway's, the library's and the API's as the gateway reports them. It also
+// shows Redis, the URL calls go to, and the related repositories.
 
 import { Fragment, type ReactNode } from "react";
 import { GitHubMark } from "./Brand";

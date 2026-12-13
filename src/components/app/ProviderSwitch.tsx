@@ -1,5 +1,5 @@
 // The provider every screen calls, chosen once at the top of the sidebar.
-// Picking one moves the engine on every screen it can serve; a screen it
+// Picking one moves the engine on every screen it can serve. A screen it
 // has no engine for keeps its own, and the sidebar marks it.
 
 import { useMemo } from "react";

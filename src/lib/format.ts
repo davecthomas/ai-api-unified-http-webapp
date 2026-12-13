@@ -29,7 +29,7 @@ export function usd(value: unknown): string {
   if (!Number.isFinite(n)) return String(value);
   if (n === 0) return "$0";
   if (n >= 0.01) return `$${n.toFixed(4).replace(/0+$/, "").replace(/\.$/, "")}`;
-  // Sub-cent costs are the norm for one call: three significant figures read
+  // Sub-cent costs are the norm for one call: three digits of precision read
   // better than eight decimal places.
   const fixed = Number(n.toPrecision(3)).toFixed(10).replace(/0+$/, "").replace(/\.$/, "");
   return `$${fixed}`;

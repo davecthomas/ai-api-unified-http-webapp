@@ -1,6 +1,6 @@
 // Endpoint declarations, grouped the way the gateway's capabilities are.
 //
-// Each entry declares its fields and the form is built from them, so a new
+// Each entry declares its fields and the form is built from them. A new
 // field is a line here rather than new form code. The flags are documented
 // on EndpointSpec in ./types.
 
@@ -50,7 +50,7 @@ import * as openai from "@/screens/openai";
 import { cacheTables } from "@/screens/cache";
 import { offerRoundTrip, speechCapabilities, voiceCatalogue } from "@/screens/speech";
 
-// The multi-call screens load when first opened, so the first paint carries
+// The multi-call screens load when first opened, so the first paint includes
 // only the shell and the generic form. The request pane shows a skeleton
 // while one loads, and a load that fails is retried (see lib/lazy).
 const Observability = lazyRetry(() => import("@/screens/observability").then((m) => ({ default: m.Observability })));

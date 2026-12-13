@@ -1,5 +1,5 @@
 // A live level from an AnalyserNode, drawn on animation frames straight into
-// the bars' heights, so the meter moves at the display's rate without
+// the bars' heights. The meter moves at the display's rate without
 // re-rendering the screen around it.
 
 import { useEffect, useRef } from "react";

@@ -1,4 +1,4 @@
-// Helpers around a value a person could type but should not have to: a
+// Helpers around a value a person could type but should not have to. They are a
 // slider for a bounded number, one-click values beside an input, and
 // ready-made texts above a long field.
 

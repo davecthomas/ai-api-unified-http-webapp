@@ -1,8 +1,8 @@
 // WS /v1/speech-to-speech: a live spoken conversation through the gateway.
 //
-// The socket and the audio live in lib/realtime; this screen collects what
-// session.start carries, draws the open Session (its state, the levels both
-// ways, the transcript, the running usage), and writes the start frame and
+// The socket and the audio live in lib/realtime. This screen collects what
+// session.start sends and draws the open Session (its state, the levels both
+// ways, the transcript, the running usage). It also writes the start frame and
 // the closing summary to the response pane. Settings are read from the
 // model's capabilities, so a control the model cannot honor is disabled and
 // says why.
@@ -69,7 +69,7 @@ const ENGINES: Choice[] = [
   { value: "openai-realtime", label: "OpenAI Realtime", description: "OpenAI's realtime voice model" },
 ];
 
-// fills names the engine, so picking a model from the other engine moves
+// fills names the engine. Picking a model from the other engine then moves
 // the engine with it rather than sending a pair the gateway refuses.
 const MODELS: Choice[] = [
   {
@@ -262,7 +262,7 @@ const NO_VERSION = () => 0;
 // --- Pane writes ---------------------------------------------------------------
 
 // A WebSocket has no curl; websocat speaks one from a shell. A server client
-// sends the key as a header, so its session.start carries none.
+// sends the key as a header, so its session.start has none.
 function websocatFor(frame: Record<string, unknown>): string {
   const url = `${connection.base().replace(/^http/, "ws")}/v1/speech-to-speech`;
   return [

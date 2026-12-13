@@ -1,6 +1,7 @@
 // Where a picker's choices come from: the field's own list, the model
-// catalogue for the engine beside it, the voice catalogue, the gateway's
-// transcription engines, or what this console has already been handed.
+// catalogue for the engine beside it, or the voice catalogue. It can also be
+// the gateway's transcription engines, or what this console has already been
+// handed.
 
 import { useQuery } from "@tanstack/react-query";
 import { useConnection } from "@/stores/connection";
@@ -32,7 +33,7 @@ export function useVoiceCatalogue(enabled = true, model = "") {
 }
 
 /**
- * The speech model a form has chosen: its own field fed by the voice-model
+ * The speech model a form has chosen. Its own field draws from the voice-model
  * catalogue, so its voices, formats, and capabilities follow the choice.
  */
 export function useVoiceModel(endpoint: EndpointSpec): string {

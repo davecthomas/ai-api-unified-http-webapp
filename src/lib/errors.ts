@@ -30,7 +30,7 @@ export class HttpError extends Error {
 
 /**
  * The gateway's own words for a failure: FastAPI's `detail`, an `error`, or a
- * `message`, any of which may itself be an object holding one. A validation
+ * `message`. Any of these may itself be an object holding one. A validation
  * list comes back as JSON rather than "[object Object]".
  */
 export function errorDetail(body: unknown): string {

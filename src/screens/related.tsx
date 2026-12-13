@@ -1,9 +1,9 @@
 // Related & rank: what embedding distance measures, by hand.
 //
 // Type a phrase. A chat model writes five sentences that relate to it to
-// different degrees (POST /v1/structured, so the five come back as a list,
-// not as prose to parse), the phrase and the five are embedded in one call
-// (POST /v1/embeddings), and the page ranks the sentences by cosine
+// different degrees. The call is POST /v1/structured, so the five come back as
+// a list, not as prose to parse. The phrase and the five are embedded in one
+// call (POST /v1/embeddings). The page then ranks the sentences by cosine
 // similarity to the phrase. The sample console's embeddings screen does the
 // same with the library directly. A second tab is the sample's "Similarity
 // pair": two texts, one embeddings call, one score.
@@ -40,7 +40,7 @@ const WRITER_SCHEMA = {
   properties: {
     // Exactly five. From gateway 1.45.3 (library 4.11.1) Claude takes these
     // bounds, but as guidance in the field's description rather than a
-    // constraint, so the count is checked below and never trusted.
+    // constraint. So the count is checked below and never trusted.
     sentences: { type: "array", items: { type: "string" }, minItems: COUNT, maxItems: COUNT },
   },
   required: ["sentences"],
@@ -59,8 +59,8 @@ const WRITER_CHOICES = engineChoices(WRITER_ENGINES);
 /** The engines this screen offers, for the provider switch. */
 export const RELATED_ENGINES: readonly string[] = [...new Set([...EMBED_ENGINES, ...WRITER_ENGINES])];
 
-// The provider's engines where it offers them, else the screen's own: an
-// embedder and a writer that work on this deployment out of the box.
+// The provider's engines where it offers them. Otherwise the screen's own: an
+// embedder and a writer that work on this deployment without setup.
 function startingEngines(provider: string) {
   const embed = engineFor(provider, EMBED_ENGINES) ?? "google-gemini";
   const writer = engineFor(provider, WRITER_ENGINES) ?? "claude";

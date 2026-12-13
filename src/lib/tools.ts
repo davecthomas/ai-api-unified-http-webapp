@@ -1,6 +1,6 @@
 // Tools the page itself runs when a model calls them.
 //
-// The gateway is stateless and executes no tools: a turn that wants one ends
+// The gateway is stateless and executes no tools. A turn that wants one ends
 // with finish_reason "tool_use" and the calls, and the caller runs them and
 // sends the results back. These run in the browser, on made-up data, so the
 // loop can be watched end to end without a backend of your own.
@@ -71,8 +71,8 @@ export function has(name: string): boolean {
   return TOOLS.some((t) => t.name === name);
 }
 
-// A tool that fails still answers: the model reads the error and decides
-// what to say, which is the point of is_error.
+// A tool that fails still answers: is_error lets the model read the error and
+// decide what to say.
 export function run(name: string, input: Record<string, unknown> = {}): ToolOutcome {
   if (name === "lookup_ticket") {
     const id = String(input.ticket_id ?? "")

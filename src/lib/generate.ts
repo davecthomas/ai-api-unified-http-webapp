@@ -1,5 +1,5 @@
 // "Generate a sample": a completions call that writes a fresh input for a
-// tab, so trying the images tab does not mean thinking up a prompt first. It
+// tab. Trying the images tab then does not mean thinking up a prompt first. It
 // is an ordinary gateway call, tagged and priced like any other, on the
 // cheapest Claude model with thinking off.
 

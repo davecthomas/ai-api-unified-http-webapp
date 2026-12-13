@@ -2,8 +2,8 @@ import * as React from "react";
 
 // The exact complement of Tailwind's `md:` breakpoint (width >= 48rem), which
 // shows the desktop sidebar. Asking the same media query keeps the two in
-// step: comparing innerWidth to 768 disagreed with the CSS under page zoom,
-// where the viewport can be 767.8px wide and innerWidth rounds it up, leaving
+// step. Comparing innerWidth to 768 disagreed with the CSS under page zoom,
+// where the viewport can be 767.8px wide and innerWidth rounds it up. That left
 // neither the desktop sidebar nor the mobile drawer.
 const MOBILE_QUERY = "(width < 48rem)";
 

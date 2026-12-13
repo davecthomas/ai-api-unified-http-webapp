@@ -1,7 +1,7 @@
 // One declared field as a control. The declaration says what kind of value
-// it holds and where its choices come from; this picks the control a person
-// would want for that (voice cards, a slider, a described list, buttons in
-// a row) and keeps the raw value in the form store.
+// it holds and where its choices come from. This picks the control a person
+// would want for that (voice cards, a slider, a described list, buttons in a
+// row). It keeps the raw value in the form store.
 
 import { useEffect, type ReactNode } from "react";
 import { Paperclip, TriangleAlert, X } from "lucide-react";
@@ -154,8 +154,9 @@ function Clearable({
 }
 
 /**
- * How an engine field stands against the provider switch: set by it, set
- * apart from it on this screen (with a way back), or out of its reach.
+ * How an engine field stands against the provider switch. It is set by the
+ * switch, set apart from it on this screen (with a way back), or out of its
+ * reach.
  */
 function ProviderNote({ endpoint, field, value }: { endpoint: EndpointSpec; field: FieldSpec; value: string }) {
   const provider = providerById(useUi((s) => s.provider));
@@ -185,8 +186,8 @@ export function FieldControl({ endpoint, field }: { endpoint: EndpointSpec; fiel
   const ruledOut = useGate(endpoint, field);
   const range = useRange(endpoint, field);
   const provider = useUi((s) => s.provider);
-  // A blocking gate disables the control; a warning gate leaves it usable;
-  // a hiding gate leaves it out, as a choice this deployment does not offer.
+  // A blocking gate disables the control, and a warning gate leaves it usable.
+  // A hiding gate leaves it out, as a choice this deployment does not offer.
   const gate = field.gate?.warn ? null : ruledOut;
   const warning = field.gate?.warn ? ruledOut : null;
   const id = `${endpoint.id}-${field.name}`;

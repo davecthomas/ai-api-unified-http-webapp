@@ -1,6 +1,6 @@
 // Catalogues as choices a person can read. Each function turns what the
 // gateway (or this console) knows into a name, a line on what it means, and
-// short marks, so a picker never shows a bare identifier on its own.
+// short marks. So a picker never shows a bare identifier on its own.
 
 import type { Choice } from "@/endpoints/types";
 import type { Recent, RecentKind } from "@/stores/recents";
@@ -107,8 +107,8 @@ export function voiceChoices(catalogue: VoiceCatalogue | null): Choice[] {
 }
 
 /**
- * Speech models as a listener would choose them: the friendly name, what it
- * is for, and marks for the default, emotion control, SSML, and a shutdown
+ * Speech models as a listener would choose them: the friendly name and what it
+ * is for. Marks show the default, emotion control, SSML, and a shutdown
  * date the gateway's description announces.
  */
 export function voiceModelChoices(catalogue: VoiceCatalogue | null): Choice[] {

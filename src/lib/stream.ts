@@ -3,7 +3,7 @@
 // Completions send `chunk` events with text and end with `done`, which names
 // the model that answered and its cost. A streamed conversation turn sends
 // `chunk` events (text, or thinking with include_thinking) and ends with a
-// `done` carrying the whole turn. Either can end with an `error` event: the
+// `done` carrying the whole turn. Either can end with an `error` event. Its
 // 200 status line went out before the stream broke, so the failure arrives
 // in-band and is still a failure. Buffering first would show a finished
 // answer and prove nothing about streaming.

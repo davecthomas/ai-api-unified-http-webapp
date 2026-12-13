@@ -1,6 +1,6 @@
-// Which endpoint is open, which dialogs are showing, the color scheme, which
-// sidebar sections the user opened or closed, and the provider the console
-// calls.
+// Which endpoint is open, which dialogs are showing, and the color scheme. It
+// also holds which sidebar sections the user opened or closed, and the provider
+// the console calls.
 // The open endpoint lives in the URL hash, so a reload lands where you were
 // and #conversation links straight to it.
 

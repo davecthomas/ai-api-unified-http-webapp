@@ -1,10 +1,10 @@
-// Ready-made values for the forms: described choices for fields whose valid
-// values the gateway does not publish (image sizes, video models, embedding
-// models), and starting points for the long fields nobody should have to
-// write from a blank box (schemas, tools, routers, prompts).
+// Ready-made values for the forms. Some fields have valid values the gateway
+// does not publish (image sizes, video models, embedding models), so these get
+// described choices. Long fields nobody should have to write from a blank box
+// (schemas, tools, routers, prompts) get starting points.
 //
-// The model and size lists follow the library the gateway pins (4.13.0);
-// a picker built from one still takes a typed value it does not list.
+// The model and size lists follow the library the gateway pins (4.13.0). A
+// picker built from one still takes a typed value it does not list.
 
 import type { Choice, Option, Template } from "./types";
 

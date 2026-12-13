@@ -1,7 +1,7 @@
 import type { EndpointSpec } from "./types";
 
-// How each endpoint is named in the sidebar and the top bar: a short title
-// for the nav, and one line saying what the tab does. The endpoint's own
+// How each endpoint is named in the sidebar and the top bar. Each gets a short
+// title for the nav, and one line saying what the tab does. The endpoint's own
 // label ("POST /v1/completions") stays the route shown under the title.
 //
 // Kept apart from endpoints.js so that file stays about requests.

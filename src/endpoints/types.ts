@@ -1,5 +1,5 @@
-// The shape of an endpoint declaration. Each tab declares its fields and the
-// form is built from them, so a new field is a line in the registry rather
+// The structure of an endpoint declaration. Each tab declares its fields and
+// the form is built from them. A new field is a line in the registry rather
 // than new form code.
 
 import type { ComponentType, ReactNode } from "react";
@@ -18,7 +18,7 @@ export interface Suggestion {
 /**
  * One value a picker offers, described for a person: a name, what it means,
  * and short marks such as a price or "default". A choice that cannot be
- * picked right now carries the reason instead of disappearing.
+ * picked right now holds the reason instead of disappearing.
  */
 export interface Choice {
   value: string;
@@ -66,7 +66,7 @@ export interface Gate {
   /** Leave the control out entirely while the gate is shut: a choice the deployment does not offer. */
   hide?: boolean;
   /**
-   * Leave the control usable and warn instead of disabling it: typing your
+   * Leave the control usable and warn instead of disabling it. Typing your
    * own value and seeing the gateway refuse it is part of exploring.
    */
   warn?: boolean;
@@ -186,8 +186,8 @@ export interface EndpointSpec {
   /** A custom screen in place of the generic form. */
   screen?: ComponentType<ScreenProps>;
   /**
-   * The screen shows its own results (a chat, a live session, a report), so
-   * on a narrow screen sending stays on it instead of moving to the response.
+   * The screen shows its own results (a chat, a live session, a report). On a
+   * narrow screen, sending stays on it instead of moving to the response.
    */
   drawsInPlace?: boolean;
   /** Something richer than JSON after a 2xx. */

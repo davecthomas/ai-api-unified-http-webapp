@@ -2,9 +2,10 @@
 // the loop live in components/chat/session.ts; this screen draws them.
 //
 // The presets mirror the sample console's conversation screen: a tool-use
-// demo, and a fail-fast turn that sets a short request_timeout_seconds with
-// retry_policy "none", so one call gets one attempt and a timeout surfaces as
-// a 504 rather than as two silent SDK retries.
+// demo, and a fail-fast turn. The fail-fast turn sets a short
+// request_timeout_seconds with retry_policy "none". So one call gets one
+// attempt, and a timeout surfaces as a 504 rather than as two silent SDK
+// retries.
 
 import { useEffect, useMemo, useRef } from "react";
 import { ChevronRight, MessagesSquare, RotateCcw, Timer, Wrench } from "lucide-react";

@@ -2,11 +2,11 @@
 //
 // The gateway takes 16-bit signed little-endian mono PCM at the session's
 // input rate, about 32 ms per binary frame. The browser captures at its own
-// rate (usually 48 kHz), so this resamples by averaging each output sample's
-// window of input samples, a crude low-pass that is plenty for speech, and
+// rate (usually 48 kHz). This resamples by averaging each output sample's
+// window of input samples, a crude low-pass that is plenty for speech. It
 // posts one frame's worth of Int16 samples at a time.
 //
-// It posts frames even when the microphone gives nothing: the model's clock
+// It posts frames even when the microphone gives nothing. The model's clock
 // runs on incoming audio, so silence has to keep flowing for the whole
 // session. Muting and the echo guard happen on the main thread, which
 // replaces a frame's samples with zeros before sending it.

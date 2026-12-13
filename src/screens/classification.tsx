@@ -1,17 +1,17 @@
 // Classification through the gateway: the sample console's screen, in a page.
 //
-// A classifier answers one narrow question about an input: which option fits
-// (pick one), whether a condition holds (yes / no), or where it sits on an
-// ordered scale. The library's dedicated classifier engines (Gemini
-// Decisions, OpenAI Decisions, Jev) report calibrated probabilities, but the
-// gateway uses them only inside routing and guardrails and exposes no route
-// for them. What it does expose is POST /v1/structured, which is how the
-// sample asks a chat model to classify: a JSON schema whose only field is an
+// A classifier answers one narrow question about an input. It says which option
+// fits (pick one), whether a condition holds (yes / no), or where the input
+// sits on an ordered scale. The library's dedicated classifier engines (Gemini
+// Decisions, OpenAI Decisions, Jev) report calibrated probabilities. The
+// gateway uses them only inside routing and guardrails and exposes no route for
+// them. What it does expose is POST /v1/structured, which is how the sample
+// asks a chat model to classify. It sends a JSON schema whose only field is an
 // enum of the allowed answers, so the model cannot answer anything else.
 // Those are hard answers, with no probability, and this screen says so.
 //
 // Pictures go to the model directly, as media parts in a structured
-// request's messages, where the sample has to describe each picture first
+// request's messages. The sample has to describe each picture first
 // because no classifier engine reads images.
 
 import { useEffect, useMemo, useRef, useState } from "react";

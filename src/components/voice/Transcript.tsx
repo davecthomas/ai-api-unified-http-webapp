@@ -1,6 +1,6 @@
-// A live conversation as bubbles: what you said on the right, the model on
-// the left, previews faded until the spoken text replaces them, and the
-// session's own notes between turns. It sticks to the bottom while you are
+// A live conversation as bubbles: what you said on the right and the model on
+// the left. Previews stay faded until the spoken text replaces them, and the
+// session's own notes sit between turns. It sticks to the bottom while you are
 // there, and stays put when you scroll up to read.
 
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";

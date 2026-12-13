@@ -1,6 +1,6 @@
 // Who serves a request, as a person thinks of it: the company, not the
 // engine token. Each provider owns the engine tokens it answers to, in the
-// order a screen should prefer them, so one choice sets every screen's
+// order a screen should prefer them. So one choice sets every screen's
 // engine: OpenAI is `openai` on completions, Sora on video, and Realtime
 // for speech to speech.
 

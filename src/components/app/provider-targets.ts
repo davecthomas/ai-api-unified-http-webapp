@@ -1,7 +1,7 @@
-// Every place an engine follows the provider switch: the declared engine
-// fields of each endpoint, the conversation's own fields, and the screens
-// that hold their engine in their own state. applyProvider moves them all at
-// once; servedBy says which screens a provider can serve at all.
+// Every place an engine follows the provider switch. That covers the declared
+// engine fields of each endpoint, the conversation's own fields, and the
+// screens that hold their engine in their own state. applyProvider moves them
+// all at once; servedBy says which screens a provider can serve at all.
 
 import { ENDPOINTS } from "@/endpoints/registry";
 import { CONVERSATION_FIELDS } from "@/screens/conversation";

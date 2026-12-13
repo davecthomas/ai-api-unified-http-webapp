@@ -53,7 +53,7 @@ const samples = new Map<string, Promise<string>>();
 
 /**
  * A short clip of one voice introducing itself, as an object URL. Each voice
- * is synthesised once per gateway and kept for the session, and the call is
+ * is synthesised once per gateway and kept for the session. Its call is
  * recorded like any other, so its cost shows in Observability.
  */
 export function previewVoice(voiceId: string, name: string, model = ""): Promise<string> {
@@ -131,7 +131,7 @@ export async function transcribe(
 }
 
 // How much of the original came back, word for word, by longest common
-// subsequence: robust to a dropped or added word, blind to punctuation.
+// subsequence. It tolerates a dropped or added word and ignores punctuation.
 export function wordMatch(original: string, heard: string): number {
   const words = (s: string) =>
     String(s)

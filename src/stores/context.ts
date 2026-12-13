@@ -1,7 +1,7 @@
 // Who a call is made for: the "Acting as" settings.
 //
-// Gateway 1.45 takes a `tags` object on every route that calls a model, and
-// the library writes each tag onto every event the call logs, cost events
+// Gateway 1.45 takes a `tags` object on every route that calls a model. The
+// library writes each tag onto every event the call logs, cost events
 // included, as tag_<name>. The console sends two on every call, the same two
 // the sample console uses, so spend splits per customer and per project:
 //
@@ -143,8 +143,9 @@ export function problemsOf(v: ContextValues): string[] {
 }
 
 // With "mirror" on, the customer also goes out as X-Caller-Id and the project
-// as X-Project-Id unless set by hand, so GET /v1/costs/summary splits spend
-// the way Observability does. Tags never move spend between rollup groups.
+// as X-Project-Id unless set by hand. That way GET /v1/costs/summary splits
+// spend the way Observability does. Tags never move spend between rollup
+// groups.
 export function attributionHeadersOf(v: ContextValues): Record<string, string> {
   const out: Record<string, string> = {};
   for (const { key, header } of HEADER_FIELDS) {

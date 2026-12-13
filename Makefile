@@ -1,4 +1,4 @@
-# Local harness for the ai-api-unified-http browser console.
+# Local commands for the ai-api-unified-http browser console.
 # `make help` lists targets. A Vite + React app: `make install` once, then
 # `make serve`.
 
@@ -6,7 +6,7 @@ PORT ?= 3000
 
 # Where the service is. The default matches the service's `make serve`. The
 # console's own defaults are the service's dev keys (local-dev-key,
-# local-admin-key); a real key goes in the console's Connection dialog, never
+# local-admin-key). A real key goes in the console's Connection dialog, never
 # in a URL, where it would land in shell and browser history.
 API ?= http://localhost:8080
 URL = http://localhost:$(PORT)/?base=$(API)
@@ -42,8 +42,8 @@ hooks:
 
 # Point the console at a Cloud Run deployment instead of a local service.
 #
-# The base URL is resolved from the deployment rather than pasted, because a
-# Cloud Run URL carries a generated hash that nobody remembers and that changes
+# The base URL is resolved from the deployment rather than pasted. A Cloud Run
+# URL includes a generated hash that nobody remembers and that changes
 # if the service is recreated.
 #
 # The key is deliberately NOT fetched. A deployed key spends real provider

@@ -1,8 +1,8 @@
-// A render error in one screen should cost that screen, not the console: the
+// A render error in one screen should cost that screen, not the console. The
 // sidebar stays usable and the error is shown where the screen was.
 //
 // A screen whose code did not load gets its own message. The page asks its
-// own server whether it answers, so the message can say which case it is: a
+// own server whether it answers. The message can then say which case it is: a
 // stopped server to start again, or a stale page to reload.
 
 import { Component, useEffect, useState, type ErrorInfo, type ReactNode } from "react";

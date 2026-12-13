@@ -1,6 +1,6 @@
-// The left navigation, as in the sample console: the provider every screen
-// calls at the top, every endpoint grouped by capability and searchable, and
-// who calls are made for at the bottom.
+// The left navigation, as in the sample console. At the top, the provider every
+// screen calls. In the middle, every endpoint, grouped by capability and
+// searchable. At the bottom, who calls are made for.
 
 import { useMemo, useRef, useState, useEffect } from "react";
 import { ChevronRight, Search, X } from "lucide-react";
@@ -78,8 +78,8 @@ export function AppSidebar() {
 
   return (
     // On a desktop the sidebar sits between the app's header and status bar,
-    // which carry the app's name and the gateway; on a phone it is a drawer
-    // over the whole page, so it carries both itself, and a close button.
+    // which show the app's name and the gateway. On a phone it is a drawer over
+    // the whole page, so it shows both itself, plus a close button.
     <Sidebar collapsible="offcanvas" className="top-(--header-height)! bottom-(--footer-height)! h-auto!">
       <SidebarHeader className="gap-3 p-3">
         {isMobile && (
@@ -124,9 +124,9 @@ export function AppSidebar() {
           const items = matches.filter((e) => e.group === group.id);
           if (!items.length) return null;
           const Icon = GROUP_ICONS[group.id];
-          // Closed until opened, so every section fits above the fold; the
-          // open endpoint's section shows unless the user closed it, and a
-          // search opens every section with a match.
+          // Closed until opened, so every section fits above the fold. A
+          // section holding the open endpoint shows unless the user closed it,
+          // and a search opens every section with a match.
           const isOpen = searching || (navGroups[group.id] ?? group.id === activeGroup);
           const holdsActive = group.id === activeGroup;
           return (
