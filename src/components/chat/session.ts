@@ -100,9 +100,17 @@ function userMessage({ text, files }: Question): Body {
   };
 }
 
-function buildPayload(spec: EndpointSpec, overrides: Body & { page_tools?: boolean }): Body {
+/**
+ * The library's default system prompt. A turn must carry one, and Bedrock
+ * refuses an empty one, so a blank field sends this.
+ */
+export const DEFAULT_SYSTEM = "You are a helpful assistant.";
+
+/** A turn's body from the form: blank system prompt filled, built-in tools and own tools attached. */
+export function buildPayload(spec: EndpointSpec, overrides: Body & { page_tools?: boolean }): Body {
   const values = readValues(spec);
   const out = promptCache(withBuiltinTools(values, compact(values, ["message", "attach", "page_tools", "tools", "builtin_tools"])));
+  out.system_prompt ??= DEFAULT_SYSTEM;
   const own = values.tools ? (JSON.parse(String(values.tools)) as tools.ToolSpec[]) : null;
   const { page_tools: forcePageTools, ...rest } = overrides;
   const offered = [...(own || []), ...(values.page_tools || forcePageTools ? tools.TOOLS : [])];
