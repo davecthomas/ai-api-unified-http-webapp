@@ -143,7 +143,8 @@ VITE_ADMIN_KEY=your-admin-key      # optional
 ```
 
 Restart `make serve` after editing it. The console then opens at that gateway
-with those keys. The keys go only to that gateway: a `?base=` pointing
+with those keys. Without `API=`, `make serve`, `make open`, and `make check`
+use that gateway too. The keys go only to that gateway: a `?base=` pointing
 elsewhere starts with the dev keys. Only the dev server reads the file, so
 `npm run build` never puts a key in the bundle. A `?base=`, `?key=`, or
 `?admin=` in the URL still wins over the file.
@@ -177,11 +178,13 @@ make serve API=http://localhost:9000
 ```
 
 `make serve` runs the Vite dev server with hot reload. It prints a URL with
-`?base=`, so the console opens already pointed at the right service. The
-console's default keys are the service's dev keys (`local-dev-key`,
-`local-admin-key`), and both stay editable in the Connection dialog. A key
-never goes in the URL, where it would land in shell and browser history.
-`make open` does the same as `make serve` and opens a browser.
+`?base=`, so the console opens already pointed at the right service. If
+`.env.development.local` names a gateway and you don't pass `API=`, the URL has
+no `?base=` and the console reads the gateway from the file. The console's
+default keys are the service's dev keys (`local-dev-key`, `local-admin-key`),
+and both stay editable in the Connection dialog. A key never goes in the URL,
+where it would land in shell and browser history. `make open` does the same as
+`make serve` and opens a browser.
 
 Keep it running while you use the console: the browser fetches each screen's
 code from it the first time you open that screen. If it stops, a screen you have not
