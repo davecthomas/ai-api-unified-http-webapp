@@ -91,6 +91,11 @@ export function Message({ entry }: { entry: Entry }) {
               <p className="text-muted-foreground italic">(no text)</p>
             )}
           </div>
+          {entry.cutOff && (
+            <p className="text-[11.5px] text-amber-700 dark:text-amber-400">
+              Cut off: the stream failed after this text. It didn't join the history, and your message is still in the box to send again.
+            </p>
+          )}
           {entry.tools && <BuiltinResults body={entry.tools} />}
           {entry.chips.length > 0 && <ChipRow chips={entry.chips} className="gap-1" />}
         </div>

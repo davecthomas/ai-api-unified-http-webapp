@@ -46,7 +46,16 @@ export interface ToolCall {
 
 type EntryBody =
   | { kind: "user"; text: string; files: string[] }
-  | { kind: "assistant"; text: string; thinking?: string; chips: Chip[]; live?: boolean; tools?: Body }
+  | {
+      kind: "assistant";
+      text: string;
+      thinking?: string;
+      chips: Chip[];
+      live?: boolean;
+      tools?: Body;
+      /** The stream failed after this text arrived. Shown, but never sent back as history. */
+      cutOff?: boolean;
+    }
   | { kind: "tool_call"; name: string; input: unknown }
   | { kind: "tool_result"; by: "page" | "you"; name: string; result: unknown; is_error: boolean }
   | { kind: "error"; text: string; tools?: Body }
@@ -140,11 +149,17 @@ async function sendTurn(spec: EndpointSpec, payload: Body, label: string): Promi
 
   if (streaming && response.ok) {
     const live = push({ kind: "assistant", text: "", chips: [], live: true });
+    let arrived = "";
     const done = await renderStream(response, started, {
       turn: true,
-      onText: (text, thinking) => patch(live, { text, thinking }),
+      onText: (text, thinking) => {
+        arrived = text || thinking || arrived;
+        patch(live, { text, thinking });
+      },
     });
-    drop(live);
+    // A stream can fail after text arrived: keep that text in view, marked cut off.
+    if ((!done || done.error) && arrived) patch(live, { live: false, cutOff: true });
+    else drop(live);
     record(spec, { path: PATH, status: response.status, body: done, ms: elapsed(), tags, stream: true });
     if (!done || done.error) {
       // A refusal or a pause after text still says what the tools found.
