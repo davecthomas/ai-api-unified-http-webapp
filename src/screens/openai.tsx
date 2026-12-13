@@ -10,7 +10,7 @@
 // comments while an engine that does not stream natively works.
 
 import { connection } from "@/stores/connection";
-import { events, headersFor, send } from "@/lib/http";
+import { events, headersFor, json, send } from "@/lib/http";
 import { pretty } from "@/lib/format";
 import { pane } from "@/stores/response";
 import { Answer, CodeBlock, Disclosure } from "@/components/app/CodeBlock";
@@ -29,10 +29,14 @@ let modelBase: string | null = null;
 export async function modelSuggestions(kind: "chat" | "embeddings" = "chat"): Promise<Suggestion[]> {
   if (!modelIds || modelBase !== connection.base()) {
     modelBase = connection.base();
-    modelIds = send({ id: "openai-models", profile: true }, { method: "GET", path: `${OPENAI_BASE}/models` })
-      .then((r) => (r.ok ? (r.json() as Promise<{ data: { id: string }[] }>) : { data: [] }))
-      .then((d) => d.data.map((m) => m.id))
-      .catch(() => []);
+    const asked = send({ id: "openai-models", profile: true }, { method: "GET", path: `${OPENAI_BASE}/models` })
+      .then((r) => json<{ data: { id: string }[] }>(r))
+      .then((d) => d.data.map((m) => m.id));
+    // Keep only an answer, so a failed read is asked again next time.
+    asked.catch(() => {
+      if (modelIds === asked) modelIds = null;
+    });
+    modelIds = asked;
   }
   const ids = await modelIds;
   return ids

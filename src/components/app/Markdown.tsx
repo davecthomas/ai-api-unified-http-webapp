@@ -2,10 +2,11 @@
 // and nothing needs them until an answer arrives. Until they load, the text
 // shows as it is, so nothing waits on the chunk.
 
-import { lazy, Suspense } from "react";
+import { Suspense } from "react";
+import { lazyRetry } from "@/lib/lazy";
 import { cn } from "@/lib/utils";
 
-const MarkdownView = lazy(() => import("./MarkdownView"));
+const MarkdownView = lazyRetry(() => import("./MarkdownView"));
 
 export function Markdown({ text, className }: { text: string; className?: string }) {
   return (

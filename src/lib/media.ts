@@ -10,6 +10,7 @@ import { noteRecents } from "@/stores/recents";
 import { connection } from "@/stores/connection";
 import { pane } from "@/stores/response";
 import { events, send } from "@/lib/http";
+import { errorDetail, HttpError } from "@/lib/errors";
 import { kb, pretty } from "@/lib/format";
 import type { Body, EndpointSpec, Values } from "@/endpoints/types";
 
@@ -31,7 +32,8 @@ export async function fetchArtifact(
   const headers: Record<string, string> = { authorization: `Bearer ${connection.bearer()}` };
   if (range) headers.range = range;
   const response = await fetch(url, { headers, signal });
-  if (!response.ok || !response.body) throw new Error(`HTTP ${response.status}: ${await response.text()}`);
+  if (!response.ok) throw await HttpError.from(response);
+  if (!response.body) throw new Error(`HTTP ${response.status} with no body`);
   const total = Number(response.headers.get("content-length")) || 0;
   const reader = response.body.getReader();
   const parts: BlobPart[] = [];
@@ -122,7 +124,7 @@ export async function followVideo(
     } else if (event === "done") {
       break;
     } else if (event === "error") {
-      failure = String(d.detail || d.error || "generation failed");
+      failure = errorDetail(d) || "generation failed";
       break;
     }
   }

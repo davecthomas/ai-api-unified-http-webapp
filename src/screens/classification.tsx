@@ -32,6 +32,7 @@ import { Segmented } from "@/components/pickers/ChoiceButtons";
 import { QuickValues } from "@/components/pickers/ValueHelpers";
 import { ENGINES } from "@/endpoints/fields";
 import { explain } from "@/lib/explain";
+import { errorDetail, failureLine } from "@/lib/errors";
 import { parseJson, usd } from "@/lib/format";
 import { curlFor, record, redact, send, withTags } from "@/lib/http";
 import { cn } from "@/lib/utils";
@@ -200,7 +201,7 @@ async function ask(
     const ms = Math.round(performance.now() - started);
     record(endpoint, { path: PATH, status: response.status, body: parsed, ms, tags: (body.tags as Record<string, string>) || null });
     if (!response.ok) {
-      const error = String(parsed?.detail || parsed?.error || `HTTP ${response.status}`);
+      const error = errorDetail(parsed) || `HTTP ${response.status}`;
       return { error, ms, status: response.status, engine };
     }
     const data = parsed?.data as { answer?: Answer } | undefined;
@@ -216,8 +217,7 @@ async function ask(
       cache: parsed?.cache_hit === true,
     };
   } catch (error) {
-    const stopped = (error as Error).name === "AbortError";
-    return { error: stopped ? "stopped" : String(error), ms: Math.round(performance.now() - started), engine };
+    return { error: failureLine(error), ms: Math.round(performance.now() - started), engine };
   }
 }
 
@@ -552,7 +552,7 @@ export function Classification({ endpoint }: ScreenProps) {
       if (which === "single") await runSingle(targets);
       else await runCompare(targets);
     } catch (error) {
-      pane.write("err", "Classification failed", String(error));
+      pane.fail("Classification", error);
     } finally {
       setBusy(false);
     }

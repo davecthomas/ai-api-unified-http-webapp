@@ -26,7 +26,7 @@ import { engineFor } from "@/lib/providers";
 import { useUi } from "@/stores/ui";
 import { EMBED_MODELS } from "./picker-presets";
 import { EMBED_ENGINES } from "@/endpoints/fields";
-import { explain } from "@/lib/explain";
+import { errorDetail, HttpError } from "@/lib/errors";
 import { parseJson, usd } from "@/lib/format";
 import { curlFor, record, redact, send, withTags } from "@/lib/http";
 import { cn } from "@/lib/utils";
@@ -99,17 +99,6 @@ interface Written {
   engine?: string;
   model?: string;
   usd_cost?: string | null;
-}
-
-/** A gateway refusal, kept whole so the pane can explain it. */
-class CallError extends Error {
-  readonly status: number;
-  readonly text: string;
-  constructor(status: number, text: string, message: string) {
-    super(message);
-    this.status = status;
-    this.text = text;
-  }
 }
 
 function cosine(a: number[], b: number[]): number {
@@ -261,14 +250,9 @@ export function Related({ endpoint }: ScreenProps) {
       tags: (body.tags as Record<string, string>) || null,
     });
     if (!response.ok) {
-      throw new CallError(response.status, text, `${path} answered ${response.status}: ${String(parsed?.detail || parsed?.error || "")}`);
+      throw new HttpError(response.status, text, { message: `${path} answered ${response.status}: ${errorDetail(parsed)}` });
     }
     return parsed || {};
-  }
-
-  function fail(heading: string, error: unknown) {
-    pane.write("err", heading, String(error instanceof Error ? error.message : error));
-    if (error instanceof CallError) pane.hint(explain(error.status, error.text));
   }
 
   const embedBody = (inputs: string[]): Body => {
@@ -331,7 +315,7 @@ export function Related({ endpoint }: ScreenProps) {
       );
       pane.chips(written);
     } catch (error) {
-      if (alive.current) fail("Related & rank failed", error);
+      if (alive.current) pane.fail("Related & rank", error);
     } finally {
       if (alive.current) {
         setBusy(null);
@@ -365,7 +349,7 @@ export function Related({ endpoint }: ScreenProps) {
       );
       pane.chips(result);
     } catch (error) {
-      if (alive.current) fail("compare failed", error);
+      if (alive.current) pane.fail("Compare", error);
     } finally {
       if (alive.current) setBusy(null);
     }

@@ -24,7 +24,8 @@
 import { connection } from "@/stores/connection";
 import { useLedger } from "@/stores/ledger";
 import type { Tags } from "@/stores/context";
-import { send } from "@/lib/http";
+import { json, send } from "@/lib/http";
+import { failureLine } from "@/lib/errors";
 import type { ToolOutcome, ToolSpec } from "@/lib/tools";
 
 export const IN_RATE = 16000;
@@ -88,13 +89,13 @@ export interface Capabilities {
 // No provider call and no credential needed, so it is cheap to ask on every
 // engine or model change. The profile header goes along, since a profile can
 // name its own speech model.
-export async function fetchCapabilities(engine: string, model: string): Promise<Capabilities | null> {
+export async function fetchCapabilities(engine: string, model: string): Promise<Capabilities> {
   const q = new URLSearchParams();
   if (engine) q.set("engine", engine);
   if (model) q.set("model", model);
   const query = q.toString();
   const response = await send({ method: "GET", profile: true }, { path: `/v1/speech-to-speech/capabilities${query ? `?${query}` : ""}` });
-  return response.ok ? ((await response.json()) as Capabilities) : null;
+  return json<Capabilities>(response);
 }
 
 // --- Frames ------------------------------------------------------------------
@@ -348,9 +349,8 @@ export class Session {
 
   /** Opening failed before the socket was up: say why and let go of the mic. */
   fail(error: unknown) {
-    const text = String(error);
-    const denied = /Permission|NotAllowed/.test(text);
-    this.note(`could not start: ${text}${denied ? " — allow the microphone for this page" : ""}`, "error");
+    const denied = /Permission|NotAllowed/.test(String(error));
+    this.note(`could not start: ${failureLine(error)}${denied ? " — allow the microphone for this page" : ""}`, "error");
     this.status = "ended";
     this.ws?.close();
     this.teardown();
