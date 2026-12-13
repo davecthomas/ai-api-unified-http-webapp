@@ -1293,12 +1293,14 @@ export const ENDPOINTS: EndpointSpec[] = [
   {
     id: "health",
     group: "service",
-    label: "GET /healthz",
+    label: "GET /health",
     method: "GET",
-    path: () => "/healthz",
+    path: () => "/health",
     anonymous: true,
     fields: [],
-    note: "Public, so this proves the service answers without a key.",
+    note:
+      "Public, so this proves the service answers without a key. The gateway also serves /healthz, but on Cloud Run " +
+      "Google's front end answers that path itself with a 404.",
   },
   {
     id: "readyz",

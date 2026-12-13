@@ -4,7 +4,7 @@
 
 <h1 align="center">Sample Web App for ai-api-unified-http</h1>
 
-<p align="center"><code>ai-api-unified-http-webapp</code> 2.7.3</p>
+<p align="center"><code>ai-api-unified-http-webapp</code> 2.7.4</p>
 
 <p align="center">
   <strong>Web app sample showing use of the AI API Unified HTTP gateway.</strong><br>
@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="https://github.com/davecthomas/ai-api-unified-http-webapp/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/davecthomas/ai-api-unified-http-webapp/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <img alt="Version 2.7.3" src="https://img.shields.io/badge/version-2.7.3-6366f1">
+  <img alt="Version 2.7.4" src="https://img.shields.io/badge/version-2.7.4-6366f1">
   <a href="https://github.com/davecthomas/ai-api-unified-http"><img alt="Checked against gateway 2.1.0" src="https://img.shields.io/badge/gateway-2.1.0-0ea5e9"></a>
   <a href="https://pypi.org/project/ai-api-unified/"><img alt="ai-api-unified 4.15.0" src="https://img.shields.io/badge/ai--api--unified-4.15.0-3776ab?logo=python&logoColor=white"></a>
   <a href="https://github.com/davecthomas/ai-api-unified-http-webapp/commits/main"><img alt="Last commit" src="https://img.shields.io/github/last-commit/davecthomas/ai-api-unified-http-webapp"></a>
@@ -47,9 +47,8 @@ browser counterpart of the terminal
 [sample app](https://github.com/davecthomas/sample-ai-api-unified): the same
 cases and screens, reached through the gateway instead of the library.
 
-Checked against gateway **2.1.0** (library 4.15.0), from its release branch
-([PR #100](https://github.com/davecthomas/ai-api-unified-http/pull/100)). The
-console reads the version of whatever you point it at and flags an older one.
+Checked against gateway **2.1.0** (library 4.15.0). The console reads the
+version of whatever you point it at and flags an older one.
 
 Built with [React 19](https://react.dev), [TypeScript](https://www.typescriptlang.org)
 (strict), and [Vite](https://vite.dev). Components come from
@@ -96,8 +95,8 @@ become views behind a switch.
 
 | Layer | Repository | Version checked against | Role |
 |---|---|---|---|
-| Console | [ai-api-unified-http-webapp](https://github.com/davecthomas/ai-api-unified-http-webapp) | **2.7.3** (this repo) | Exercises every gateway endpoint by hand, in a browser. |
-| Service | [ai-api-unified-http](https://github.com/davecthomas/ai-api-unified-http) | **2.1.0** ([PR #100](https://github.com/davecthomas/ai-api-unified-http/pull/100), in review) | Exposes the library over HTTP, with an OpenAPI spec and generated TypeScript clients. |
+| Console | [ai-api-unified-http-webapp](https://github.com/davecthomas/ai-api-unified-http-webapp) | **2.7.4** (this repo) | Exercises every gateway endpoint by hand, in a browser. |
+| Service | [ai-api-unified-http](https://github.com/davecthomas/ai-api-unified-http) | **[2.1.0](https://github.com/davecthomas/ai-api-unified-http/tree/v2.1.0)** | Exposes the library over HTTP, with an OpenAPI spec and generated TypeScript clients. |
 | **Library** | **[ai-api-unified](https://github.com/davecthomas/ai-api-unified)** ([PyPI](https://pypi.org/project/ai-api-unified/)) | **4.15.0**, the version the gateway pins | **The product.** Everything above exists to show it working. |
 | Sample | [sample-ai-api-unified](https://github.com/davecthomas/sample-ai-api-unified) | **0.13.0** | A terminal app (Textual) that calls the library directly. This console follows its screens and cases. |
 
@@ -165,6 +164,13 @@ The `make remote` target does not fetch the key. A deployed key spends real prov
 Connection dialog, which keeps it in one place you can clear.
 
 Needs `gcloud` installed and authenticated against a project you can read.
+
+The console checks the gateway at `/health`, not `/healthz`. On Cloud Run,
+Google's front end answers `/healthz` itself with a 404, so the request never
+reaches the gateway. Every gateway since 1.0.0 serves both paths.
+
+A deployment from the gateway's own `config/models.json` turns every built-in
+tool off, so the picker shows none until the operator allows some.
 
 ### At a service running on your machine
 
@@ -346,7 +352,7 @@ know is a picker, labeled in words with its API name beside it in small type:
 | | `DELETE /v1/model-profiles/{id}` | Delete a profile (prints `curl`) |
 | Service | `GET /v1/admin/cache` | The response cache's counters per operation and its live entries (admin key) |
 | | `DELETE /v1/admin/cache` | Clear the cache, or one operation's entries |
-| | `GET /healthz` | Liveness and versions, sent with **no** key |
+| | `GET /health` | Liveness and versions, sent with **no** key |
 | | `GET /readyz` | Readiness: startup finished, Redis reachable |
 | | `GET /v1/models` | Model catalog with lifecycle and pricing |
 
@@ -454,7 +460,7 @@ failing silently.
 
 ### The gateway badge
 
-The gateway status in the header reads `/healthz` and `/readyz` every 30
+The gateway status in the header reads `/health` and `/readyz` every 30
 seconds and whenever the base URL changes. The status bar along the bottom
 shows the gateway, library, and API versions and whether Redis is up, beside
 this console's own version. A gateway that refuses the health check, or a URL
@@ -660,7 +666,7 @@ be a re-download rather than a re-generation.
 engine and model filled in. The engine travels with it every time, since a
 batch lives in one provider's account and the id alone does not say which.
 
-**Clearing the key shows the real 401.** The console always sends `GET /healthz` without
+**Clearing the key shows the real 401.** The console always sends `GET /health` without
 one, so both the public and gated paths are visible.
 
 ## Configuration
@@ -700,7 +706,9 @@ uses, fee, and sources. `2.7.1` reads the tool fee from `builtin_tool_usd` and
 400 with no `error` code: the gateway's own checks refused it, and its `detail`
 says what to change. `2.7.3` keeps the text of a streamed turn that fails
 partway, marked cut off, ready for library 4.16.0, where every major engine
-streams turns.
+streams turns. `2.7.4` follows the gateway 2.1.0 release: it checks the gateway
+at `/health`, which works on Cloud Run, and explains an advisor model that a
+user token doesn't allow.
 
 Bump **minor** when you add a screen or field, **patch** for fixes and copy
 changes, and **major** if the console stops working against a service version it

@@ -1,5 +1,6 @@
-// The gateway's own report of itself: /healthz for versions, /readyz for
-// Redis. Every screen is written against one gateway version, and an older
+// The gateway's own report of itself: /health for versions, /readyz for
+// Redis. /health, not /healthz: Google's front end answers /healthz itself on
+// Cloud Run with a 404, and every gateway since 1.0.0 serves both. Every screen is written against one gateway version, and an older
 // deployment answers some of them with 404 or 422, so the shell shows both.
 
 import { useQuery } from "@tanstack/react-query";
@@ -30,9 +31,9 @@ async function probe(base: string): Promise<GatewayStatus> {
   const [health, ready] = await Promise.all([
     // A refusal or a stranger's page is "not answering", never a gateway of
     // version undefined.
-    fetch(`${base}/healthz`).then(async (r) => {
+    fetch(`${base}/health`).then(async (r) => {
       const body = (await r.json()) as Partial<Health>;
-      if (!r.ok || typeof body.service_version !== "string") throw new Error(`healthz answered ${r.status}`);
+      if (!r.ok || typeof body.service_version !== "string") throw new Error(`health answered ${r.status}`);
       return body as Health;
     }),
     fetch(`${base}/readyz`)
