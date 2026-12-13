@@ -74,7 +74,7 @@ export function ConnectionDialog() {
             {gateway.isLoading && <span className="text-muted-foreground">checking…</span>}
             {gateway.isError && (
               <span className="text-rose-600 dark:text-rose-400">
-                No answer from /healthz. Is the service running, and does its HTTP_CORS_ORIGINS admit {location.origin}?
+                No answer from /health. Is the service running, and does its HTTP_CORS_ORIGINS admit {location.origin}?
               </span>
             )}
             {gateway.data && (

@@ -69,7 +69,7 @@ function stubGateway() {
       calls.push({ url, body: init?.body ? JSON.parse(String(init.body)) : null });
       const json = (body: object, status = 200) =>
         new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
-      if (url.endsWith("/healthz")) return json({ status: "ok", service_version: "2.1.0", api_version: "v1", library_version: "4.15.0" });
+      if (url.endsWith("/health")) return json({ status: "ok", service_version: "2.1.0", api_version: "v1", library_version: "4.15.0" });
       if (url.endsWith("/readyz")) return json({ status: "ok", checks: {} });
       const engine = new URL(url, "http://x").searchParams.get("engine") ?? "";
       if (url.includes("/v1/models")) return MODELS[engine] ? json(MODELS[engine]) : json({ error: "unknown_engine" }, 400);

@@ -5,6 +5,8 @@ export function explain(status: number, text: string): string {
   if (status === 403 && text.includes("builtin_tool_denied"))
     return "The deployment turns this built-in tool off. Its allow and deny lists (config/models.json, completions.builtin_tools) name the pattern that denied it; an operator changes them.";
   if (status === 403 && text.includes("model_denied")) return "The deployment denies the model named here, such as an advisor's model.";
+  if (status === 403 && /user token does not allow the advisor/i.test(text))
+    return "This user token's models list leaves out the advisor's model. Pick an advisor model the token allows, or use a client key.";
   if (status === 403 && /run grant|grant's turn/i.test(text) && /built-?in/i.test(text))
     return "A run grant's turns can't use built-in tools: web fetch would read any URL the conversation names, past the run's sandbox.";
   if (status === 502 && text.includes("turn_paused"))

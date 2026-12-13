@@ -17,7 +17,7 @@ function stubGateway(health: object | null) {
     vi.fn(async (url: string) => {
       const json = (body: object, status = 200) =>
         new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
-      if (String(url).endsWith("/healthz")) return health ? json(health) : json({ error: "unavailable" }, 503);
+      if (String(url).endsWith("/health")) return health ? json(health) : json({ error: "unavailable" }, 503);
       if (String(url).endsWith("/readyz")) return json({ status: "ok", checks: { redis: "ok" } });
       return json({ error: "unavailable" }, 503);
     }),

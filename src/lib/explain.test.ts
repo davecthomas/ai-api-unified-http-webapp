@@ -20,5 +20,8 @@ describe("explaining a 400", () => {
     expect(explain(403, body({ error: "builtin_tool_denied", builtin_tool: "web_fetch" }))).toMatch(/turns this built-in tool off/);
     expect(explain(403, body({ error: "model_denied" }))).toMatch(/denies the model/);
     expect(explain(502, body({ error: "turn_paused" }))).toMatch(/paused/);
+    expect(explain(403, body({ detail: "builtin_tools: this user token does not allow the advisor model claude:claude-opus-5." }))).toMatch(
+      /token's models list leaves out the advisor/,
+    );
   });
 });
