@@ -36,7 +36,10 @@ export async function renderStream(
     const d = (data || {}) as Body;
     if (event === "comment") {
       keepalives += 1;
-      pane.status("pending", `waiting… ${keepalives} keepalive(s), ${ms} ms — this engine sends the turn in one piece`);
+      pane.status(
+        "pending",
+        `waiting… ${keepalives} keepalive(s), ${ms} ms — no text yet: the model is thinking or running a tool, or this engine sends its answer whole`,
+      );
     } else if (event === "chunk") {
       chunks += 1;
       if (d.thinking) thinking += String(d.thinking);
