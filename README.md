@@ -4,7 +4,7 @@
 
 <h1 align="center">Sample Web App for ai-api-unified-http</h1>
 
-<p align="center"><code>ai-api-unified-http-webapp</code> 2.6.1</p>
+<p align="center"><code>ai-api-unified-http-webapp</code> 2.7.0</p>
 
 <p align="center">
   <strong>Web app sample showing use of the AI API Unified HTTP gateway.</strong><br>
@@ -14,9 +14,9 @@
 
 <p align="center">
   <a href="https://github.com/davecthomas/ai-api-unified-http-webapp/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/davecthomas/ai-api-unified-http-webapp/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <img alt="Version 2.6.1" src="https://img.shields.io/badge/version-2.6.1-6366f1">
-  <a href="https://github.com/davecthomas/ai-api-unified-http"><img alt="Checked against gateway 1.46.0" src="https://img.shields.io/badge/gateway-1.46.0-0ea5e9"></a>
-  <a href="https://pypi.org/project/ai-api-unified/"><img alt="ai-api-unified 4.13.0" src="https://img.shields.io/badge/ai--api--unified-4.13.0-3776ab?logo=python&logoColor=white"></a>
+  <img alt="Version 2.7.0" src="https://img.shields.io/badge/version-2.7.0-6366f1">
+  <a href="https://github.com/davecthomas/ai-api-unified-http"><img alt="Checked against gateway 2.1.0" src="https://img.shields.io/badge/gateway-2.1.0-0ea5e9"></a>
+  <a href="https://pypi.org/project/ai-api-unified/"><img alt="ai-api-unified 4.15.0" src="https://img.shields.io/badge/ai--api--unified-4.15.0-3776ab?logo=python&logoColor=white"></a>
   <a href="https://github.com/davecthomas/ai-api-unified-http-webapp/commits/main"><img alt="Last commit" src="https://img.shields.io/github/last-commit/davecthomas/ai-api-unified-http-webapp"></a>
   <br>
   <img alt="React 19" src="https://img.shields.io/badge/React-19-149eca?logo=react&logoColor=white">
@@ -47,8 +47,9 @@ browser counterpart of the terminal
 [sample app](https://github.com/davecthomas/sample-ai-api-unified): the same
 cases and screens, reached through the gateway instead of the library.
 
-Checked against gateway **1.46.0** (library 4.13.0). The console reads the
-version of whatever you point it at and flags an older one.
+Checked against gateway **2.1.0** (library 4.15.0), from its release branch
+([PR #100](https://github.com/davecthomas/ai-api-unified-http/pull/100)). The
+console reads the version of whatever you point it at and flags an older one.
 
 Built with [React 19](https://react.dev), [TypeScript](https://www.typescriptlang.org)
 (strict), and [Vite](https://vite.dev). Components come from
@@ -95,14 +96,14 @@ become views behind a switch.
 
 | Layer | Repository | Version checked against | Role |
 |---|---|---|---|
-| Console | [ai-api-unified-http-webapp](https://github.com/davecthomas/ai-api-unified-http-webapp) | **2.6.1** (this repo) | Exercises every gateway endpoint by hand, in a browser. |
-| Service | [ai-api-unified-http](https://github.com/davecthomas/ai-api-unified-http) | **1.46.0** | Exposes the library over HTTP, with an OpenAPI spec and generated TypeScript clients. |
-| **Library** | **[ai-api-unified](https://github.com/davecthomas/ai-api-unified)** ([PyPI](https://pypi.org/project/ai-api-unified/)) | **4.13.0**, the version the gateway pins | **The product.** Everything above exists to show it working. |
+| Console | [ai-api-unified-http-webapp](https://github.com/davecthomas/ai-api-unified-http-webapp) | **2.7.0** (this repo) | Exercises every gateway endpoint by hand, in a browser. |
+| Service | [ai-api-unified-http](https://github.com/davecthomas/ai-api-unified-http) | **2.1.0** ([PR #100](https://github.com/davecthomas/ai-api-unified-http/pull/100), in review) | Exposes the library over HTTP, with an OpenAPI spec and generated TypeScript clients. |
+| **Library** | **[ai-api-unified](https://github.com/davecthomas/ai-api-unified)** ([PyPI](https://pypi.org/project/ai-api-unified/)) | **4.15.0**, the version the gateway pins | **The product.** Everything above exists to show it working. |
 | Sample | [sample-ai-api-unified](https://github.com/davecthomas/sample-ai-api-unified) | **0.13.0** | A terminal app (Textual) that calls the library directly. This console follows its screens and cases. |
 
 The layers are separate repos so each versions on its own, and so the service
 stays a lean wrapper rather than absorbing a sample consumer. An older gateway
-still works: the gateway status in the header turns amber below 1.46.0, and where a
+still works: the gateway status in the header turns amber below 2.1.0, and where a
 route or method is missing the console says so (before 1.45.2, for one, a
 browser cannot send `PUT` or `DELETE`, so those tabs print the `curl` command).
 
@@ -240,6 +241,35 @@ choice.
 Images, voices, and text to speech take no engine, so they use the
 deployment's own. The OpenAI-compatible routes name the engine
 inside the model (`claude:claude-haiku-5-5`).
+
+### Built-in tools: web search and more
+
+Completions and Conversation have a **Built-in tools** picker under the model.
+A built-in tool is one the provider runs during the call, such as web search
+or a code sandbox. The model then answers with what it found. The picker shows a card for each tool the chosen model has, with the
+gateway's own description, so a tool the library adds later shows up with no
+change here. Turning a card on opens its options, built from the option list
+the gateway reports, required ones first. The line under the cards shows the
+`builtin_tools` the request will send.
+
+The tools differ by engine and model. **Compare engines** opens a table of
+which engine offers which tool on this deployment, and moves the form to one.
+The plain `openai` engine (Chat Completions) has none, so the picker offers a
+switch to `openai-responses`. A gateway ships with every tool turned off, so an
+empty picker can mean the operator has allowed none. They do that in the
+gateway's `config/models.json`, under `completions.builtin_tools`. Shell, text
+editor, apply patch, and memory are left out: the model asks the caller to run
+those, and this page has nothing to run them with.
+
+The page checks the choice before sending. It stops a call with a required
+option left blank, both domain lists set, a URL where a bare domain belongs, or
+a tool that can't share a turn with your own tools. The answer comes with a
+**Built-in tools** panel. It shows how often each tool ran and its fee, which
+is already part of the call's cost. A tool with no per-use price gets a note
+instead. The panel also lists the pages the answer cites, as links, and each
+run's input, output, and files. When the provider pauses a conversation turn's
+tool run, a **Continue** button resumes it. Built-in tools arrive in gateway
+2.1.0; against an older gateway the picker says so.
 
 **Fields offer choices.** A field whose values the gateway or the console can
 know is a picker, labeled in words with its API name beside it in small type:
@@ -657,7 +687,9 @@ plainly when a screen's code did not load (usually a stopped `make serve`)
 and offers a reload, and gives background reads one retry policy. `2.6.0`
 reads a local gateway and its keys from `.env.development.local`, so a reload
 keeps the connection. `2.6.1` rewords this README and the text the app shows
-in plainer language.
+in plainer language. `2.7.0` follows gateway 2.1.0 and library 4.15.0: a
+built-in tools picker on Completions and Conversation, with each answer's tool
+uses, fee, and sources.
 
 Bump **minor** when you add a screen or field, **patch** for fixes and copy
 changes, and **major** if the console stops working against a service version it

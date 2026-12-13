@@ -36,6 +36,19 @@ describe("chipsFor", () => {
     expect(texts({}, { cost: "0.5", remaining: "598", limit: "600" })).toEqual(["$0.5", "rate 598/600 left"]);
   });
 
+  it("counts built-in tool uses and shows their fee inside the cost", () => {
+    expect(texts({ usd_cost: "0.0737", builtin_tool_uses: { web_search: 1, web_fetch: 2 }, builtin_tool_usd: "0.01" })).toEqual([
+      "$0.0737",
+      "Web search ×1, Web fetch ×2",
+      "tools $0.01",
+    ]);
+  });
+
+  it("says a tool, not the model, left the cost unpriced", () => {
+    const chips = chipsFor({ usd_cost: null, builtin_tool_uses: { code_execution: 1 }, builtin_tool_usd: null });
+    expect(chips.find((c) => c.text === "unpriced")?.title).toMatch(/built-in tool/);
+  });
+
   it("is empty for a body that is not an object", () => {
     expect(chipsFor("plain text")).toEqual([]);
     expect(chipsFor(null)).toEqual([]);

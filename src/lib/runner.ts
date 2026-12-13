@@ -29,6 +29,12 @@ export function buildBody(endpoint: EndpointSpec, values: Values): Body {
 export async function run(endpoint: EndpointSpec): Promise<void> {
   const values = readValues(endpoint);
   const method = endpoint.method || "POST";
+  const problem = endpoint.validate?.(values);
+  if (problem) {
+    pane.reset();
+    pane.write("err", "Request not sent", problem);
+    return;
+  }
   let path: string;
   let body: Body | null = null;
   try {
@@ -69,6 +75,12 @@ export async function run(endpoint: EndpointSpec): Promise<void> {
         ? await endpoint.streamRender(response, started, { request: body })
         : await renderStream(response, started);
       record(endpoint, { path, status: response.status, body: done, ms: elapsed(), tags: sentTags, stream: true });
+      // A stream's done event carries what the answer used; an error event
+      // can carry what it used before failing.
+      if (endpoint.after && done && (!done.error || endpoint.afterErrors)) {
+        const node = endpoint.after(done, { values, request: body });
+        if (node) pane.extra(node);
+      }
       return;
     }
 
@@ -95,7 +107,7 @@ export async function run(endpoint: EndpointSpec): Promise<void> {
     pane.hint(explain(response.status, text));
     pane.chips(parsed, headers);
     if (response.ok) noteRecents(endpoint.id, parsed, values);
-    if (endpoint.after && response.ok && parsed) {
+    if (endpoint.after && (response.ok || endpoint.afterErrors) && parsed) {
       const node = endpoint.after(parsed, { values, request: body });
       if (node) pane.extra(node);
     }

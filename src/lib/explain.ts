@@ -2,6 +2,17 @@
 
 export function explain(status: number, text: string): string {
   if (status === 401) return "The credential was missing, wrong, expired, or revoked. Check the keys under Connection.";
+  if (status === 403 && text.includes("builtin_tool_denied"))
+    return "The deployment turns this built-in tool off. Its allow and deny lists (config/models.json, completions.builtin_tools) name the pattern that denied it; an operator changes them.";
+  if (status === 403 && text.includes("model_denied")) return "The deployment denies the model named here, such as an advisor's model.";
+  if (status === 403 && /run grant|grant's turn/i.test(text) && /built-?in/i.test(text))
+    return "A run grant's turns can't use built-in tools: web fetch would read any URL the conversation names, past the run's sandbox.";
+  if (status === 502 && text.includes("turn_paused"))
+    return "The provider paused its tool run, and a completion can't be resumed. Send it as a conversation turn, which can continue it.";
+  if (status === 422 && text.includes("provider_refused"))
+    return "The model declined to answer. Any pages it read and tools it ran are listed below.";
+  if (status === 400 && /built-?in tool|builtin_tool/i.test(text))
+    return "The model lacks this built-in tool or option, or the mix isn't allowed: on Gemini, maps and file search each need a call of their own and can't share a turn with your own tools. The detail says which.";
   if (status === 403 && text.includes("admin")) return "This route needs an admin key (HTTP_ADMIN_KEYS), not a client key.";
   if (status === 403)
     return "The credential is valid but does not open this route. It may be a user token without the capability, or a grant key off the turn route.";

@@ -5,6 +5,7 @@ import { Brain, ChevronRight, CircleAlert, CornerDownRight, Paperclip, Sparkles,
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Markdown } from "@/components/app/Markdown";
 import { ChipRow } from "@/components/response/ChipRow";
+import { BuiltinResults } from "@/components/builtin/BuiltinResults";
 import { cn } from "@/lib/utils";
 import type { Entry } from "./session";
 
@@ -90,6 +91,7 @@ export function Message({ entry }: { entry: Entry }) {
               <p className="text-muted-foreground italic">(no text)</p>
             )}
           </div>
+          {entry.tools && <BuiltinResults body={entry.tools} />}
           {entry.chips.length > 0 && <ChipRow chips={entry.chips} className="gap-1" />}
         </div>
       </div>
@@ -133,9 +135,12 @@ export function Message({ entry }: { entry: Entry }) {
 
   if (entry.kind === "error") {
     return (
-      <div className="flex items-start gap-2 rounded-lg border border-rose-500/30 bg-rose-500/5 px-3 py-2 text-xs text-rose-700 dark:text-rose-300">
-        <CircleAlert className="mt-px size-3.5 shrink-0" />
-        <span className="font-mono break-all">{entry.text}</span>
+      <div className="space-y-1.5">
+        <div className="flex items-start gap-2 rounded-lg border border-rose-500/30 bg-rose-500/5 px-3 py-2 text-xs text-rose-700 dark:text-rose-300">
+          <CircleAlert className="mt-px size-3.5 shrink-0" />
+          <span className="font-mono break-all">{entry.text}</span>
+        </div>
+        {entry.tools && <BuiltinResults body={entry.tools} />}
       </div>
     );
   }

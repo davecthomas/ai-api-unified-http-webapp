@@ -21,12 +21,18 @@ import { readFiles } from "@/lib/files";
 import { humanize, kb } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useField, useForms } from "@/stores/forms";
+import { BuiltinToolsPicker } from "@/components/builtin/BuiltinToolsPicker";
 import { useUi } from "@/stores/ui";
 import { engineFor, offeredEngines, providerById } from "@/lib/providers";
 import type { Choice, EndpointSpec, FieldSpec, FileData } from "@/endpoints/types";
 
 export function isWide(field: FieldSpec): boolean {
-  if (["textarea", "json", "lines", "file"].includes(field.type) || field.display === "voices" || field.display === "cards") return true;
+  if (
+    ["textarea", "json", "lines", "file", "builtin_tools"].includes(field.type) ||
+    field.display === "voices" ||
+    field.display === "cards"
+  )
+    return true;
   // A row of buttons whose words will not fit half the form takes the whole width.
   if (field.display === "segmented") {
     const labels = field.choices?.map((c) => c.label) ?? optionPairs(field.options).map(([, l]) => l);
@@ -201,6 +207,8 @@ export function FieldControl({ endpoint, field }: { endpoint: EndpointSpec; fiel
   }, [hidden, raw, setRaw]);
 
   if (hidden) return null;
+
+  if (field.type === "builtin_tools") return <BuiltinToolsPicker endpoint={endpoint} field={field} />;
 
   if (field.type === "checkbox") {
     return (
