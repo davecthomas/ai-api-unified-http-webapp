@@ -4,12 +4,32 @@
 
 PORT ?= 3000
 
-# Where the service is. The default matches the service's `make serve`. The
-# console's own defaults are the service's dev keys (local-dev-key,
-# local-admin-key). A real key goes in the console's Connection dialog, never
-# in a URL, where it would land in shell and browser history.
+# Where the service is: API= on the command line, else the gateway in
+# .env.development.local (gitignored), else the service's own `make serve`.
+# The console's default keys are the service's dev keys (local-dev-key,
+# local-admin-key). A real key goes in .env.development.local or the
+# Connection dialog, never in a URL, where it would land in shell and browser
+# history.
+LOCAL_API := $(shell sed -n 's/^[[:space:]]*VITE_BASE_URL[[:space:]]*=//p' .env.development.local 2>/dev/null \
+	| tail -n 1 | sed 's/[[:space:]]\#.*//' | tr -d "\"' \t\r" | sed 's:/*$$::')
+
+ifeq ($(origin API),undefined)
+ifneq ($(LOCAL_API),)
+API := $(LOCAL_API)
+API_FROM_FILE := yes
+endif
+endif
 API ?= http://localhost:8080
+
+# A ?base= in the URL wins over the file, and its keys go only to the file's
+# gateway. So when the gateway comes from the file, the URL carries no ?base=
+# and the console reads the gateway and keys from the file itself.
+ifeq ($(API_FROM_FILE),yes)
+URL = http://localhost:$(PORT)/
+API_NOTE = (from .env.development.local)
+else
 URL = http://localhost:$(PORT)/?base=$(API)
+endif
 
 .PHONY: help install serve open check verify build hooks remote
 
@@ -66,7 +86,7 @@ serve:
 	@echo ""
 	@echo "  ── browser console ────────────────────────────────────────"
 	@echo "  open:     $(URL)"
-	@echo "  service:  $(API)"
+	@echo "  service:  $(API) $(API_NOTE)"
 	@echo "  Ctrl-C stops."
 	@echo ""
 	@npx vite --port $(PORT) --strictPort
