@@ -8,7 +8,8 @@
 // retries.
 
 import { useEffect, useMemo, useRef } from "react";
-import { ChevronRight, MessagesSquare, RotateCcw, Timer, Wrench } from "lucide-react";
+import { ChevronRight, MessagesSquare, Play, RotateCcw, Timer, Wrench } from "lucide-react";
+import { BuiltinToolsPicker } from "@/components/builtin/BuiltinToolsPicker";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Note } from "@/components/app/Section";
@@ -17,7 +18,7 @@ import { Composer } from "@/components/chat/Composer";
 import { useField } from "@/stores/forms";
 import { Message } from "@/components/chat/Message";
 import { PendingTools } from "@/components/chat/PendingTools";
-import { answerPending, demo, failFast, resetHistory, sendMessage, useSession } from "@/components/chat/session";
+import { answerPending, continuePaused, demo, failFast, resetHistory, sendMessage, useSession } from "@/components/chat/session";
 import { shared } from "@/endpoints/fields";
 import { cn } from "@/lib/utils";
 import { parseJson } from "@/lib/format";
@@ -40,6 +41,7 @@ const FIELDS: FieldSpec[] = [
     optional: true,
   },
   { name: "stream", type: "checkbox", value: false, hint: "chunks as they arrive, then the whole turn" },
+  { name: "builtin_tools", type: "builtin_tools", value: "", optional: true },
   {
     name: "page_tools",
     label: "Offer the page's tools",
@@ -87,8 +89,9 @@ function offeredTools(pageTools: boolean, tools: string): Choice[] {
   return [...page, ...own];
 }
 
-// The composer draws these itself.
-const IN_COMPOSER = new Set(["message", "attach", "stream", "page_tools"]);
+// The composer draws these itself; built-in tools sit in the open, under the model.
+const IN_COMPOSER = new Set(["message", "attach", "stream", "page_tools", "builtin_tools"]);
+const BUILTIN = FIELDS.find((f) => f.name === "builtin_tools")!;
 
 function Settings({ spec }: { spec: EndpointSpec }) {
   const top = FIELDS.filter((f) => f.name === "engine" || f.name === "model");
@@ -106,6 +109,7 @@ function Settings({ spec }: { spec: EndpointSpec }) {
           <FieldControl key={f.name} endpoint={spec} field={{ ...f, hint: undefined }} />
         ))}
       </div>
+      <BuiltinToolsPicker endpoint={spec} field={BUILTIN} ownTools={Boolean(pageTools) || Boolean(String(tools ?? "").trim())} />
       <Collapsible className="group/opts rounded-lg border">
         <CollapsibleTrigger className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm font-medium">
           <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-data-[state=open]/opts:rotate-90" />
@@ -167,7 +171,7 @@ export function Conversation({ endpoint }: ScreenProps) {
   // The registry declares no fields for this screen; the form store and the
   // field controls read them from this spec.
   const spec = useMemo<EndpointSpec>(() => ({ ...endpoint, fields: FIELDS }), [endpoint]);
-  const { transcript, pending, busy, messages } = useSession();
+  const { transcript, pending, paused, busy, messages } = useSession();
   const scroller = useRef<HTMLDivElement>(null);
 
   // Follow the newest turn, streaming text included.
@@ -195,6 +199,13 @@ export function Conversation({ endpoint }: ScreenProps) {
           <Empty spec={spec} />
         )}
       </div>
+
+      {paused && !busy && (
+        <Button size="sm" className="self-start" onClick={() => continuePaused(spec)}>
+          <Play />
+          Continue the paused turn
+        </Button>
+      )}
 
       {pending && <PendingTools key={pending.map((c) => c.id).join()} calls={pending} onSubmit={(drafts) => answerPending(spec, drafts)} />}
 

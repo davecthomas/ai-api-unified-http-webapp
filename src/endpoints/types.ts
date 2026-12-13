@@ -6,7 +6,20 @@ import type { ComponentType, ReactNode } from "react";
 
 export type Method = "GET" | "POST" | "PUT" | "DELETE" | "WS";
 
-export type FieldType = "text" | "textarea" | "json" | "lines" | "number" | "date" | "select" | "checkbox" | "engine" | "model" | "file";
+export type FieldType =
+  | "text"
+  | "textarea"
+  | "json"
+  | "lines"
+  | "number"
+  | "date"
+  | "select"
+  | "checkbox"
+  | "engine"
+  | "model"
+  | "file"
+  /** The model's built-in tools, as cards with their options; held as JSON until the body is built. */
+  | "builtin_tools";
 
 export type Option = string | readonly [value: string, label: string];
 
@@ -190,8 +203,12 @@ export interface EndpointSpec {
    * narrow screen, sending stays on it instead of moving to the response.
    */
   drawsInPlace?: boolean;
-  /** Something richer than JSON after a 2xx. */
+  /** Something richer than JSON after a 2xx, or after a streamed answer's done event. */
   after?: (body: Body, ctx: AfterContext) => ReactNode | void;
+  /** Draw `after` for an error body too, when it carries what the call did before failing. */
+  afterErrors?: boolean;
+  /** Why the form can't be sent as it stands, or null. Checked before the request is built. */
+  validate?: (values: Values) => string | null;
   /** Something drawn after generated media has downloaded. */
   afterMedia?: (payload: Body, clip: { blob?: Blob; mime?: string; values: Values }) => ReactNode | void;
   /** A button that has a model write a sample input. */

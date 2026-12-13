@@ -28,6 +28,8 @@ import { parseJson, pretty } from "@/lib/format";
 import { renderStream } from "@/lib/stream";
 import * as tools from "@/lib/tools";
 import { readValues, useForms } from "@/stores/forms";
+import { checkBuiltinTools, withBuiltinTools } from "@/components/builtin/form";
+import { resultsOf } from "@/lib/builtin-tools";
 import { pane, toneFor } from "@/stores/response";
 
 export const PATH = "/v1/conversations/turn";
@@ -44,10 +46,10 @@ export interface ToolCall {
 
 type EntryBody =
   | { kind: "user"; text: string; files: string[] }
-  | { kind: "assistant"; text: string; thinking?: string; chips: Chip[]; live?: boolean }
+  | { kind: "assistant"; text: string; thinking?: string; chips: Chip[]; live?: boolean; tools?: Body }
   | { kind: "tool_call"; name: string; input: unknown }
   | { kind: "tool_result"; by: "page" | "you"; name: string; result: unknown; is_error: boolean }
-  | { kind: "error"; text: string }
+  | { kind: "error"; text: string; tools?: Body }
   | { kind: "note"; text: string };
 
 export type Entry = EntryBody & { id: number };
@@ -64,10 +66,12 @@ interface SessionState {
   transcript: Entry[];
   /** Calls to your own tools, waiting for the results you type. */
   pending: ToolCall[] | null;
+  /** The last turn's built-in tool run was paused by the provider; sending the history again resumes it. */
+  paused: boolean;
   busy: boolean;
 }
 
-export const useSession = create<SessionState>(() => ({ messages: [], transcript: [], pending: null, busy: false }));
+export const useSession = create<SessionState>(() => ({ messages: [], transcript: [], pending: null, paused: false, busy: false }));
 
 const set = useSession.setState;
 const get = useSession.getState;
@@ -98,7 +102,7 @@ function userMessage({ text, files }: Question): Body {
 
 function buildPayload(spec: EndpointSpec, overrides: Body & { page_tools?: boolean }): Body {
   const values = readValues(spec);
-  const out = promptCache(compact(values, ["message", "attach", "page_tools", "tools"]));
+  const out = promptCache(withBuiltinTools(values, compact(values, ["message", "attach", "page_tools", "tools", "builtin_tools"])));
   const own = values.tools ? (JSON.parse(String(values.tools)) as tools.ToolSpec[]) : null;
   const { page_tools: forcePageTools, ...rest } = overrides;
   const offered = [...(own || []), ...(values.page_tools || forcePageTools ? tools.TOOLS : [])];
@@ -135,7 +139,12 @@ async function sendTurn(spec: EndpointSpec, payload: Body, label: string): Promi
     drop(live);
     record(spec, { path: PATH, status: response.status, body: done, ms: elapsed(), tags, stream: true });
     if (!done || done.error) {
-      push({ kind: "error", text: `stream failed: ${done ? String(done.error) : "no done event"}` });
+      // A refusal or a pause after text still says what the tools found.
+      push({
+        kind: "error",
+        text: `stream failed: ${done ? `${String(done.error)}${done.detail ? `: ${String(done.detail)}` : ""}` : "no done event"}`,
+        tools: resultsOf(done) ? (done ?? undefined) : undefined,
+      });
       return null;
     }
     return done;
@@ -149,7 +158,11 @@ async function sendTurn(spec: EndpointSpec, payload: Body, label: string): Promi
   pane.hint(explain(response.status, text));
   pane.chips(parsed, headers);
   if (!response.ok) {
-    push({ kind: "error", text: `HTTP ${response.status}: ${errorDetail(parsed) || text}` });
+    push({
+      kind: "error",
+      text: `HTTP ${response.status}: ${errorDetail(parsed) || text}`,
+      tools: resultsOf(parsed) ? (parsed ?? undefined) : undefined,
+    });
     return null;
   }
   return parsed;
@@ -162,7 +175,15 @@ export async function converse(
   { question, overrides = {}, label = "" }: { question: Question | null; overrides?: Body & { page_tools?: boolean }; label?: string },
 ): Promise<void> {
   if (get().busy) return;
-  set({ busy: true });
+  const values = readValues(spec);
+  const problem = checkBuiltinTools(values, Boolean(values.page_tools || overrides.page_tools || values.tools));
+  if (problem) {
+    pane.reset();
+    pane.write("err", "Request not sent", problem);
+    push({ kind: "error", text: problem });
+    return;
+  }
+  set({ busy: true, paused: false });
   try {
     let first = true;
     for (let step = 1; step <= MAX_STEPS; step += 1) {
@@ -191,7 +212,16 @@ export async function converse(
         thinking: (turn.thinking_text as string) || undefined,
         // The response pane's reading: engine, cost, tokens, finish, run grant.
         chips: chipsFor(turn),
+        tools: resultsOf(turn) ? turn : undefined,
       });
+      if (turn.finish_reason === "paused") {
+        set({ paused: true });
+        push({
+          kind: "note",
+          text: "The provider paused its tool run. Continue sends the history back, with the same tools, to resume it.",
+        });
+        break;
+      }
 
       if (!calls.length) break;
       for (const call of calls) push({ kind: "tool_call", name: call.name, input: call.input });
@@ -257,8 +287,14 @@ export function failFast(spec: EndpointSpec) {
   });
 }
 
+/** Resumes a turn the provider paused: the history goes back with no new message. */
+export function continuePaused(spec: EndpointSpec) {
+  set({ paused: false });
+  void converse(spec, { question: null, label: "(continuing the paused turn)" });
+}
+
 export function resetHistory() {
-  set({ messages: [], transcript: [], pending: null });
+  set({ messages: [], transcript: [], pending: null, paused: false });
   pane.clear();
   pane.write("muted", "Conversation history cleared.", "");
 }

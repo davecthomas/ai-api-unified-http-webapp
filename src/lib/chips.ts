@@ -4,6 +4,7 @@
 // input rate.
 
 import { usd } from "@/lib/format";
+import { kindLabel } from "@/lib/builtin-tools";
 import type { ResponseHeaders } from "@/lib/http";
 
 export type ChipTone = "default" | "cost" | "ok" | "warn" | "muted";
@@ -30,8 +31,20 @@ export function chipsFor(body: unknown, headers: Partial<ResponseHeaders> = {}):
     add(`tier ${b.route_tier || outcome.route_tier} (${b.route_method || outcome.route_method || "?"})`, "default", "difficulty routing");
   if (b.cache_hit) add(`cache hit, saved ${usd(b.usd_saved)}`, "ok", "answered from the response cache");
   const cost = b.usd_cost ?? outcome.usd_cost ?? headers.cost;
-  if (cost !== undefined && cost !== null) add(usd(cost), "cost", "usd_cost: the answering call");
+  const toolUses: [string, number][] =
+    b.builtin_tool_uses && typeof b.builtin_tool_uses === "object" ? Object.entries(b.builtin_tool_uses) : [];
+  if (cost !== undefined && cost !== null) add(usd(cost), "cost", "usd_cost: the answering call, any built-in tool fee included");
+  else if ("usd_cost" in b && toolUses.length)
+    add("unpriced", "warn", "usd_cost is null: a built-in tool here bills by time, size, or another model's tokens, with no per-use price");
   else if ("usd_cost" in b) add("unpriced", "warn", "usd_cost is null: the model has no rates in the registry");
+  if (toolUses.length)
+    add(
+      toolUses.map(([kind, n]) => `${kindLabel(kind)} ×${n}`).join(", "),
+      "default",
+      "builtin_tool_uses: how often each built-in tool ran",
+    );
+  if (b.builtin_tool_usd !== undefined && b.builtin_tool_usd !== null && toolUses.length)
+    add(`tools ${usd(b.builtin_tool_usd)}`, "cost", "builtin_tool_usd: the tools' fee, already inside the cost");
   const total = b.usd_total ?? outcome.usd_total;
   if (total !== undefined && total !== null && String(total) !== String(cost))
     add(`total ${usd(total)}`, "cost", "usd_total: every call the request made");

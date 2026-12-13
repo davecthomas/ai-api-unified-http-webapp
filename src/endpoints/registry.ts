@@ -49,6 +49,7 @@ import { routeResult } from "@/screens/route";
 import * as openai from "@/screens/openai";
 import { cacheTables } from "@/screens/cache";
 import { offerRoundTrip, speechCapabilities, voiceCatalogue } from "@/screens/speech";
+import { builtinAfter, checkBuiltinTools, withBuiltinTools } from "@/components/builtin/form";
 
 // The multi-call screens load when first opened, so the first paint includes
 // only the shell and the generic form. The request pane shows a skeleton
@@ -153,6 +154,7 @@ export const ENDPOINTS: EndpointSpec[] = [
         placeholder: "Instructions the model follows on every turn",
       },
       { name: "stream", type: "checkbox", value: false, hint: "SSE, rendered as it arrives" },
+      { name: "builtin_tools", type: "builtin_tools", value: "", optional: true },
       {
         name: "attach",
         label: "Attach files",
@@ -186,8 +188,11 @@ export const ENDPOINTS: EndpointSpec[] = [
       delete body.attach;
       delete body.attach_artifact_id;
       if (attachments.length) body.attachments = attachments;
-      return promptCache(body);
+      return promptCache(withBuiltinTools(values, body));
     },
+    validate: (values) => checkBuiltinTools(values),
+    after: builtinAfter,
+    afterErrors: true,
     note:
       "With stream checked the response is SSE and renders as it arrives; " +
       "max_response_tokens and request_timeout_seconds are refused with 400 " +
