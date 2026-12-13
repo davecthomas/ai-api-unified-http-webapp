@@ -4,7 +4,7 @@
 
 <h1 align="center">Sample Web App for ai-api-unified-http</h1>
 
-<p align="center"><code>ai-api-unified-http-webapp</code> 2.5.1</p>
+<p align="center"><code>ai-api-unified-http-webapp</code> 2.6.0</p>
 
 <p align="center">
   <strong>Web app sample showing use of the AI API Unified HTTP gateway.</strong><br>
@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="https://github.com/davecthomas/ai-api-unified-http-webapp/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/davecthomas/ai-api-unified-http-webapp/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <img alt="Version 2.5.1" src="https://img.shields.io/badge/version-2.5.1-6366f1">
+  <img alt="Version 2.6.0" src="https://img.shields.io/badge/version-2.6.0-6366f1">
   <a href="https://github.com/davecthomas/ai-api-unified-http"><img alt="Checked against gateway 1.46.0" src="https://img.shields.io/badge/gateway-1.46.0-0ea5e9"></a>
   <a href="https://pypi.org/project/ai-api-unified/"><img alt="ai-api-unified 4.13.0" src="https://img.shields.io/badge/ai--api--unified-4.13.0-3776ab?logo=python&logoColor=white"></a>
   <a href="https://github.com/davecthomas/ai-api-unified-http-webapp/commits/main"><img alt="Last commit" src="https://img.shields.io/github/last-commit/davecthomas/ai-api-unified-http-webapp"></a>
@@ -95,7 +95,7 @@ become views behind a switch.
 
 | Layer | Repository | Version checked against | Role |
 |---|---|---|---|
-| Console | [ai-api-unified-http-webapp](https://github.com/davecthomas/ai-api-unified-http-webapp) | **2.5.1** (this repo) | Exercises every gateway endpoint by hand, in a browser. |
+| Console | [ai-api-unified-http-webapp](https://github.com/davecthomas/ai-api-unified-http-webapp) | **2.6.0** (this repo) | Exercises every gateway endpoint by hand, in a browser. |
 | Service | [ai-api-unified-http](https://github.com/davecthomas/ai-api-unified-http) | **1.46.0** | Exposes the library over HTTP, with an OpenAPI spec and generated TypeScript clients. |
 | **Library** | **[ai-api-unified](https://github.com/davecthomas/ai-api-unified)** ([PyPI](https://pypi.org/project/ai-api-unified/)) | **4.13.0**, the version the gateway pins | **The product.** Everything above exists to show it working. |
 | Sample | [sample-ai-api-unified](https://github.com/davecthomas/sample-ai-api-unified) | **0.13.0** | A terminal app (Textual) that calls the library directly. This console follows its screens and cases. |
@@ -131,6 +131,22 @@ make check API=https://your-service.example
 
 Then paste the key into the **Connection** dialog: click the gateway status in
 the header or the status bar, or press ⌘K and choose *Connection settings*.
+
+The console does not keep a key between visits, so a reload means pasting it
+again. To skip that for a gateway you use every day, put it in
+`.env.development.local` in this repo, which git ignores:
+
+```bash
+VITE_BASE_URL=https://your-service.example
+VITE_API_KEY=your-client-key
+VITE_ADMIN_KEY=your-admin-key      # optional
+```
+
+Restart `make serve` after editing it. The console then opens at that gateway
+with those keys. The keys go only to that gateway: a `?base=` pointing
+elsewhere starts with the dev keys. Only the dev server reads the file, so
+`npm run build` never puts a key in the bundle. A `?base=`, `?key=`, or
+`?admin=` in the URL still wins over the file.
 
 ### At your own Cloud Run deployment
 
@@ -637,7 +653,9 @@ voice catalogue lists the engine's models. `2.4.1` puts a clear button on
 optional text boxes, such as a speech request's emotion. `2.5.0` adds the
 provider switch, which sets the engine on every screen at once. `2.5.1` says
 plainly when a screen's code did not load (usually a stopped `make serve`)
-and offers a reload, and gives background reads one retry policy.
+and offers a reload, and gives background reads one retry policy. `2.6.0`
+reads a local gateway and its keys from `.env.development.local`, so a reload
+keeps the connection.
 
 Bump **minor** when a screen or field is added, **patch** for fixes and copy
 changes, and **major** if the console stops working against a service version it
