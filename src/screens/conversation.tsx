@@ -18,7 +18,16 @@ import { Composer } from "@/components/chat/Composer";
 import { useField } from "@/stores/forms";
 import { Message } from "@/components/chat/Message";
 import { PendingTools } from "@/components/chat/PendingTools";
-import { answerPending, continuePaused, demo, failFast, resetHistory, sendMessage, useSession } from "@/components/chat/session";
+import {
+  answerPending,
+  continuePaused,
+  DEFAULT_SYSTEM,
+  demo,
+  failFast,
+  resetHistory,
+  sendMessage,
+  useSession,
+} from "@/components/chat/session";
 import { shared } from "@/endpoints/fields";
 import { cn } from "@/lib/utils";
 import { parseJson } from "@/lib/format";
@@ -30,7 +39,14 @@ import type { Choice, EndpointSpec, FieldSpec, ScreenProps } from "@/endpoints/t
 const FIELDS: FieldSpec[] = [
   shared.engine(),
   shared.model(),
-  { name: "system_prompt", type: "text", value: "You are terse.", optional: true, quick: SYSTEM_PROMPTS },
+  {
+    name: "system_prompt",
+    type: "text",
+    value: "You are terse.",
+    optional: true,
+    quick: SYSTEM_PROMPTS,
+    placeholder: DEFAULT_SYSTEM,
+  },
   { name: "message", type: "textarea", value: "My favorite color is teal. Reply OK." },
   {
     name: "attach",
@@ -115,7 +131,7 @@ function Settings({ spec }: { spec: EndpointSpec }) {
           <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-data-[state=open]/opts:rotate-90" />
           <span className="whitespace-nowrap">System prompt & options</span>
           <span className="min-w-0 truncate font-mono text-xs font-normal text-muted-foreground">
-            {String(system || "no system prompt")} · {String(engine || "engine")}
+            {String(system ?? "").trim() || `default: ${DEFAULT_SYSTEM}`} · {String(engine || "engine")}
             {model ? ` · ${String(model)}` : ""}
           </span>
         </CollapsibleTrigger>

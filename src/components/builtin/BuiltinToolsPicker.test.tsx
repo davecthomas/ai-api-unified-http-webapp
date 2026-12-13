@@ -177,6 +177,7 @@ describe("the results", () => {
         body={{
           builtin_tool_uses: { web_search: 2 },
           builtin_tool_usd: "0.02",
+          usd_cost: "0.09",
           sources: [
             { url: "https://pypi.org/project/ai-api-unified/", title: "ai-api-unified · PyPI" },
             { url: "javascript:alert(1)", title: "not a link" },
@@ -208,13 +209,19 @@ describe("the results", () => {
     expect(screen.getByText(/stays with the provider/)).toBeInTheDocument();
   });
 
-  it("says when a tool's cost is unknown", () => {
-    render(
-      <BuiltinResults
-        body={{ builtin_tool_uses: { code_execution: 1 }, builtin_tool_usd: null, builtin_tool_unpriced: ["code_execution"] }}
-      />,
-    );
-    expect(screen.getByText(/not priced: Code execution bills by time/)).toBeInTheDocument();
+  // builtin_tool_usd and usd_cost read together: the gateway sends no other pricing field.
+  it.each([
+    [{ builtin_tool_usd: null, usd_cost: null }, /^not priced, so the call's cost is unknown$/],
+    [{ builtin_tool_usd: null, usd_cost: "0.004" }, /^no tool fee$/],
+    [{ builtin_tool_usd: "0.03", usd_cost: null }, /the call's cost is unknown, since the model has no price/],
+  ])("words the fee from %j", (pricing, note) => {
+    render(<BuiltinResults body={{ builtin_tool_uses: { web_search: 1 }, ...pricing }} />);
+    expect(screen.getByTitle(/builtin_tool_usd/)).toHaveTextContent(note);
+  });
+
+  it("says nothing about the fee on an error body, which has no cost", () => {
+    render(<BuiltinResults body={{ error: "provider_refused", builtin_tool_uses: { web_search: 1 } }} />);
+    expect(screen.queryByTitle(/builtin_tool_usd/)).not.toBeInTheDocument();
   });
 
   it("draws nothing for a call that used no tools", () => {

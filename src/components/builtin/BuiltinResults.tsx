@@ -5,9 +5,10 @@
 // as text. React escapes it; a link is drawn only for http and https; a file
 // is drawn as an image only for the raster image types.
 
+import type { ReactNode } from "react";
 import { ChevronRight, CircleCheck, CircleX, ExternalLink, FileDown, Link2 } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { fileUrl, kindLabel, resultsOf, safeHref, type ToolCallRecord, type ToolFile } from "@/lib/builtin-tools";
+import { fileUrl, kindLabel, resultsOf, safeHref, type ToolCallRecord, type ToolFile, type ToolResults } from "@/lib/builtin-tools";
 import { usd } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { iconFor } from "./model-tools";
@@ -110,12 +111,48 @@ function Call({ call }: { call: ToolCallRecord }) {
   );
 }
 
+const has = (value: unknown) => value !== null && value !== undefined;
+
+// What the tools cost, read from builtin_tool_usd and usd_cost together. A
+// null fee means no fee applied, or the gateway could not price it; a null
+// usd_cost says which.
+function FeeNote({ fee, cost }: { fee: ToolResults["fee"]; cost: ToolResults["cost"] }) {
+  let note: ReactNode = null;
+  let warn = false;
+  if (has(fee) && has(cost))
+    note = (
+      <>
+        fee <span className="font-mono text-foreground">{usd(fee)}</span>, inside the cost
+      </>
+    );
+  else if (has(fee) && cost === null) {
+    warn = true;
+    note = (
+      <>
+        fee <span className="font-mono">{usd(fee)}</span>; the call's cost is unknown, since the model has no price
+      </>
+    );
+  } else if (has(cost)) note = "no tool fee";
+  else if (cost === null) {
+    warn = true;
+    note = "not priced, so the call's cost is unknown";
+  }
+  if (!note) return null;
+  return (
+    <span
+      className={cn("ml-auto text-[11px]", warn ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground")}
+      title="builtin_tool_usd: the tools' fee, part of usd_cost"
+    >
+      {note}
+    </span>
+  );
+}
+
 export function BuiltinResults({ body, className }: { body: unknown; className?: string }) {
   const results = resultsOf(body);
   if (!results) return null;
-  const { uses, sources, calls, fee, unpriced } = results;
+  const { uses, sources, calls, fee, cost } = results;
   const ran = Object.entries(uses);
-  const priced = fee !== null && fee !== undefined;
   return (
     <section className={cn("space-y-2.5 rounded-lg border border-input bg-card/40 p-3", className)} aria-label="Built-in tools">
       <div className="flex flex-wrap items-center gap-1.5">
@@ -129,18 +166,7 @@ export function BuiltinResults({ body, className }: { body: unknown; className?:
             </span>
           );
         })}
-        <span className="ml-auto text-[11px] text-muted-foreground">
-          {priced ? (
-            <>
-              fee <span className="font-mono text-foreground">{usd(fee)}</span>, inside the cost
-            </>
-          ) : ran.length ? (
-            <span className="text-amber-700 dark:text-amber-400" title="builtin_tool_usd is null">
-              not priced: {unpriced.length ? unpriced.map(kindLabel).join(", ") : "a tool here"} bills by time, size, or another model's
-              tokens, so the call's cost is unknown
-            </span>
-          ) : null}
-        </span>
+        {ran.length > 0 && <FeeNote fee={fee} cost={cost} />}
       </div>
 
       {sources.length > 0 && (

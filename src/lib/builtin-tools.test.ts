@@ -182,7 +182,7 @@ describe("what came back", () => {
       builtin_tool_calls: [{ kind: "web_search", ok: true, input: { query: "x" }, files: [] }],
       builtin_tool_usd: "0.02",
     });
-    expect(results).toMatchObject({ uses: { web_search: 2 }, fee: "0.02", unpriced: [] });
+    expect(results).toMatchObject({ uses: { web_search: 2 }, fee: "0.02", cost: undefined });
     expect(results?.sources).toHaveLength(1);
   });
 

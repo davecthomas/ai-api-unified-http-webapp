@@ -34,8 +34,7 @@ export function chipsFor(body: unknown, headers: Partial<ResponseHeaders> = {}):
   const toolUses: [string, number][] =
     b.builtin_tool_uses && typeof b.builtin_tool_uses === "object" ? Object.entries(b.builtin_tool_uses) : [];
   if (cost !== undefined && cost !== null) add(usd(cost), "cost", "usd_cost: the answering call, any built-in tool fee included");
-  else if ("usd_cost" in b && toolUses.length)
-    add("unpriced", "warn", "usd_cost is null: a built-in tool here bills by time, size, or another model's tokens, with no per-use price");
+  else if ("usd_cost" in b && toolUses.length) add("unpriced", "warn", "usd_cost is null: the model or a built-in tool here has no price");
   else if ("usd_cost" in b) add("unpriced", "warn", "usd_cost is null: the model has no rates in the registry");
   if (toolUses.length)
     add(

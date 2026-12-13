@@ -285,9 +285,10 @@ export interface ToolResults {
   uses: Record<string, number>;
   sources: { url: string; title?: string | null }[];
   calls: ToolCallRecord[];
-  /** The tools' fee in dollars, inside the call's cost; null when a tool has no per-use price. */
+  /** builtin_tool_usd: the tools' fee in dollars, inside the call's cost. Null when no fee applies or it could not be priced. */
   fee: string | number | null | undefined;
-  unpriced: string[];
+  /** usd_cost: the whole call's cost, null when something in it has no price. Undefined when the body has none (an error). */
+  cost: string | number | null | undefined;
 }
 
 type Loose = Record<string, unknown>;
@@ -299,9 +300,8 @@ export function resultsOf(body: unknown): ToolResults | null {
   const uses = (b.builtin_tool_uses && typeof b.builtin_tool_uses === "object" ? b.builtin_tool_uses : {}) as Record<string, number>;
   const sources = Array.isArray(b.sources) ? (b.sources as ToolResults["sources"]) : [];
   const calls = Array.isArray(b.builtin_tool_calls) ? (b.builtin_tool_calls as ToolCallRecord[]) : [];
-  const unpriced = Array.isArray(b.builtin_tool_unpriced) ? (b.builtin_tool_unpriced as string[]) : [];
   if (!Object.keys(uses).length && !sources.length && !calls.length) return null;
-  return { uses, sources, calls, fee: b.builtin_tool_usd as ToolResults["fee"], unpriced };
+  return { uses, sources, calls, fee: b.builtin_tool_usd as ToolResults["fee"], cost: b.usd_cost as ToolResults["cost"] };
 }
 
 /** A link only for http and https: a source or a tool's output is the open web's text. */
