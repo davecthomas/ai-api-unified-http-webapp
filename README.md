@@ -4,7 +4,7 @@
 
 <h1 align="center">Sample Web App for ai-api-unified-http</h1>
 
-<p align="center"><code>ai-api-unified-http-webapp</code> 2.7.4</p>
+<p align="center"><code>ai-api-unified-http-webapp</code> 2.8.0</p>
 
 <p align="center">
   <strong>Web app sample showing use of the AI API Unified HTTP gateway.</strong><br>
@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="https://github.com/davecthomas/ai-api-unified-http-webapp/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/davecthomas/ai-api-unified-http-webapp/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <img alt="Version 2.7.4" src="https://img.shields.io/badge/version-2.7.4-6366f1">
+  <img alt="Version 2.8.0" src="https://img.shields.io/badge/version-2.8.0-6366f1">
   <a href="https://github.com/davecthomas/ai-api-unified-http"><img alt="Checked against gateway 2.1.0" src="https://img.shields.io/badge/gateway-2.1.0-0ea5e9"></a>
   <a href="https://pypi.org/project/ai-api-unified/"><img alt="ai-api-unified 4.15.0" src="https://img.shields.io/badge/ai--api--unified-4.15.0-3776ab?logo=python&logoColor=white"></a>
   <a href="https://github.com/davecthomas/ai-api-unified-http-webapp/commits/main"><img alt="Last commit" src="https://img.shields.io/github/last-commit/davecthomas/ai-api-unified-http-webapp"></a>
@@ -95,7 +95,7 @@ become views behind a switch.
 
 | Layer | Repository | Version checked against | Role |
 |---|---|---|---|
-| Console | [ai-api-unified-http-webapp](https://github.com/davecthomas/ai-api-unified-http-webapp) | **2.7.4** (this repo) | Exercises every gateway endpoint by hand, in a browser. |
+| Console | [ai-api-unified-http-webapp](https://github.com/davecthomas/ai-api-unified-http-webapp) | **2.8.0** (this repo) | Exercises every gateway endpoint by hand, in a browser. |
 | Service | [ai-api-unified-http](https://github.com/davecthomas/ai-api-unified-http) | **[2.1.0](https://github.com/davecthomas/ai-api-unified-http/tree/v2.1.0)** | Exposes the library over HTTP, with an OpenAPI spec and generated TypeScript clients. |
 | **Library** | **[ai-api-unified](https://github.com/davecthomas/ai-api-unified)** ([PyPI](https://pypi.org/project/ai-api-unified/)) | **4.15.0**, the version the gateway pins | **The product.** Everything above exists to show it working. |
 | Sample | [sample-ai-api-unified](https://github.com/davecthomas/sample-ai-api-unified) | **0.13.0** | A terminal app (Textual) that calls the library directly. This console follows its screens and cases. |
@@ -263,9 +263,16 @@ which engine offers which tool on this deployment, and moves the form to one.
 The plain `openai` engine (Chat Completions) has none, so the picker offers a
 switch to `openai-responses`. A gateway ships with every tool turned off, so an
 empty picker can mean the operator has allowed none. They do that in the
-gateway's `config/models.json`, under `completions.builtin_tools`. Shell, text
-editor, apply patch, and memory are left out: the model asks the caller to run
-those, and this page has nothing to run them with.
+gateway's `config/models.json`, under `completions.builtin_tools`.
+
+**Tools you run.** Shell, text editor, memory, and apply patch run on the
+caller's side: the model asks, and the caller sends back the result. On
+Conversation they get their own group, *You run these*. When the model asks
+for one, the chat shows the request, such as the command, and waits for you to
+type what it printed. The page sends that back as `{"output": …}`, with
+`is_error` when you mark it failed. An MCP approval request gets Approve and
+Deny buttons instead. Completions leaves these tools out, since a completion
+can't wait for an answer.
 
 The page checks the choice before sending. It stops a call with a required
 option left blank, both domain lists set, a URL where a bare domain belongs, or
@@ -708,7 +715,9 @@ says what to change. `2.7.3` keeps the text of a streamed turn that fails
 partway, marked cut off, ready for library 4.16.0, where every major engine
 streams turns. `2.7.4` follows the gateway 2.1.0 release: it checks the gateway
 at `/health`, which works on Cloud Run, and explains an advisor model that a
-user token doesn't allow.
+user token doesn't allow. `2.8.0` offers the built-in tools you run (shell,
+text editor, memory, apply patch) on Conversation, where you type each result,
+and Approve and Deny buttons for MCP approval requests.
 
 Bump **minor** when you add a screen or field, **patch** for fixes and copy
 changes, and **major** if the console stops working against a service version it

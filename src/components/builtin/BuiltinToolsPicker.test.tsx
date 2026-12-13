@@ -7,6 +7,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { EndpointForm } from "@/components/request/EndpointForm";
 import { BuiltinResults } from "./BuiltinResults";
+import { BuiltinToolsPicker } from "./BuiltinToolsPicker";
+import { CONVERSATION_FIELDS } from "@/screens/conversation";
 import { ENDPOINTS } from "@/endpoints/registry";
 import { buildBody, run } from "@/lib/runner";
 import { readValues, useForms } from "@/stores/forms";
@@ -167,6 +169,28 @@ describe("the picker", () => {
     renderForm();
     await card("Web search");
     expect(buildBody(completions, readValues(completions))).not.toHaveProperty("builtin_tools");
+  });
+});
+
+describe("on a conversation turn", () => {
+  const conversation = { ...ENDPOINTS.find((e) => e.id === "conversation"), fields: [...CONVERSATION_FIELDS] } as EndpointSpec;
+  const field = CONVERSATION_FIELDS.find((f) => f.name === "builtin_tools")!;
+
+  it("offers the kinds you run in their own group, and sends them", async () => {
+    stubGateway();
+    useForms.getState().setValues("conversation", { engine: "claude", model: "" });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <TooltipProvider>
+          <BuiltinToolsPicker endpoint={conversation} field={field} callerRun />
+        </TooltipProvider>
+      </QueryClientProvider>,
+    );
+    const yours = await screen.findByRole("group", { name: "Tools you run" });
+    fireEvent.click(within(yours).getByRole("checkbox", { name: "Shell" }));
+    expect(readValues(conversation).builtin_tools).toBe(JSON.stringify({ shell: { options: {} } }));
+    expect(screen.queryByText(/left out/)).not.toBeInTheDocument();
   });
 });
 

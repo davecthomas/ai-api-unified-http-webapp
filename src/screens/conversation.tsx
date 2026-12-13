@@ -125,7 +125,7 @@ function Settings({ spec }: { spec: EndpointSpec }) {
           <FieldControl key={f.name} endpoint={spec} field={{ ...f, hint: undefined }} />
         ))}
       </div>
-      <BuiltinToolsPicker endpoint={spec} field={BUILTIN} ownTools={Boolean(pageTools) || Boolean(String(tools ?? "").trim())} />
+      <BuiltinToolsPicker endpoint={spec} field={BUILTIN} ownTools={Boolean(pageTools) || Boolean(String(tools ?? "").trim())} callerRun />
       <Collapsible className="group/opts rounded-lg border">
         <CollapsibleTrigger className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm font-medium">
           <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-data-[state=open]/opts:rotate-90" />
@@ -223,7 +223,9 @@ export function Conversation({ endpoint }: ScreenProps) {
         </Button>
       )}
 
-      {pending && <PendingTools key={pending.map((c) => c.id).join()} calls={pending} onSubmit={(drafts) => answerPending(spec, drafts)} />}
+      {pending && (
+        <PendingTools key={pending.map((c) => c.id).join()} calls={pending} onSubmit={(answers) => answerPending(spec, answers)} />
+      )}
 
       <Composer spec={spec} busy={busy} onSend={() => sendMessage(spec)} />
 

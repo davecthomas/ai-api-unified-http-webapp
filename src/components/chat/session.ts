@@ -42,6 +42,8 @@ export interface ToolCall {
   id: string;
   name: string;
   input: Record<string, unknown>;
+  /** A built-in kind the caller runs (shell, text_editor, memory, apply_patch), or mcp for an approval. */
+  builtin_tool?: string | null;
 }
 
 type EntryBody =
@@ -56,7 +58,7 @@ type EntryBody =
       /** The stream failed after this text arrived. Shown, but never sent back as history. */
       cutOff?: boolean;
     }
-  | { kind: "tool_call"; name: string; input: unknown }
+  | { kind: "tool_call"; name: string; input: unknown; builtin?: string }
   | { kind: "tool_result"; by: "page" | "you"; name: string; result: unknown; is_error: boolean }
   | { kind: "error"; text: string; tools?: Body }
   | { kind: "note"; text: string };
@@ -247,10 +249,12 @@ export async function converse(
       }
 
       if (!calls.length) break;
-      for (const call of calls) push({ kind: "tool_call", name: call.name, input: call.input });
+      for (const call of calls) push({ kind: "tool_call", name: call.name, input: call.input, builtin: call.builtin_tool || undefined });
 
-      const yours = calls.filter((c) => !tools.has(c.name));
-      for (const call of calls.filter((c) => tools.has(c.name))) {
+      // The page answers its own demo tools; built-in kinds and your tools wait for you.
+      const pageRuns = (c: ToolCall) => !c.builtin_tool && tools.has(c.name);
+      const yours = calls.filter((c) => !pageRuns(c));
+      for (const call of calls.filter(pageRuns)) {
         const { result, is_error } = tools.run(call.name, call.input);
         set((s) => ({ messages: [...s.messages, { type: "tool_result", tool_call_id: call.id, result, is_error }] }));
         push({ kind: "tool_result", by: "page", name: call.name, result, is_error });
@@ -269,15 +273,19 @@ export async function converse(
   }
 }
 
-/** Answers the pending calls to your own tools, then resumes the loop. */
-export function answerPending(spec: EndpointSpec, drafts: Record<string, string>) {
+/** What you answered one waiting call with: a JSON object, as the gateway requires. */
+export interface Answer {
+  result: Record<string, unknown>;
+  is_error: boolean;
+}
+
+/** Answers the calls waiting on you (your tools, built-in kinds you run, MCP approvals), then resumes the loop. */
+export function answerPending(spec: EndpointSpec, answers: Record<string, Answer>) {
   const pending = get().pending || [];
   for (const call of pending) {
-    const raw = drafts[call.id] ?? "";
-    const parsed = parseJson<unknown>(raw);
-    const result = parsed && typeof parsed === "object" ? parsed : { output: raw };
-    set((s) => ({ messages: [...s.messages, { type: "tool_result", tool_call_id: call.id, result, is_error: false }] }));
-    push({ kind: "tool_result", by: "you", name: call.name, result, is_error: false });
+    const { result, is_error } = answers[call.id] ?? { result: { output: "" }, is_error: false };
+    set((s) => ({ messages: [...s.messages, { type: "tool_result", tool_call_id: call.id, result, is_error }] }));
+    push({ kind: "tool_result", by: "you", name: call.name, result, is_error });
   }
   set({ pending: null });
   void converse(spec, { question: null });

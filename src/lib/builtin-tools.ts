@@ -231,13 +231,17 @@ export function problems(selection: Selection, tools?: ModelTools, ownTools = fa
  * Keeps only what the chosen model offers: the kinds it has, and the options
  * each of those takes. Returns what was dropped, for a note.
  */
-export function prune(selection: Selection, tools: ModelTools): { kept: Selection; dropped: string[] } {
+/**
+ * What a new model keeps of a choice. Caller-run kinds stay only where the
+ * caller can answer them (a conversation turn), never on a completion.
+ */
+export function prune(selection: Selection, tools: ModelTools, callerRun = false): { kept: Selection; dropped: string[] } {
   if (!tools.specs) return { kept: selection, dropped: [] };
   const kept: Selection = {};
   const dropped: string[] = [];
   for (const [kind, picked] of Object.entries(selection)) {
     const spec = tools.specs[kind];
-    if (!spec || spec.runs_on !== "provider") {
+    if (!spec || (spec.runs_on !== "provider" && !callerRun)) {
       dropped.push(kindLabel(kind));
       continue;
     }

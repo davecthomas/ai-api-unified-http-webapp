@@ -4,6 +4,9 @@
 
 import { useQuery, useQueries } from "@tanstack/react-query";
 import {
+  Brain,
+  FileDiff,
+  FilePen,
   FileText,
   Globe,
   GraduationCap,
@@ -13,6 +16,7 @@ import {
   PackageSearch,
   Plug,
   SquareTerminal,
+  Terminal,
   Wrench,
   type LucideIcon,
 } from "lucide-react";
@@ -56,6 +60,11 @@ const ICONS: Record<string, LucideIcon> = {
   mcp: Plug,
   tool_search: PackageSearch,
   advisor: GraduationCap,
+  // Kinds the caller runs.
+  shell: Terminal,
+  text_editor: FilePen,
+  memory: Brain,
+  apply_patch: FileDiff,
 };
 
 export function iconFor(kind: string): LucideIcon {
