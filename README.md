@@ -4,7 +4,7 @@
 
 <h1 align="center">Sample Web App for ai-api-unified-http</h1>
 
-<p align="center"><code>ai-api-unified-http-webapp</code> 2.8.0</p>
+<p align="center"><code>ai-api-unified-http-webapp</code> 2.8.1</p>
 
 <p align="center">
   <strong>Web app sample showing use of the AI API Unified HTTP gateway.</strong><br>
@@ -14,9 +14,9 @@
 
 <p align="center">
   <a href="https://github.com/davecthomas/ai-api-unified-http-webapp/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/davecthomas/ai-api-unified-http-webapp/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <img alt="Version 2.8.0" src="https://img.shields.io/badge/version-2.8.0-6366f1">
-  <a href="https://github.com/davecthomas/ai-api-unified-http"><img alt="Checked against gateway 2.1.0" src="https://img.shields.io/badge/gateway-2.1.0-0ea5e9"></a>
-  <a href="https://pypi.org/project/ai-api-unified/"><img alt="ai-api-unified 4.15.0" src="https://img.shields.io/badge/ai--api--unified-4.15.0-3776ab?logo=python&logoColor=white"></a>
+  <img alt="Version 2.8.1" src="https://img.shields.io/badge/version-2.8.1-6366f1">
+  <a href="https://github.com/davecthomas/ai-api-unified-http"><img alt="Checked against gateway 2.2.0" src="https://img.shields.io/badge/gateway-2.2.0-0ea5e9"></a>
+  <a href="https://pypi.org/project/ai-api-unified/"><img alt="ai-api-unified 4.16.0" src="https://img.shields.io/badge/ai--api--unified-4.16.0-3776ab?logo=python&logoColor=white"></a>
   <a href="https://github.com/davecthomas/ai-api-unified-http-webapp/commits/main"><img alt="Last commit" src="https://img.shields.io/github/last-commit/davecthomas/ai-api-unified-http-webapp"></a>
   <br>
   <img alt="React 19" src="https://img.shields.io/badge/React-19-149eca?logo=react&logoColor=white">
@@ -47,7 +47,7 @@ browser counterpart of the terminal
 [sample app](https://github.com/davecthomas/sample-ai-api-unified): the same
 cases and screens, reached through the gateway instead of the library.
 
-Checked against gateway **2.1.0** (library 4.15.0). The console reads the
+Checked against gateway **2.2.0** (library 4.16.0). The console reads the
 version of whatever you point it at and flags an older one.
 
 Built with [React 19](https://react.dev), [TypeScript](https://www.typescriptlang.org)
@@ -95,14 +95,14 @@ become views behind a switch.
 
 | Layer | Repository | Version checked against | Role |
 |---|---|---|---|
-| Console | [ai-api-unified-http-webapp](https://github.com/davecthomas/ai-api-unified-http-webapp) | **2.8.0** (this repo) | Exercises every gateway endpoint by hand, in a browser. |
-| Service | [ai-api-unified-http](https://github.com/davecthomas/ai-api-unified-http) | **[2.1.0](https://github.com/davecthomas/ai-api-unified-http/tree/v2.1.0)** | Exposes the library over HTTP, with an OpenAPI spec and generated TypeScript clients. |
-| **Library** | **[ai-api-unified](https://github.com/davecthomas/ai-api-unified)** ([PyPI](https://pypi.org/project/ai-api-unified/)) | **4.15.0**, the version the gateway pins | **The product.** Everything above exists to show it working. |
+| Console | [ai-api-unified-http-webapp](https://github.com/davecthomas/ai-api-unified-http-webapp) | **2.8.1** (this repo) | Exercises every gateway endpoint by hand, in a browser. |
+| Service | [ai-api-unified-http](https://github.com/davecthomas/ai-api-unified-http) | **[2.2.0](https://github.com/davecthomas/ai-api-unified-http/tree/v2.2.0)** | Exposes the library over HTTP, with an OpenAPI spec and generated TypeScript clients. |
+| **Library** | **[ai-api-unified](https://github.com/davecthomas/ai-api-unified)** ([PyPI](https://pypi.org/project/ai-api-unified/)) | **4.16.0**, the version the gateway pins | **The product.** Everything above exists to show it working. |
 | Sample | [sample-ai-api-unified](https://github.com/davecthomas/sample-ai-api-unified) | **0.13.0** | A terminal app (Textual) that calls the library directly. This console follows its screens and cases. |
 
 The layers are separate repos so each versions on its own, and so the service
 stays a lean wrapper rather than absorbing a sample consumer. An older gateway
-still works: the gateway status in the header turns amber below 2.1.0, and where a
+still works: the gateway status in the header turns amber below 2.2.0, and where a
 route or method is missing the console says so (before 1.45.2, for one, a
 browser cannot send `PUT` or `DELETE`, so those tabs print the `curl` command).
 
@@ -643,12 +643,14 @@ console generated (an image, a clip, a video), which costs the body nothing
 because the bytes never leave the server. Generate an image, pick it, and ask
 about it: that round trip is the demo.
 
-**A streamed turn shows its keepalives.** On a gateway with library 4.15.0 or
-older, only Claude streams a conversation turn as the model writes. Other
-engines send the turn whole when it finishes, with an SSE comment every 15
-seconds meanwhile. The status line counts them, so a quiet stream reads as
-waiting rather than stuck. From library 4.16.0, openai, openai-responses,
-google-gemini, and bedrock stream turns too.
+**A streamed turn shows its keepalives.** From gateway 2.2.0 (library
+4.16.0), claude, openai, openai-responses, google-gemini, and bedrock stream a
+conversation turn as the model writes. Before that, only Claude did, and the
+others sent the turn whole when it finished. Until text arrives, the gateway
+sends an SSE comment every 15 seconds. The status line counts them, so a quiet
+stream reads as waiting rather than stuck. On a streamed turn,
+`request_timeout_seconds` limits the wait for each piece, so a long answer can
+run past it.
 
 **A stream can fail partway.** When a streamed turn fails after some text has
 arrived, the chat keeps that text and marks it cut off. It stays out of the
@@ -717,7 +719,9 @@ streams turns. `2.7.4` follows the gateway 2.1.0 release: it checks the gateway
 at `/health`, which works on Cloud Run, and explains an advisor model that a
 user token doesn't allow. `2.8.0` offers the built-in tools you run (shell,
 text editor, memory, apply patch) on Conversation, where you type each result,
-and Approve and Deny buttons for MCP approval requests.
+and Approve and Deny buttons for MCP approval requests. `2.8.1` follows gateway
+2.2.0 and library 4.16.0, where every major engine streams turns as the model
+writes.
 
 Bump **minor** when you add a screen or field, **patch** for fixes and copy
 changes, and **major** if the console stops working against a service version it

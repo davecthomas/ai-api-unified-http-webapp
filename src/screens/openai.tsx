@@ -338,7 +338,10 @@ export async function renderStream(
     const ms = Math.round(performance.now() - started);
     if (event === "comment") {
       keepalives += 1;
-      pane.status("pending", `waiting… ${keepalives} keepalive(s), ${ms} ms — this engine sends the turn in one piece`);
+      pane.status(
+        "pending",
+        `waiting… ${keepalives} keepalive(s), ${ms} ms — no text yet: the model is thinking or running a tool, or this engine sends its answer whole`,
+      );
       continue;
     }
     frames += 1;
