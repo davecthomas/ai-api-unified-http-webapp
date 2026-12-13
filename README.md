@@ -4,7 +4,7 @@
 
 <h1 align="center">Sample Web App for ai-api-unified-http</h1>
 
-<p align="center"><code>ai-api-unified-http-webapp</code> 2.4.0</p>
+<p align="center"><code>ai-api-unified-http-webapp</code> 2.4.1</p>
 
 <p align="center">
   <strong>Web app sample showing use of the AI API Unified HTTP gateway.</strong><br>
@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="https://github.com/davecthomas/ai-api-unified-http-webapp/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/davecthomas/ai-api-unified-http-webapp/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <img alt="Version 2.4.0" src="https://img.shields.io/badge/version-2.4.0-6366f1">
+  <img alt="Version 2.4.1" src="https://img.shields.io/badge/version-2.4.1-6366f1">
   <a href="https://github.com/davecthomas/ai-api-unified-http"><img alt="Checked against gateway 1.46.0" src="https://img.shields.io/badge/gateway-1.46.0-0ea5e9"></a>
   <a href="https://pypi.org/project/ai-api-unified/"><img alt="ai-api-unified 4.13.0" src="https://img.shields.io/badge/ai--api--unified-4.13.0-3776ab?logo=python&logoColor=white"></a>
   <a href="https://github.com/davecthomas/ai-api-unified-http-webapp/commits/main"><img alt="Last commit" src="https://img.shields.io/github/last-commit/davecthomas/ai-api-unified-http-webapp"></a>
@@ -95,7 +95,7 @@ become views behind a switch.
 
 | Layer | Repository | Version checked against | Role |
 |---|---|---|---|
-| Console | [ai-api-unified-http-webapp](https://github.com/davecthomas/ai-api-unified-http-webapp) | **2.4.0** (this repo) | Exercises every gateway endpoint by hand, in a browser. |
+| Console | [ai-api-unified-http-webapp](https://github.com/davecthomas/ai-api-unified-http-webapp) | **2.4.1** (this repo) | Exercises every gateway endpoint by hand, in a browser. |
 | Service | [ai-api-unified-http](https://github.com/davecthomas/ai-api-unified-http) | **1.46.0** | Exposes the library over HTTP, with an OpenAPI spec and generated TypeScript clients. |
 | **Library** | **[ai-api-unified](https://github.com/davecthomas/ai-api-unified)** ([PyPI](https://pypi.org/project/ai-api-unified/)) | **4.13.0**, the version the gateway pins | **The product.** Everything above exists to show it working. |
 | Sample | [sample-ai-api-unified](https://github.com/davecthomas/sample-ai-api-unified) | **0.13.0** | A terminal app (Textual) that calls the library directly. This console follows its screens and cases. |
@@ -600,7 +600,8 @@ on phones and tablets, and gave it a name, an icon, and a home-screen
 manifest. `2.3.0` added the app header and the status bar with the versions,
 collapsible sections in the sidebar, and a close button on the phone drawer.
 `2.4.0` follows gateway 1.46.0: a speech request chooses its model, and the
-voice catalogue lists the engine's models.
+voice catalogue lists the engine's models. `2.4.1` puts a clear button on
+optional text boxes, such as a speech request's emotion.
 
 Bump **minor** when a screen or field is added, **patch** for fixes and copy
 changes, and **major** if the console stops working against a service version it

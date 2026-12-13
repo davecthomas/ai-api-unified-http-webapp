@@ -3,7 +3,7 @@
 // would want for that (voice cards, a slider, a described list, buttons in
 // a row) and keeps the raw value in the form store.
 
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 import { Paperclip, TriangleAlert, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -108,6 +108,49 @@ function Picker({
   );
 }
 
+/**
+ * An optional box a person types in, with a button that empties it. The
+ * button shows only while there is something to clear, and hands focus back
+ * to the box so the next keystroke starts the new value.
+ */
+function Clearable({
+  id,
+  label,
+  show,
+  multiline,
+  onClear,
+  children,
+}: {
+  id: string;
+  label: string;
+  show: boolean;
+  multiline?: boolean;
+  onClear: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <div className="relative">
+      {children}
+      {show && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          aria-label={`Clear ${label}`}
+          title="Clear: not sent"
+          onClick={() => {
+            onClear();
+            document.getElementById(id)?.focus();
+          }}
+          className={cn("absolute right-1 text-muted-foreground hover:text-foreground", multiline ? "top-1.5" : "top-1/2 -translate-y-1/2")}
+        >
+          <X />
+        </Button>
+      )}
+    </div>
+  );
+}
+
 export function FieldControl({ endpoint, field }: { endpoint: EndpointSpec; field: FieldSpec }) {
   const [raw, setRaw] = useField(endpoint, field.name);
   const setValues = useForms((s) => s.setValues);
@@ -153,6 +196,10 @@ export function FieldControl({ endpoint, field }: { endpoint: EndpointSpec; fiel
   const disabled = Boolean(gate);
   // Identifiers and numbers read best in mono; words a person writes do not.
   const mono = field.type === "number" || field.type === "date" || /(^|_)ids?$/.test(field.name);
+  // Optional words can be emptied in one click. Number and date boxes keep
+  // their own browser controls at the right edge, so they go without.
+  const clearable = Boolean(field.optional) && !disabled && field.type !== "number" && field.type !== "date";
+  const clearing = clearable && text !== "";
 
   if (field.type === "file") {
     const files = (raw as FileData[]) || [];
@@ -223,32 +270,40 @@ export function FieldControl({ endpoint, field }: { endpoint: EndpointSpec; fiel
             }}
           />
         )}
-        <Textarea
-          id={id}
-          value={text}
-          rows={field.rows || (field.type === "json" ? 10 : 4)}
-          spellCheck={field.type === "textarea"}
-          disabled={disabled}
-          placeholder={field.placeholder}
-          onChange={(e) => setRaw(e.target.value)}
-          className={cn("resize-y text-[13px]", field.type !== "textarea" && "font-mono text-[12.5px] leading-relaxed")}
-        />
+        <Clearable id={id} label={label} show={clearing} multiline onClear={() => setRaw("")}>
+          <Textarea
+            id={id}
+            value={text}
+            rows={field.rows || (field.type === "json" ? 10 : 4)}
+            spellCheck={field.type === "textarea"}
+            disabled={disabled}
+            placeholder={field.placeholder}
+            onChange={(e) => setRaw(e.target.value)}
+            className={cn(
+              "resize-y text-[13px]",
+              field.type !== "textarea" && "font-mono text-[12.5px] leading-relaxed",
+              clearable && "pr-9",
+            )}
+          />
+        </Clearable>
       </div>
     );
   } else {
     control = (
-      <Input
-        id={id}
-        type={field.type === "number" ? "number" : field.type === "date" ? "date" : "text"}
-        step={field.step ?? (field.type === "number" ? "any" : undefined)}
-        value={text}
-        placeholder={field.placeholder}
-        spellCheck={!mono}
-        autoComplete="off"
-        disabled={disabled}
-        onChange={(e) => setRaw(e.target.value)}
-        className={cn("text-[13px]", mono && "font-mono")}
-      />
+      <Clearable id={id} label={label} show={clearing} onClear={() => setRaw("")}>
+        <Input
+          id={id}
+          type={field.type === "number" ? "number" : field.type === "date" ? "date" : "text"}
+          step={field.step ?? (field.type === "number" ? "any" : undefined)}
+          value={text}
+          placeholder={field.placeholder}
+          spellCheck={!mono}
+          autoComplete="off"
+          disabled={disabled}
+          onChange={(e) => setRaw(e.target.value)}
+          className={cn("text-[13px]", mono && "font-mono", clearable && "pr-8")}
+        />
+      </Clearable>
     );
   }
 

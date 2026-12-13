@@ -684,7 +684,7 @@ export const ENDPOINTS: EndpointSpec[] = [
         type: "text",
         value: "",
         optional: true,
-        placeholder: "Describe how it should sound, or pick one below: warm and slow, a little amused",
+        placeholder: "Type any tone, or pick one below",
         quick: ["cheerful and upbeat", "calm and reassuring", "excited sports commentator", "serious news anchor", "whispering a secret"],
         gate: {
           source: "voice-capabilities",
