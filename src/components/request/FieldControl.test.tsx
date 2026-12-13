@@ -161,3 +161,33 @@ describe("speech model on an older gateway", () => {
     expect(screen.queryByText("Speech model")).not.toBeInTheDocument();
   });
 });
+
+describe("clearing a typed field", () => {
+  it("empties an optional box in one click, sends nothing, and leaves the cursor there", () => {
+    renderForm("speech");
+    const box = screen.getByLabelText("Emotion");
+    fireEvent.click(screen.getByRole("button", { name: "cheerful and upbeat" }));
+    fireEvent.change(box, { target: { value: "tired and grumpy" } });
+    expect(readValues(endpoint("speech")).emotion_prompt).toBe("tired and grumpy");
+    fireEvent.click(screen.getByRole("button", { name: "Clear Emotion" }));
+    expect(readValues(endpoint("speech")).emotion_prompt).toBeNull();
+    expect(box).toHaveFocus();
+    // Nothing left to clear, so the button goes until there is.
+    expect(screen.queryByRole("button", { name: "Clear Emotion" })).not.toBeInTheDocument();
+  });
+
+  it("clears a long optional box the same way", () => {
+    renderForm("openai-chat");
+    fireEvent.click(screen.getByRole("button", { name: /More options/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Weather" }));
+    expect(String(readValues(endpoint("openai-chat")).tools)).toContain("get_weather");
+    fireEvent.click(screen.getByRole("button", { name: "Clear Tools" }));
+    expect(readValues(endpoint("openai-chat")).tools).toBeNull();
+  });
+
+  it("offers no clear button on a required field", () => {
+    renderForm("grant-issue");
+    expect(readValues(endpoint("grant-issue")).spend_limit_usd).toBe("0.05");
+    expect(screen.queryByRole("button", { name: /^Clear Spend limit/ })).not.toBeInTheDocument();
+  });
+});
