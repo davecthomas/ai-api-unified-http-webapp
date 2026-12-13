@@ -9,6 +9,7 @@ import type { ReactNode } from "react";
 import { create } from "zustand";
 import { chipsFor, type Chip } from "@/lib/chips";
 import type { ResponseHeaders } from "@/lib/http";
+import { describe, HttpError } from "@/lib/errors";
 import type { Body } from "@/endpoints/types";
 
 export type Tone = "idle" | "pending" | "ok" | "warn" | "err" | "muted";
@@ -87,6 +88,12 @@ export const pane = {
   },
   write(tone: Tone, heading: string, body?: string) {
     set(body === undefined ? { tone, heading } : { tone, heading, body });
+  },
+  /** A thrown error, as "<what> → <what went wrong>", with its text and what to do about it. */
+  fail(what: string, error: unknown) {
+    const failure = describe(error);
+    const tone: Tone = failure.kind === "aborted" ? "muted" : error instanceof HttpError ? toneFor(error.status) : "err";
+    set({ tone, heading: `${what} → ${failure.summary}`, body: failure.detail, hint: failure.hint });
   },
   status(tone: Tone, heading: string) {
     set({ tone, heading });

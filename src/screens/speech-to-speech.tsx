@@ -619,7 +619,6 @@ export function SpeechToSpeech(_props: ScreenProps) {
     queryKey: ["s2s-capabilities", base, settings.engine, model],
     queryFn: () => fetchCapabilities(settings.engine, model),
     staleTime: 5 * 60_000,
-    retry: false,
   });
   const caps = capsQuery.data ?? null;
 
@@ -696,7 +695,7 @@ export function SpeechToSpeech(_props: ScreenProps) {
       await s.open();
     } catch (error) {
       s.fail(error);
-      pane.write("err", "WS /v1/speech-to-speech → could not start", String(error));
+      pane.fail("WS /v1/speech-to-speech", error);
     }
   };
 

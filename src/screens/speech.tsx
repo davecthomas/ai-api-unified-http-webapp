@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { DataTable } from "@/components/app/DataTable";
 import { Note, Section } from "@/components/app/Section";
 import { transcribe, wordMatch } from "@/lib/voice";
+import { failureLine } from "@/lib/errors";
 import { voiceModelChoices, type VoiceCatalogue } from "@/lib/choices";
 import type { Body, Values } from "@/endpoints/types";
 
@@ -41,7 +42,7 @@ function RoundTrip({ payload, blob, original }: { payload: Body; blob: Blob; ori
         score: wordMatch(original, text),
       });
     } catch (error) {
-      setState({ phase: "error", message: String(error) });
+      setState({ phase: "error", message: failureLine(error) });
     }
   };
 

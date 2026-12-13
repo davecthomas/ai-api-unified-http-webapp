@@ -11,6 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Badges } from "./Combobox";
 import { previewVoice } from "@/lib/voice";
+import { failureLine } from "@/lib/errors";
 import { cn } from "@/lib/utils";
 import type { Choice } from "@/endpoints/types";
 
@@ -51,7 +52,7 @@ function useSampler(model: string) {
       setPlaying(voice.value);
       await el.play();
     } catch (error) {
-      toast.error(`Could not play ${voice.label}`, { description: String(error instanceof Error ? error.message : error) });
+      toast.error(`Could not play ${voice.label}`, { description: failureLine(error) });
       setPlaying(null);
     } finally {
       setLoading(null);

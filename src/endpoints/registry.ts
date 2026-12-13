@@ -4,7 +4,7 @@
 // field is a line here rather than new form code. The flags are documented
 // on EndpointSpec in ./types.
 
-import { lazy } from "react";
+import { lazyRetry } from "@/lib/lazy";
 import { ENGINES, EMBED_ENGINES, shared, promptCache } from "./fields";
 import {
   SYSTEM_PROMPTS,
@@ -52,13 +52,13 @@ import { offerRoundTrip, speechCapabilities, voiceCatalogue } from "@/screens/sp
 
 // The multi-call screens load when first opened, so the first paint carries
 // only the shell and the generic form. The request pane shows a skeleton
-// while one loads.
-const Observability = lazy(() => import("@/screens/observability").then((m) => ({ default: m.Observability })));
-const Conversation = lazy(() => import("@/screens/conversation").then((m) => ({ default: m.Conversation })));
-const Classification = lazy(() => import("@/screens/classification").then((m) => ({ default: m.Classification })));
-const Related = lazy(() => import("@/screens/related").then((m) => ({ default: m.Related })));
-const Transcription = lazy(() => import("@/screens/transcription").then((m) => ({ default: m.Transcription })));
-const SpeechToSpeech = lazy(() => import("@/screens/speech-to-speech").then((m) => ({ default: m.SpeechToSpeech })));
+// while one loads, and a load that fails is retried (see lib/lazy).
+const Observability = lazyRetry(() => import("@/screens/observability").then((m) => ({ default: m.Observability })));
+const Conversation = lazyRetry(() => import("@/screens/conversation").then((m) => ({ default: m.Conversation })));
+const Classification = lazyRetry(() => import("@/screens/classification").then((m) => ({ default: m.Classification })));
+const Related = lazyRetry(() => import("@/screens/related").then((m) => ({ default: m.Related })));
+const Transcription = lazyRetry(() => import("@/screens/transcription").then((m) => ({ default: m.Transcription })));
+const SpeechToSpeech = lazyRetry(() => import("@/screens/speech-to-speech").then((m) => ({ default: m.SpeechToSpeech })));
 
 export const GROUPS: Group[] = [
   { id: "text", label: "Text" },

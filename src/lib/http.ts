@@ -5,6 +5,7 @@ import { connection } from "@/stores/connection";
 import { actingAs, type Tags } from "@/stores/context";
 import { summarize, useLedger } from "@/stores/ledger";
 import { parseJson } from "@/lib/format";
+import { HttpError } from "@/lib/errors";
 import type { Body, EndpointSpec } from "@/endpoints/types";
 
 type Routing = Pick<EndpointSpec, "anonymous" | "admin" | "issuer" | "profile" | "tags" | "method"> & { id?: string; label?: string };
@@ -62,6 +63,16 @@ export function send(endpoint: Routing, { method, path, body, signal, headers = 
     body: hasBody ? JSON.stringify(body) : undefined,
     signal,
   });
+}
+
+/**
+ * The JSON of a 2xx answer. Anything else throws an HttpError, which the
+ * retry policy and the error text both read: a read that turned a failure
+ * into an empty answer would be cached as one, and never asked again.
+ */
+export async function json<T>(response: Response): Promise<T> {
+  if (!response.ok) throw await HttpError.from(response);
+  return (await response.json()) as T;
 }
 
 const BASE64_KEYS = new Set(["data", "audio_base64", "file_data", "image_url"]);

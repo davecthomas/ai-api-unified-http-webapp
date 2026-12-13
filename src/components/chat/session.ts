@@ -23,6 +23,7 @@ import { compact, promptCache } from "@/endpoints/fields";
 import { chipsFor, type Chip } from "@/lib/chips";
 import { curlFor, record, redact, responseHeaders, send, withTags } from "@/lib/http";
 import { explain } from "@/lib/explain";
+import { errorDetail, failureLine } from "@/lib/errors";
 import { parseJson, pretty } from "@/lib/format";
 import { renderStream } from "@/lib/stream";
 import * as tools from "@/lib/tools";
@@ -118,8 +119,8 @@ async function sendTurn(spec: EndpointSpec, payload: Body, label: string): Promi
   try {
     response = await send(spec, { method: "POST", path: PATH, body: payload });
   } catch (error) {
-    pane.write("err", `POST ${PATH} → network error`, String(error));
-    push({ kind: "error", text: `network error: ${error}` });
+    pane.fail(`POST ${PATH}`, error);
+    push({ kind: "error", text: failureLine(error) });
     return null;
   }
   const headers = responseHeaders(response);
@@ -148,11 +149,7 @@ async function sendTurn(spec: EndpointSpec, payload: Body, label: string): Promi
   pane.hint(explain(response.status, text));
   pane.chips(parsed, headers);
   if (!response.ok) {
-    const detail = parsed && (parsed.detail || parsed.error);
-    push({
-      kind: "error",
-      text: `HTTP ${response.status}: ${detail ? (typeof detail === "string" ? detail : JSON.stringify(detail)) : text}`,
-    });
+    push({ kind: "error", text: `HTTP ${response.status}: ${errorDetail(parsed) || text}` });
     return null;
   }
   return parsed;

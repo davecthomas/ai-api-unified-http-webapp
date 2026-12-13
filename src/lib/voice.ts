@@ -2,8 +2,10 @@
 // screens: the voice catalogue, one transcription call, and a word-level
 // comparison for round trips. Recording lives in useRecorder.
 
-import { connection } from "@/stores/connection";
-import { record, send, withTags } from "@/lib/http";
+import { useQuery } from "@tanstack/react-query";
+import { connection, useConnection } from "@/stores/connection";
+import { json, record, send, withTags } from "@/lib/http";
+import { errorDetail } from "@/lib/errors";
 import { parseJson } from "@/lib/format";
 import type { Body } from "@/endpoints/types";
 import type { VoiceCatalogue } from "@/lib/choices";
@@ -13,20 +15,37 @@ const VOICES = { id: "voices", label: "GET /v1/voices", profile: true } as const
 const TRANSCRIBE = { id: "transcriptions", label: "POST /v1/transcriptions", tags: true, profile: true } as const;
 
 // One request per base URL and speech model, shared by every field that asks.
-// Each model reports its own voices and capabilities (gateway 1.46.0).
-const catalogues = new Map<string, Promise<VoiceCatalogue | null>>();
+// Each model reports its own voices and capabilities (gateway 1.46.0). Only
+// an answer is kept: a failure is forgotten, so the next ask tries again.
+const catalogues = new Map<string, Promise<VoiceCatalogue>>();
 
-export function voices(model = ""): Promise<VoiceCatalogue | null> {
+export function voices(model = ""): Promise<VoiceCatalogue> {
   const key = `${connection.base()}|${model}`;
   let catalogue = catalogues.get(key);
   if (!catalogue) {
     const path = "/v1/voices" + (model ? `?model=${encodeURIComponent(model)}` : "");
-    catalogue = send(VOICES, { method: "GET", path })
-      .then((r) => (r.ok ? (r.json() as Promise<VoiceCatalogue>) : null))
-      .catch(() => null);
+    catalogue = send(VOICES, { method: "GET", path }).then((r) => json<VoiceCatalogue>(r));
+    catalogue.catch(() => catalogues.delete(key));
     catalogues.set(key, catalogue);
   }
   return catalogue;
+}
+
+export interface TranscriptionEngines {
+  engines: string[];
+  /** The engines this caller has keys for; older gateways leave it out. */
+  available?: string[];
+}
+
+/** GET /v1/transcriptions/engines, read once per base URL for the transcription screen and any picker. */
+export function useTranscriptionEngines(enabled = true) {
+  const base = useConnection((s) => s.baseUrl.trim().replace(/\/$/, ""));
+  return useQuery({
+    queryKey: ["transcription-engines", base],
+    queryFn: async () => json<TranscriptionEngines>(await send({ method: "GET", profile: true }, { path: "/v1/transcriptions/engines" })),
+    enabled,
+    staleTime: 5 * 60_000,
+  });
 }
 
 const SPEECH = { id: "speech", label: "POST /v1/speech", tags: true, profile: true } as const;
@@ -58,7 +77,7 @@ export function previewVoice(voiceId: string, name: string, model = ""): Promise
         ms: Math.round(performance.now() - started),
         tags: (body.tags as Record<string, string>) || null,
       });
-      if (!response.ok || !payload) throw new Error(String(payload?.detail ?? `HTTP ${response.status}`));
+      if (!response.ok || !payload) throw new Error(errorDetail(payload) || `HTTP ${response.status}`);
       const ref = payload.artifact as { url_path: string };
       const { bytes } = await fetchArtifact(connection.base() + ref.url_path);
       return URL.createObjectURL(bytes);

@@ -3,12 +3,12 @@
 // transcription engines, or what this console has already been handed.
 
 import { useQuery } from "@tanstack/react-query";
-import { useConnection, connection } from "@/stores/connection";
+import { useConnection } from "@/stores/connection";
 import { useRecents, type RecentKind } from "@/stores/recents";
 import { useActingAs, list } from "@/stores/context";
 import { useForms } from "@/stores/forms";
 import { fetchModels } from "@/lib/catalog";
-import { voices } from "@/lib/voice";
+import { useTranscriptionEngines, voices, type TranscriptionEngines } from "@/lib/voice";
 import { engineChoices, formatChoices, listChoices, localeChoices, recentChoices, voiceChoices, voiceModelChoices } from "@/lib/choices";
 import { optionPairs } from "./ValueHelpers";
 import type { Choice, EndpointSpec, FieldSpec, SourceName } from "@/endpoints/types";
@@ -40,23 +40,13 @@ export function useVoiceModel(endpoint: EndpointSpec): string {
   return useSibling(endpoint, has ? (endpoint.fields || []).find((f) => f.source === "voice-models")!.name : "", "").trim();
 }
 
-function useTranscriptionEngines(enabled: boolean) {
-  const base = useBase();
-  return useQuery({
-    queryKey: ["transcription-engines", base],
-    enabled,
-    staleTime: 5 * 60_000,
-    queryFn: async (): Promise<Choice[]> => {
-      const r = await fetch(`${base}/v1/transcriptions/engines`, { headers: { authorization: `Bearer ${connection.apiKey()}` } });
-      if (!r.ok) return [];
-      const body = (await r.json()) as { engines: string[]; available?: string[] };
-      const ready = new Set(body.available ?? body.engines);
-      return engineChoices(body.engines).map((c) => ({
-        ...c,
-        disabled: ready.has(c.value) ? null : "Configured, but not reachable from this deployment",
-      }));
-    },
-  });
+function transcriptionChoices(body: TranscriptionEngines | undefined): Choice[] {
+  if (!body) return [];
+  const ready = new Set(body.available ?? body.engines);
+  return engineChoices(body.engines).map((c) => ({
+    ...c,
+    disabled: ready.has(c.value) ? null : "Configured, but not reachable from this deployment",
+  }));
 }
 
 const RECENT: Partial<Record<SourceName, RecentKind>> = {
@@ -103,7 +93,7 @@ export function useChoices(endpoint: EndpointSpec, field: FieldSpec): { choices:
   if (source === "voice-models") return { choices: voiceModelChoices(catalogue.data ?? null), loading: catalogue.isFetching };
   if (source === "audio-formats") return { choices: formatChoices(catalogue.data ?? null), loading: catalogue.isFetching };
   if (source === "locales") return { choices: localeChoices(catalogue.data ?? null), loading: catalogue.isFetching };
-  if (source === "transcription-engines") return { choices: transcription.data ?? [], loading: transcription.isFetching };
+  if (source === "transcription-engines") return { choices: transcriptionChoices(transcription.data), loading: transcription.isFetching };
   if (source === "customers") return { choices: listChoices(list(customers), "from Acting as"), loading: false };
   if (source === "projects") return { choices: listChoices(list(projects), "from Acting as"), loading: false };
   const kind = source ? RECENT[source] : undefined;

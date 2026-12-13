@@ -8,6 +8,7 @@
 import { connection } from "@/stores/connection";
 import type { Choice } from "@/endpoints/types";
 import { modelChoices, type CatalogEntry } from "@/lib/choices";
+import { json } from "@/lib/http";
 
 export async function fetchModels(base: string, engine: string): Promise<Choice[]> {
   const name = engine.trim();
@@ -15,6 +16,5 @@ export async function fetchModels(base: string, engine: string): Promise<Choice[
   const response = await fetch(`${base}/v1/models?engine=${encodeURIComponent(name)}`, {
     headers: { authorization: `Bearer ${connection.apiKey()}` },
   });
-  if (!response.ok) return [];
-  return modelChoices((await response.json()) as { catalog?: CatalogEntry[]; models?: string[] });
+  return modelChoices(await json<{ catalog?: CatalogEntry[]; models?: string[] }>(response));
 }

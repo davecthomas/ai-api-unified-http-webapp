@@ -11,7 +11,7 @@ import { explain } from "@/lib/explain";
 import { parseJson, pretty } from "@/lib/format";
 import { renderStream } from "@/lib/stream";
 import { followVideo, renderDirectFetch, renderImages, renderSpeech } from "@/lib/media";
-import { connection } from "@/stores/connection";
+import { kindOf } from "@/lib/errors";
 
 export function buildBody(endpoint: EndpointSpec, values: Values): Body {
   const fields = endpoint.fields || [];
@@ -53,7 +53,7 @@ export async function run(endpoint: EndpointSpec): Promise<void> {
     try {
       await renderDirectFetch({ values, started });
     } catch (error) {
-      pane.write("warn", `${method} ${path} failed`, String(error));
+      pane.fail(`${method} ${path}`, error);
     }
     return;
   }
@@ -102,14 +102,15 @@ export async function run(endpoint: EndpointSpec): Promise<void> {
   } catch (error) {
     // Gateways before 1.45.2 admit GET and POST across origins, not PUT or
     // DELETE, so the browser's preflight fails before the request is sent.
-    const blocked = method === "PUT" || method === "DELETE";
-    pane.write("err", `${method} ${path} → ${blocked ? "refused by the browser (CORS)" : "network error"}`, String(error));
-    pane.hint(
-      blocked
-        ? `This gateway's CORS policy does not allow ${method} from a page (gateways before 1.45.2 allow only GET and POST). ` +
-            `${endpoint.admin ? "It is an operator route, called from an operator's shell with the admin key." : "It is an issuer route, which an application's backend calls."} ` +
-            "The cURL tab has the same request for a shell."
-        : `Is the service running at ${connection.base()}, and does its HTTP_CORS_ORIGINS admit ${location.origin}?`,
-    );
+    if ((method === "PUT" || method === "DELETE") && kindOf(error) === "network") {
+      pane.write("err", `${method} ${path} → refused by the browser (CORS)`, String(error));
+      pane.hint(
+        `This gateway's CORS policy does not allow ${method} from a page (gateways before 1.45.2 allow only GET and POST). ` +
+          `${endpoint.admin ? "It is an operator route, called from an operator's shell with the admin key." : "It is an issuer route, which an application's backend calls."} ` +
+          "The cURL tab has the same request for a shell.",
+      );
+      return;
+    }
+    pane.fail(`${method} ${path}`, error);
   }
 }

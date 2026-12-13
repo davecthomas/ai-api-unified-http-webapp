@@ -8,7 +8,6 @@
 // of speech from the microphone fits easily.
 
 import { useEffect, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { create } from "zustand";
 import { Check, FileAudio, Languages, Loader2, Mic, Quote, Square, Upload, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -23,13 +22,12 @@ import { LabeledField } from "@/components/request/LabeledField";
 import { LevelMeter } from "@/components/voice/LevelMeter";
 import { TranscriptResult } from "@/components/voice/TranscriptResult";
 import { useRecorder, type Clip } from "@/components/voice/useRecorder";
-import { curlFor, redact, send } from "@/lib/http";
+import { curlFor, redact } from "@/lib/http";
 import { explain } from "@/lib/explain";
 import { clock, kb, pretty } from "@/lib/format";
-import { transcribe } from "@/lib/voice";
+import { transcribe, useTranscriptionEngines } from "@/lib/voice";
 import { localeName } from "@/lib/choices";
 import { cn } from "@/lib/utils";
-import { useConnection } from "@/stores/connection";
 import { pane, toneFor } from "@/stores/response";
 import type { Body, Choice, ScreenProps } from "@/endpoints/types";
 
@@ -43,11 +41,6 @@ const useForm = create<{ language: string; engines: string[]; update: (patch: { 
     update: (patch) => set(patch),
   }),
 );
-
-interface EnginesBody {
-  engines: string[];
-  available: string[];
-}
 
 // Both engines take a bare language (en) or a locale (en-US); a locale also
 // tells them the accent to expect.
@@ -204,16 +197,7 @@ export function Transcription({ endpoint }: ScreenProps) {
   const [phrase, setPhrase] = useState("");
   const clipUrl = useRef<string | null>(null);
 
-  const base = useConnection((s) => s.baseUrl);
-  const enginesQuery = useQuery({
-    queryKey: ["transcription-engines", base],
-    queryFn: async () => {
-      const response = await send({ method: "GET", profile: true }, { path: "/v1/transcriptions/engines" });
-      return response.ok ? ((await response.json()) as EnginesBody) : null;
-    },
-    staleTime: 5 * 60_000,
-    retry: false,
-  });
+  const enginesQuery = useTranscriptionEngines();
   const known = enginesQuery.data?.engines ?? ["openai", "google"];
   const available = new Set(enginesQuery.data?.available ?? known);
 
@@ -259,7 +243,7 @@ export function Transcription({ endpoint }: ScreenProps) {
         pane.extra(<TranscriptResult body={body} />);
       }
     } catch (error) {
-      pane.write("err", "transcription failed", String(error));
+      pane.fail(`POST ${PATH}`, error);
     } finally {
       setBusy(false);
     }
