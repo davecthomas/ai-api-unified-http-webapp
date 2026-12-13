@@ -185,7 +185,7 @@ export function AppSidebar() {
             </Collapsible>
           );
         })}
-        {!matches.length && <p className="px-4 py-6 text-center text-xs text-muted-foreground">No endpoint matches “{filter}”.</p>}
+        {!matches.length && <p className="px-4 py-6 text-center text-xs text-muted-foreground">No endpoint matches "{filter}".</p>}
       </SidebarContent>
 
       <SidebarFooter className="p-3">

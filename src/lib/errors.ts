@@ -124,8 +124,8 @@ export function failureLine(error: unknown): string {
 
 function loadHint(): string {
   return import.meta.env.DEV
-    ? `It is served by the dev server at ${location.origin}: if that stopped, start it again with \`make serve\`, then reload the page.`
-    : "The console was updated since this page opened, or the connection dropped. Reload the page.";
+    ? `The dev server at ${location.origin} serves it: if that stopped, start it again with \`make serve\`, then reload the page.`
+    : "The console changed since this page opened, or the connection dropped. Reload the page.";
 }
 
 /** Whether this page's own server answers, to tell a stopped server from a stale page. */

@@ -102,8 +102,8 @@ export function list(text: string): string[] {
 }
 
 export function checkTag(name: string, value: unknown): string | null {
-  if (!NAME.test(name)) return `"${name}": names are 1 to 64 lowercase letters, digits or underscores`;
-  if (RESERVED.has(name)) return `"${name}" is set by the service and refused from a client`;
+  if (!NAME.test(name)) return `"${name}": names are 1 to 64 characters: lowercase letters, digits, or "_"`;
+  if (RESERVED.has(name)) return `"${name}" belongs to the service, which refuses it from a client`;
   const text = String(value);
   if (!text.trim()) return `"${name}" is blank`;
   if (text.length > 128) return `"${name}" is over 128 characters`;

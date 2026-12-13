@@ -63,7 +63,11 @@ export const RETRY_CHOICES: Choice[] = [
 
 export const CACHE_CHOICES: Choice[] = [
   { value: "", label: "Off", description: "Nothing cached; every call pays for the whole prefix" },
-  { value: "default", label: "5-minute cache", description: "The system prompt and tools are cached briefly as a reusable prefix" },
+  {
+    value: "default",
+    label: "5-minute cache",
+    description: "The provider caches the system prompt and tools briefly as a reusable prefix",
+  },
   { value: "extended", label: "1-hour cache", description: "The same prefix kept longer; writing it costs more" },
 ];
 

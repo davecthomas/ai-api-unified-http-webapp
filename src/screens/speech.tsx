@@ -49,7 +49,7 @@ function RoundTrip({ payload, blob, original }: { payload: Body; blob: Blob; ori
   return (
     <Section
       title="Round trip"
-      description="Send the clip to POST /v1/transcriptions and compare what comes back with what was sent."
+      description="Send the clip to POST /v1/transcriptions and compare what comes back with what you sent."
       actions={
         <Button size="sm" variant="outline" onClick={run} disabled={state.phase === "busy"}>
           {state.phase === "busy" ? <Loader2 className="animate-spin" /> : <RefreshCcw />}

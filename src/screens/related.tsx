@@ -143,7 +143,7 @@ function Ranked({
   const min = Math.min(...ranked.map((r) => r.score));
   const max = Math.max(...ranked.map((r) => r.score));
   return (
-    <Section title={`Ranked by cosine similarity to “${phrase}”`}>
+    <Section title={`Ranked by cosine similarity to "${phrase}"`}>
       {miscount && (
         <Alert className="border-amber-500/40 text-amber-800 dark:text-amber-200">
           <TriangleAlert />
@@ -167,8 +167,9 @@ function Ranked({
       </ol>
       <Note>
         {vectors.dimensions} dimensions from {vectors.engine}
-        {vectors.model ? ` · ${vectors.model}` : ""}. The writer was asked for five degrees of relatedness and to shuffle them; the ranking
-        is the embedding's opinion of which is which. Scores cluster high on some models: the order matters more than the absolute value.
+        {vectors.model ? ` · ${vectors.model}` : ""}. The page asked the writer for five degrees of relatedness and to shuffle them; the
+        ranking is the embedding's opinion of which is which. Scores cluster high on some models: the order matters more than the absolute
+        value.
       </Note>
     </Section>
   );
@@ -188,7 +189,7 @@ function Pair({ a, b, score, result }: { a: string; b: string; score: number; re
         <dd>{b}</dd>
       </dl>
       <Note>
-        {result.dimensions} dimensions from {result.engine}. 1 is the same direction; unrelated text on most models still scores well above
+        {result.dimensions} dimensions from {result.engine}. 1 is the same direction. Unrelated text on most models still scores well above
         0, so compare scores with each other rather than with a fixed line.
       </Note>
     </Section>
@@ -286,7 +287,7 @@ export function Related({ endpoint }: ScreenProps) {
         wrote.length === COUNT
           ? null
           : `The schema asked for exactly ${COUNT} sentences and ${written.engine} wrote ${wrote.length}` +
-            (wrote.length > COUNT ? `; the first ${COUNT} are ranked. ` : ". ") +
+            (wrote.length > COUNT ? `; the page ranks the first ${COUNT}. ` : ". ") +
             "Claude reads minItems and maxItems as guidance, not a constraint, so check counts yourself.";
 
       if (!alive.current) return;
@@ -462,9 +463,9 @@ export function Related({ endpoint }: ScreenProps) {
             )}
           </div>
           <Note>
-            Two calls: POST /v1/structured writes five sentences related to the phrase to different degrees, then one POST /v1/embeddings
-            embeds the phrase and all five, and the page ranks them by cosine similarity. The schema asks for exactly {COUNT}; the count is
-            checked, because Claude treats the bounds as guidance.
+            Two calls: POST /v1/structured writes five sentences related to the phrase to different degrees. Then one POST /v1/embeddings
+            embeds the phrase and all five, and the page ranks them by cosine similarity. The schema asks for exactly {COUNT}; the page
+            checks the count, because Claude treats the bounds as guidance.
           </Note>
         </TabsContent>
 

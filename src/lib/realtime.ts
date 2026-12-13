@@ -467,7 +467,7 @@ export class Session {
         break;
       case "interrupted":
         this.stopPlayback();
-        this.note("interrupted: the reply's queued audio was dropped");
+        this.note("interrupted: the page dropped the reply's queued audio");
         break;
       case "turn_end":
         this.status = "listening";

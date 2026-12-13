@@ -396,7 +396,7 @@ export async function renderStream(
       </div>
       {outcome != null && (
         <>
-          <Note>The outcome object rode on the last frame.</Note>
+          <Note>The outcome object came in the last frame.</Note>
           <CodeBlock code={pretty(outcome)} language="ai_api_unified" />
         </>
       )}

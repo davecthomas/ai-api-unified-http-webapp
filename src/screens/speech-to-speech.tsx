@@ -515,7 +515,7 @@ function SessionHero({ session, onStart, onStop }: { session: Session | null; on
                   ? session?.awaitingMic
                     ? "Waiting for the microphone: allow it in the browser's prompt by the address bar."
                     : "Opening the socket and sending session.start…"
-                  : "The session is closed."}
+                  : "The session ended."}
             </p>
           )}
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
@@ -733,7 +733,7 @@ export function SpeechToSpeech(_props: ScreenProps) {
     {
       value: "",
       label: "Deployment default",
-      description: `The engine the gateway is configured with${!settings.engine && caps ? `: ${caps.engine}` : ""}`,
+      description: `The gateway's configured engine${!settings.engine && caps ? `: ${caps.engine}` : ""}`,
     },
     ...ENGINES,
   ];

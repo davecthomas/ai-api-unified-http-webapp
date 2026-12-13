@@ -385,7 +385,7 @@ export function Transcription({ endpoint }: ScreenProps) {
       </div>
 
       <Note>
-        The gateway falls back across engines on a rejected key, a rate limit, exhausted quota, or an outage, and lists the attempts that
+        The gateway falls back across engines on a rejected key, a rate limit, exhausted quota, or an outage. It lists the attempts that
         failed first. A user token needs the speech capability.
       </Note>
     </div>

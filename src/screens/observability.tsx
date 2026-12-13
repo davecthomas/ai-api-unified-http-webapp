@@ -65,7 +65,7 @@ const PERIOD_CHOICES: Choice[] = [
   { value: "all", label: "All saved", description: "Every call this browser has kept" },
 ];
 const SHOW_CHOICES: Choice[] = [
-  { value: "calls", label: "Model calls", description: "Calls that reached an engine or were priced" },
+  { value: "calls", label: "Model calls", description: "Calls that reached an engine or have a price" },
   { value: "cost", label: "Priced", description: "Calls the gateway reported a cost for" },
   { value: "errors", label: "Errors", description: "HTTP 400 and up, or a reported error" },
   { value: "all", label: "Everything", description: "Every recorded call, health checks included" },
@@ -415,7 +415,7 @@ export function Observability(_props: ScreenProps) {
         <DataTable
           columns={CALL_COLUMNS}
           rows={selected.slice().reverse().slice(0, 100)}
-          empty="No calls match. Send something on any tab: every call is recorded with the customer and project it was made for."
+          empty="No calls match. Send something on any tab: the page records every call with its customer and project."
         />
       </Section>
 

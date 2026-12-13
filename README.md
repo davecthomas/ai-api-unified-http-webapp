@@ -4,7 +4,7 @@
 
 <h1 align="center">Sample Web App for ai-api-unified-http</h1>
 
-<p align="center"><code>ai-api-unified-http-webapp</code> 2.6.0</p>
+<p align="center"><code>ai-api-unified-http-webapp</code> 2.6.1</p>
 
 <p align="center">
   <strong>Web app sample showing use of the AI API Unified HTTP gateway.</strong><br>
@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="https://github.com/davecthomas/ai-api-unified-http-webapp/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/davecthomas/ai-api-unified-http-webapp/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <img alt="Version 2.6.0" src="https://img.shields.io/badge/version-2.6.0-6366f1">
+  <img alt="Version 2.6.1" src="https://img.shields.io/badge/version-2.6.1-6366f1">
   <a href="https://github.com/davecthomas/ai-api-unified-http"><img alt="Checked against gateway 1.46.0" src="https://img.shields.io/badge/gateway-1.46.0-0ea5e9"></a>
   <a href="https://pypi.org/project/ai-api-unified/"><img alt="ai-api-unified 4.13.0" src="https://img.shields.io/badge/ai--api--unified-4.13.0-3776ab?logo=python&logoColor=white"></a>
   <a href="https://github.com/davecthomas/ai-api-unified-http-webapp/commits/main"><img alt="Last commit" src="https://img.shields.io/github/last-commit/davecthomas/ai-api-unified-http-webapp"></a>
@@ -95,7 +95,7 @@ become views behind a switch.
 
 | Layer | Repository | Version checked against | Role |
 |---|---|---|---|
-| Console | [ai-api-unified-http-webapp](https://github.com/davecthomas/ai-api-unified-http-webapp) | **2.6.0** (this repo) | Exercises every gateway endpoint by hand, in a browser. |
+| Console | [ai-api-unified-http-webapp](https://github.com/davecthomas/ai-api-unified-http-webapp) | **2.6.1** (this repo) | Exercises every gateway endpoint by hand, in a browser. |
 | Service | [ai-api-unified-http](https://github.com/davecthomas/ai-api-unified-http) | **1.46.0** | Exposes the library over HTTP, with an OpenAPI spec and generated TypeScript clients. |
 | **Library** | **[ai-api-unified](https://github.com/davecthomas/ai-api-unified)** ([PyPI](https://pypi.org/project/ai-api-unified/)) | **4.13.0**, the version the gateway pins | **The product.** Everything above exists to show it working. |
 | Sample | [sample-ai-api-unified](https://github.com/davecthomas/sample-ai-api-unified) | **0.13.0** | A terminal app (Textual) that calls the library directly. This console follows its screens and cases. |
@@ -156,7 +156,7 @@ make remote PROJECT=your-gcp-project-id
 
 `make remote` reads the base URL from the deployment rather than asking you to
 paste it, because a Cloud Run URL has a generated hash that nobody remembers
-and that changes if the service is recreated.
+and that changes when you recreate the service.
 
 The key is not fetched. A deployed key spends real provider credits, so
 `make remote` prints the command that reads it instead. Paste the key into the
@@ -183,8 +183,8 @@ console's default keys are the service's dev keys (`local-dev-key`,
 never goes in the URL, where it would land in shell and browser history.
 `make open` does the same as `make serve` and opens a browser.
 
-Keep it running while you use the console: each screen's code is fetched from
-it the first time you open that screen. If it stops, a screen you have not
+Keep it running while you use the console: the browser fetches each screen's
+code from it the first time you open that screen. If it stops, a screen you have not
 opened yet says its code did not load and tells you to start the server again.
 
 The console retries only what it fetches on its own (model lists, voice
@@ -211,7 +211,7 @@ links straight to it.
 - The request and response panes resize, and the console remembers the
   split. On a phone they become two views; see *Phones and tablets* below.
 - The response pane has three tabs: **Body**, the highlighted JSON with a copy
-  button; **Request**, what was sent; and **cURL**, the same request for a
+  button; **Request**, what the console sent; and **cURL**, the same request for a
   shell with the key left as `$KEY`.
 - Dark and light themes, toggled from the top bar.
 
@@ -356,7 +356,7 @@ Gateway 1.45 takes a `tags` object on every route that calls a model, and the
 library writes each tag onto every event the call logs, cost events included,
 as `tag_<name>`. The *Acting as* panel picks a customer and a project, and
 every model call sends them as `customer_id` and `project_name`, the same
-two tags the sample console uses:
+tags the sample console uses:
 
 ```json
 {"engine": "claude", "prompt": "...", "tags": {"customer_id": "cus_acme", "project_name": "support-bot"}}
@@ -439,11 +439,9 @@ failure even though the response began with 200 — the status line was already 
 stream broke.
 
 **The conversation tab is a chat, with a tool loop.** History lives in the
-page, because the service is stateless: the page stores each
-`conversation_token` as the content of an assistant message in the position
-that turn happened,
-which is the contract the service expects, and the page never looks inside
-it. Send once, then ask "What is my favorite color?" to watch context carry
+page, because the service is stateless. As the service's contract requires,
+the page stores each `conversation_token` as the content of an assistant
+message, in the position that turn happened, and never looks inside it. Send once, then ask "What is my favorite color?" to watch context carry
 across turns. The transcript fills the pane as a chat: your turns on the
 right, the model's on the left, rendered as markdown, with streamed text
 appearing as it arrives, thinking in a collapsible block, tool calls and
@@ -467,7 +465,7 @@ survives switching to another endpoint and back.
 
 **Classification, the sample's cases.** The Classification tab asks one
 narrow question of a batch of inputs: which option fits, yes or no, or where
-it sits on a scale. The eleven cases are generated from the sample console's
+it sits on a scale. The eleven cases come from the sample console's
 own definitions (slang by decade, bank statement rows, sarcasm, pager-worthy
 log lines, spice levels, pump health, and four picture cases with the
 sample's original pictures). Each input is one `POST /v1/structured` whose
@@ -560,7 +558,7 @@ sides' words appear as they are spoken, with tool calls (the page answers
   `HTTP_CORS_ORIGINS` (the default covers `localhost:3000`).
 - Each session is one cost event when it closes, tagged with the customer
   and project and with `speech_session_id`, and one line in Observability.
-- Controls the model's capabilities rule out are disabled, and hovering one
+- Controls the model's capabilities rule out stay disabled, and hovering one
   says why. Leaving the screen ends the session and releases the microphone;
   *Continue the last session* still has what it said.
 
@@ -571,7 +569,7 @@ the cost. The model field suggests every id from `/openai/v1/models`
 (`<engine>:<model>`, a bare engine, or `auto` to route by difficulty). Chat
 streams OpenAI's chunks to `data: [DONE]`; Responses streams its named events
 to `response.completed`; the page counts each frame type and shows the
-outcome that rode on the last one. The Acting-as tags go as OpenAI
+outcome the last one carried. The Acting-as tags go as OpenAI
 `metadata`, which the gateway turns into tags. Under every answer, *The same
 call from the OpenAI Python SDK* prints the request as SDK code, attribution
 headers included. Behind *More options* are the sampling and tool fields the
@@ -600,7 +598,7 @@ because the bytes never leave the server. Generate an image, pick it, and ask
 about it: that round trip is the demo.
 
 **A streamed turn shows its keepalives.** Only Claude streams a conversation
-turn natively; other engines send the turn whole when it is done, with an SSE
+turn natively; other engines send the turn whole when it finishes, with an SSE
 comment every 15 seconds meanwhile. The status line counts them, so a quiet
 stream reads as waiting rather than stuck.
 
@@ -655,9 +653,10 @@ provider switch, which sets the engine on every screen at once. `2.5.1` says
 plainly when a screen's code did not load (usually a stopped `make serve`)
 and offers a reload, and gives background reads one retry policy. `2.6.0`
 reads a local gateway and its keys from `.env.development.local`, so a reload
-keeps the connection.
+keeps the connection. `2.6.1` rewords this README and the text the app shows
+in plainer language.
 
-Bump **minor** when a screen or field is added, **patch** for fixes and copy
+Bump **minor** when you add a screen or field, **patch** for fixes and copy
 changes, and **major** if the console stops working against a service version it
 previously supported.
 
@@ -708,8 +707,8 @@ State lives in small Zustand stores, one per concern: the connection, *Acting
 as*, each endpoint's form values, the response pane, the ledger, and the UI.
 Code outside React reaches them through plain accessors (`connection.base()`,
 `actingAs.tags()`, `pane.write(...)`). The model catalog, the gateway status,
-and other server reads go through TanStack Query, so they are cached and
-deduplicated.
+and other server reads go through TanStack Query, which caches and
+deduplicates them.
 
 | Path | Holds |
 |---|---|

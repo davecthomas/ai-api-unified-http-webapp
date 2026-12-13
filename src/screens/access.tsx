@@ -40,8 +40,8 @@ export function costTable(body: Body) {
       <DataTable columns={columns} rows={rows.length ? [...rows, total] : []} empty="No spend in this range." />
       <Note>
         Counted once per request from its ai_api_request_cost event, a second after it ends. The user is the caller id after the key's
-        label; team and project come from X-Team-Id and X-Project-Id. Tags are not a rollup dimension: turn on “Mirror into the gateway's
-        rollups” under Acting as and group by user or project to see customers and projects here.
+        label; team and project come from X-Team-Id and X-Project-Id. Tags are not a rollup dimension. To see customers and projects here,
+        turn on "Mirror into the gateway's rollups" under Acting as, then group by user or project.
       </Note>
     </Section>
   );
@@ -81,15 +81,15 @@ export function offerGrantKey(body: Body) {
     if (!body.run_id) return null;
     return (
       <Note>
-        Run {String(body.run_id)} has spent {usd(body.spent_usd) || "$0"} of {usd(body.spend_limit_usd)}. The grant key is shown once, when
-        issued; ask again with the same terms for another.
+        Run {String(body.run_id)} has spent {usd(body.spent_usd) || "$0"} of {usd(body.spend_limit_usd)}. The page shows the grant key once,
+        when the gateway issues it; ask again with the same terms for another.
       </Note>
     );
   }
   return (
     <Alert>
       <ShieldCheck />
-      <AlertTitle>This grant key is shown once</AlertTitle>
+      <AlertTitle>The page shows this grant key once</AlertTitle>
       <AlertDescription className="space-y-3">
         <p>
           It opens only POST /v1/conversations/turn, runs every turn on {String(body.engine)}
@@ -119,8 +119,8 @@ export function offerUserToken(body: Body) {
         <p>
           Opens {caps}
           {models ? ` on ${models.join(", ")}` : " on any model"}
-          {body.profile_id ? `, under profile ${body.profile_id}` : ""}, until {new Date(String(body.expires_at)).toLocaleTimeString()}.
-          Every call made with it is attributed to the user, whatever X-Caller-Id says.
+          {body.profile_id ? `, under profile ${body.profile_id}` : ""}, until {new Date(String(body.expires_at)).toLocaleTimeString()}. The
+          gateway attributes every call made with it to the user, whatever X-Caller-Id says.
         </p>
         <UseCredential
           label="Call the gateway with this token"

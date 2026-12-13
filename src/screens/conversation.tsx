@@ -148,7 +148,7 @@ function Empty({ spec }: { spec: EndpointSpec }) {
       <div className="space-y-1">
         <p className="text-sm font-medium">No turns yet</p>
         <p className="max-w-sm text-xs text-muted-foreground">
-          Send one, then ask “What is my favorite color?” to watch the conversation token carry context. Or run the tool-use demo.
+          Send one, then ask "What is my favorite color?" to watch the conversation token carry context. Or run the tool-use demo.
         </p>
       </div>
       <Button variant="outline" size="sm" onClick={() => demo(spec)}>
@@ -224,7 +224,8 @@ export function Conversation({ endpoint }: ScreenProps) {
       <Note>
         History lives in this page because the service is stateless. The tool-use demo offers lookup_ticket and get_current_time and answers
         their calls from this page. Fail-fast sends one attempt with a 0.5 s deadline (or yours): a slow answer comes back as 504
-        provider_timeout instead of being retried. Once the history holds a provider's tool call, only that provider's models can read it.
+        provider_timeout instead of the SDK retrying it. Once the history holds a provider's tool call, only that provider's models can read
+        it.
       </Note>
     </div>
   );

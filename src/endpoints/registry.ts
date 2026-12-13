@@ -350,7 +350,7 @@ export const ENDPOINTS: EndpointSpec[] = [
         type: "json",
         value: ROUTER_EXAMPLE,
         rows: 14,
-        hint: "the shape of router in models.json; candidates are returned, never run",
+        hint: "the shape of router in models.json; the answer names candidates and never runs them",
         templates: ROUTERS,
       },
       {
@@ -418,7 +418,7 @@ export const ENDPOINTS: EndpointSpec[] = [
     note:
       "Batch runs at about half the interactive rate and returns in hours. " +
       "Copy the batch_id into the other batch tabs with the same engine, " +
-      "because a batch lives in one provider's account. Tags ride on the " +
+      "because a batch lives in one provider's account. Tags go with the " +
       "submission only.",
   },
   {
@@ -505,7 +505,7 @@ export const ENDPOINTS: EndpointSpec[] = [
       { name: "height", type: "number", value: "", optional: true, more: true, hint: "pixels" },
     ],
     note:
-      "The response carries references, not bytes. Each one is then fetched " +
+      "The response holds references, not bytes. The page then fetches each one " +
       "with its own progress bar, drawn from Content-Length and nothing else.",
   },
   {
@@ -698,7 +698,7 @@ export const ENDPOINTS: EndpointSpec[] = [
           source: "voice-capabilities",
           flag: "supports_emotion_control",
           reason:
-            "The {model} model ({engine}) reports no emotion control, so the gateway refuses an emotion with 400. Choose a model marked “emotion”, leave this empty, or type one to see the refusal.",
+            'The {model} model ({engine}) reports no emotion control, so the gateway refuses an emotion with 400. Choose a model marked "emotion", leave this empty, or type one to see the refusal.',
           warn: true,
         },
       },
@@ -718,7 +718,7 @@ export const ENDPOINTS: EndpointSpec[] = [
     ],
     afterMedia: offerRoundTrip,
     note:
-      "The clip is stored like a generated image and fetched with the same " +
+      "The gateway stores the clip like a generated image; the page fetches it with the same " +
       "progress bar, then plays inline. Transcribe it back to see how much " +
       "of the text survives a trip through two engines.",
   },
@@ -874,7 +874,7 @@ export const ENDPOINTS: EndpointSpec[] = [
         value: "",
         optional: true,
         more: true,
-        hint: "attributes the call when no X-Caller-Id is sent",
+        hint: "attributes the call when the request has no X-Caller-Id",
         source: "customers",
       },
       {
@@ -902,7 +902,7 @@ export const ENDPOINTS: EndpointSpec[] = [
     build: openai.buildChat,
     note:
       "OpenAI's request and response shapes, run through the same library calls as /v1/completions. " +
-      "The Acting-as tags go as OpenAI metadata, which the gateway turns into tags. The answer carries " +
+      "The Acting-as tags go as OpenAI metadata, which the gateway turns into tags. The answer has " +
       "an ai_api_unified object beside OpenAI's fields: the engine and model that answered, and the cost.",
   },
   {
@@ -997,7 +997,7 @@ export const ENDPOINTS: EndpointSpec[] = [
     ],
     build: openai.buildResponses,
     note:
-      "OpenAI's Responses API, which its SDKs and Agents SDK call by default. Each request is translated " +
+      "OpenAI's Responses API, which its SDKs and Agents SDK call by default. The gateway translates each request " +
       "to the chat route, so routing, profiles, fallbacks, and the outcome object all apply. Nothing is " +
       "stored: previous_response_id is a 400.",
   },
