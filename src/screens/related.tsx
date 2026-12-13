@@ -22,6 +22,8 @@ import { Combobox } from "@/components/pickers/Combobox";
 import { ChoiceCards, Segmented } from "@/components/pickers/ChoiceButtons";
 import { QuickValues } from "@/components/pickers/ValueHelpers";
 import { engineChoices } from "@/lib/choices";
+import { engineFor } from "@/lib/providers";
+import { useUi } from "@/stores/ui";
 import { EMBED_MODELS } from "./picker-presets";
 import { EMBED_ENGINES } from "@/endpoints/fields";
 import { explain } from "@/lib/explain";
@@ -51,7 +53,19 @@ const SYSTEM =
   "surface word, and one unrelated. Shuffle them so their order gives nothing away.";
 
 const EMBED_CHOICES = engineChoices(EMBED_ENGINES);
-const WRITER_CHOICES = engineChoices(["claude", "openai", "google-gemini"]);
+const WRITER_ENGINES = ["claude", "openai", "google-gemini"];
+const WRITER_CHOICES = engineChoices(WRITER_ENGINES);
+
+/** The engines this screen offers, for the provider switch. */
+export const RELATED_ENGINES: readonly string[] = [...new Set([...EMBED_ENGINES, ...WRITER_ENGINES])];
+
+// The provider's engines where it offers them, else the screen's own: an
+// embedder and a writer that work on this deployment out of the box.
+function startingEngines(provider: string) {
+  const embed = engineFor(provider, EMBED_ENGINES) ?? "google-gemini";
+  const writer = engineFor(provider, WRITER_ENGINES) ?? "claude";
+  return { embed, writer, writerModel: writer === "claude" ? "claude-haiku-5-5" : "" };
+}
 
 // Phrases that spread the five sentences out well: a concrete scene, a
 // topic with jargon, a word with two meanings.
@@ -195,11 +209,12 @@ function Pair({ a, b, score, result }: { a: string; b: string; score: number; re
 // --- The screen ----------------------------------------------------------------
 
 export function Related({ endpoint }: ScreenProps) {
+  const provider = useUi((s) => s.provider);
   const [phrase, setPhrase] = useState("dogs like to sniff things");
-  const [embedEngine, setEmbedEngine] = useState("google-gemini");
+  const [embedEngine, setEmbedEngine] = useState(() => startingEngines(provider).embed);
   const [embedModel, setEmbedModel] = useState("");
-  const [writerEngine, setWriterEngine] = useState("claude");
-  const [writerModel, setWriterModel] = useState("claude-haiku-5-5");
+  const [writerEngine, setWriterEngine] = useState(() => startingEngines(provider).writer);
+  const [writerModel, setWriterModel] = useState(() => startingEngines(provider).writerModel);
   const [textA, setTextA] = useState("The cat sat on the mat.");
   const [textB, setTextB] = useState("A feline rested on a rug.");
   const [busy, setBusy] = useState<null | "rank" | "pair">(null);
@@ -212,6 +227,19 @@ export function Related({ endpoint }: ScreenProps) {
       alive.current = false;
     };
   }, []);
+
+  // Switching provider while this screen is open moves both engines, and
+  // their models back to each engine's default.
+  const followed = useRef(provider);
+  useEffect(() => {
+    if (followed.current === provider) return;
+    followed.current = provider;
+    const next = startingEngines(provider);
+    setEmbedEngine(next.embed);
+    setEmbedModel("");
+    setWriterEngine(next.writer);
+    setWriterModel(next.writerModel);
+  }, [provider]);
 
   async function call(path: string, body: Body): Promise<Record<string, unknown>> {
     withTags(endpoint, body);

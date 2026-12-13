@@ -1,5 +1,6 @@
-// Which endpoint is open, which dialogs are showing, the color scheme, and
-// which sidebar sections the user opened or closed.
+// Which endpoint is open, which dialogs are showing, the color scheme, which
+// sidebar sections the user opened or closed, and the provider the console
+// calls.
 // The open endpoint lives in the URL hash, so a reload lands where you were
 // and #conversation links straight to it.
 
@@ -20,6 +21,13 @@ interface UiState {
    */
   navGroups: Record<string, boolean>;
   setNavGroup: (id: string, open: boolean) => void;
+  /**
+   * The provider every screen's engine follows (a PROVIDERS id), or "" for
+   * each screen keeping its own. Set it with applyProvider, which also moves
+   * the engines.
+   */
+  provider: string;
+  setProvider: (id: string) => void;
   open: (id: string) => void;
   setConnectionOpen: (open: boolean) => void;
   setActingAsOpen: (open: boolean) => void;
@@ -36,6 +44,11 @@ export const useUi = create<UiState>((set) => ({
   commandOpen: false,
   theme: load<Theme>("theme", "dark"),
   navGroups: load<Record<string, boolean>>("navGroups", {}),
+  provider: load<string>("provider", ""),
+  setProvider: (provider) => {
+    save("provider", provider);
+    set({ provider });
+  },
   setNavGroup: (id, open) =>
     set((s) => {
       const navGroups = { ...s.navGroups, [id]: open };

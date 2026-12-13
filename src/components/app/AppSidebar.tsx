@@ -1,5 +1,6 @@
-// The left navigation, as in the sample console: every endpoint grouped by
-// capability, searchable, with who calls are made for at the bottom.
+// The left navigation, as in the sample console: the provider every screen
+// calls at the top, every endpoint grouped by capability and searchable, and
+// who calls are made for at the bottom.
 
 import { useMemo, useRef, useState, useEffect } from "react";
 import { ChevronRight, Search, X } from "lucide-react";
@@ -24,6 +25,9 @@ import { Button } from "@/components/ui/button";
 import { BrandMark } from "./Brand";
 import { GatewayStatus } from "./GatewayStatus";
 import { ActingAs } from "./ActingAs";
+import { ProviderSwitch } from "./ProviderSwitch";
+import { servedBy } from "./provider-targets";
+import { providerById } from "@/lib/providers";
 import { MethodBadge } from "./MethodBadge";
 import { ENDPOINTS, GROUPS } from "@/endpoints/registry";
 import { GROUP_ICONS } from "@/endpoints/groups";
@@ -37,6 +41,9 @@ export function AppSidebar() {
   const open = useUi((s) => s.open);
   const navGroups = useUi((s) => s.navGroups);
   const setNavGroup = useUi((s) => s.setNavGroup);
+  const provider = providerById(useUi((s) => s.provider));
+  // With a provider chosen, the screens it has no engine for keep their own.
+  const served = useMemo(() => (provider ? servedBy(provider.id) : undefined), [provider]);
   const { isMobile, setOpenMobile } = useSidebar();
   const [filter, setFilter] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
@@ -90,6 +97,7 @@ export function AppSidebar() {
             <GatewayStatus />
           </>
         )}
+        <ProviderSwitch />
         <div className="relative">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -144,22 +152,32 @@ export function AppSidebar() {
                 <CollapsibleContent>
                   <SidebarGroupContent>
                     <SidebarMenu>
-                      {items.map((endpoint) => (
-                        <SidebarMenuItem key={endpoint.id}>
-                          <SidebarMenuButton
-                            isActive={endpoint.id === active}
-                            onClick={() => {
-                              open(endpoint.id);
-                              if (isMobile) setOpenMobile(false);
-                            }}
-                            tooltip={endpoint.label}
-                            className="h-7.5 gap-2 text-[13px] data-[active=true]:font-medium pointer-coarse:h-10 pointer-coarse:text-sm"
-                          >
-                            <span className="flex-1 truncate">{title(endpoint)}</span>
-                            <MethodBadge method={route(endpoint).method} className="opacity-80" />
-                          </SidebarMenuButton>
-                        </SidebarMenuItem>
-                      ))}
+                      {items.map((endpoint) => {
+                        const unserved = served?.get(endpoint.id) === false;
+                        return (
+                          <SidebarMenuItem key={endpoint.id}>
+                            <SidebarMenuButton
+                              isActive={endpoint.id === active}
+                              onClick={() => {
+                                open(endpoint.id);
+                                if (isMobile) setOpenMobile(false);
+                              }}
+                              tooltip={endpoint.label}
+                              title={unserved ? `${provider?.label} has no engine here; this screen keeps its own` : undefined}
+                              data-unserved={unserved || undefined}
+                              className="h-7.5 gap-2 text-[13px] data-[active=true]:font-medium data-unserved:text-muted-foreground/70 pointer-coarse:h-10 pointer-coarse:text-sm"
+                            >
+                              <span className="flex-1 truncate">{title(endpoint)}</span>
+                              {unserved && (
+                                <span className="text-[10px] text-muted-foreground/80" aria-label={`not ${provider?.label}`}>
+                                  own
+                                </span>
+                              )}
+                              <MethodBadge method={route(endpoint).method} className="opacity-80" />
+                            </SidebarMenuButton>
+                          </SidebarMenuItem>
+                        );
+                      })}
                     </SidebarMenu>
                   </SidebarGroupContent>
                 </CollapsibleContent>

@@ -159,6 +159,9 @@ function Empty({ spec }: { spec: EndpointSpec }) {
   );
 }
 
+/** The conversation's own fields; its engine follows the provider switch like any other. */
+export const CONVERSATION_FIELDS: readonly FieldSpec[] = FIELDS;
+
 export function Conversation({ endpoint }: ScreenProps) {
   // The registry declares no fields for this screen; the form store and the
   // field controls read them from this spec.

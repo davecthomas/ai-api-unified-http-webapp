@@ -101,6 +101,16 @@ export interface FieldSpec {
   options?: readonly Option[];
   /** model fields: which field names the engine (default "engine"). */
   engineField?: string;
+  /**
+   * An engine field the provider switch sets. A batch lookup's engine does
+   * not follow it, since it must name the engine the batch ran on.
+   */
+  followsProvider?: boolean;
+  /**
+   * The engine a model field's default value belongs to. Under a provider
+   * without that engine the field starts empty: the engine's own default.
+   */
+  defaultFor?: string;
   /** A fixed engine for a model field with no engine field. */
   engine?: string;
   /** Fills the field's suggestions: voices, formats, model ids. */

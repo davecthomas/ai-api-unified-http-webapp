@@ -4,7 +4,7 @@
 
 <h1 align="center">Sample Web App for ai-api-unified-http</h1>
 
-<p align="center"><code>ai-api-unified-http-webapp</code> 2.4.1</p>
+<p align="center"><code>ai-api-unified-http-webapp</code> 2.5.0</p>
 
 <p align="center">
   <strong>Web app sample showing use of the AI API Unified HTTP gateway.</strong><br>
@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="https://github.com/davecthomas/ai-api-unified-http-webapp/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/davecthomas/ai-api-unified-http-webapp/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <img alt="Version 2.4.1" src="https://img.shields.io/badge/version-2.4.1-6366f1">
+  <img alt="Version 2.5.0" src="https://img.shields.io/badge/version-2.5.0-6366f1">
   <a href="https://github.com/davecthomas/ai-api-unified-http"><img alt="Checked against gateway 1.46.0" src="https://img.shields.io/badge/gateway-1.46.0-0ea5e9"></a>
   <a href="https://pypi.org/project/ai-api-unified/"><img alt="ai-api-unified 4.13.0" src="https://img.shields.io/badge/ai--api--unified-4.13.0-3776ab?logo=python&logoColor=white"></a>
   <a href="https://github.com/davecthomas/ai-api-unified-http-webapp/commits/main"><img alt="Last commit" src="https://img.shields.io/github/last-commit/davecthomas/ai-api-unified-http-webapp"></a>
@@ -59,8 +59,8 @@ primitives, styled with [Tailwind CSS v4](https://tailwindcss.com).
 [cmdk](https://cmdk.paco.me) drives the command palette. The layout follows
 the API consoles people already know (Stripe's, Vercel's, Anthropic's
 Workbench). A header names the app and the gateway it is talking to. A left
-nav with collapsible sections lists the endpoints, and a page header names the
-open route. Request and response sit side by side in resizable panes, and a
+nav lists the endpoints in collapsible sections, under a switch that picks
+the provider every screen calls. A page header names the open route. Request and response sit side by side in resizable panes, and a
 status bar along the bottom shows the versions. On a phone the two panes
 become views behind a switch.
 
@@ -95,7 +95,7 @@ become views behind a switch.
 
 | Layer | Repository | Version checked against | Role |
 |---|---|---|---|
-| Console | [ai-api-unified-http-webapp](https://github.com/davecthomas/ai-api-unified-http-webapp) | **2.4.1** (this repo) | Exercises every gateway endpoint by hand, in a browser. |
+| Console | [ai-api-unified-http-webapp](https://github.com/davecthomas/ai-api-unified-http-webapp) | **2.5.0** (this repo) | Exercises every gateway endpoint by hand, in a browser. |
 | Service | [ai-api-unified-http](https://github.com/davecthomas/ai-api-unified-http) | **1.46.0** | Exposes the library over HTTP, with an OpenAPI spec and generated TypeScript clients. |
 | **Library** | **[ai-api-unified](https://github.com/davecthomas/ai-api-unified)** ([PyPI](https://pypi.org/project/ai-api-unified/)) | **4.13.0**, the version the gateway pins | **The product.** Everything above exists to show it working. |
 | Sample | [sample-ai-api-unified](https://github.com/davecthomas/sample-ai-api-unified) | **0.13.0** | A terminal app (Textual) that calls the library directly. This console follows its screens and cases. |
@@ -188,6 +188,29 @@ links straight to it.
   button; **Request**, what was sent; and **cURL**, the same request for a
   shell with the key left as `$KEY`.
 - Dark and light themes, toggled from the top bar.
+
+### One provider for every screen
+
+The **Provider** switch at the top of the sidebar sets the engine on every
+screen at once. Pick OpenAI, and these screens send `openai`: Completions,
+Structured output, Conversation, Count tokens, Batches, Run grants, and
+Embeddings. Videos goes to Sora, Speech to speech runs on OpenAI Realtime, and
+Speech to text tries OpenAI alone. Each model goes back to its engine's
+default. The switch lists Anthropic, OpenAI, Google, Amazon Bedrock, Azure
+OpenAI, and Voyage AI, each with how many screens it can serve.
+
+A screen the provider has no engine for keeps its own. With Anthropic chosen,
+the sidebar dims the five screens Anthropic cannot serve and marks each
+*own*: Embeddings, Videos, and the three voice screens that take an engine.
+Each engine field says whether the switch set it. A change there applies to
+that screen only, and a *Use …* link puts it back. The switch leaves batch
+lookups alone, since they must name the engine the batch ran on. *Each screen
+chooses* gives every screen back its own engine. The page remembers the
+choice.
+
+Images, voices, and text to speech take no engine, so they use the
+deployment's own. The OpenAI-compatible routes name the engine
+inside the model (`claude:claude-haiku-5-5`).
 
 **Fields offer choices.** A field whose values the gateway or the console can
 know is a picker, labeled in words with its API name beside it in small type:
@@ -601,7 +624,8 @@ manifest. `2.3.0` added the app header and the status bar with the versions,
 collapsible sections in the sidebar, and a close button on the phone drawer.
 `2.4.0` follows gateway 1.46.0: a speech request chooses its model, and the
 voice catalogue lists the engine's models. `2.4.1` puts a clear button on
-optional text boxes, such as a speech request's emotion.
+optional text boxes, such as a speech request's emotion. `2.5.0` adds the
+provider switch, which sets the engine on every screen at once.
 
 Bump **minor** when a screen or field is added, **patch** for fixes and copy
 changes, and **major** if the console stops working against a service version it

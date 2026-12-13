@@ -3,6 +3,8 @@
 // another tab with a field of the same name.
 
 import { create } from "zustand";
+import { useUi } from "@/stores/ui";
+import { engineFor, offeredEngines, providerById } from "@/lib/providers";
 import type { EndpointSpec, FieldSpec, FileData, Values } from "@/endpoints/types";
 
 /** A field's raw value as the control holds it. */
@@ -28,6 +30,17 @@ export const useForms = create<FormsState>((set) => ({
 }));
 
 export function initial(field: FieldSpec): Raw {
+  // An engine that follows the provider starts on the provider's engine, so
+  // a reset form keeps it.
+  if (field.followsProvider) {
+    const engine = engineFor(useUi.getState().provider, offeredEngines(field));
+    if (engine) return engine;
+  }
+  // A Claude model as the default makes no sense once the engine is OpenAI's.
+  if (field.defaultFor) {
+    const provider = providerById(useUi.getState().provider);
+    if (provider && !provider.engines.includes(field.defaultFor)) return "";
+  }
   if (field.type === "checkbox") return Boolean(field.value);
   if (field.type === "file") return [];
   if (field.value === null || field.value === undefined) return "";
