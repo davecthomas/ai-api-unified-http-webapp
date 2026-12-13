@@ -1,10 +1,10 @@
-// Ready-made values for the forms: described choices for fields whose valid
-// values the gateway does not publish (image sizes, video models, embedding
-// models), and starting points for the long fields nobody should have to
-// write from a blank box (schemas, tools, routers, prompts).
+// Ready-made values for the forms. Some fields have valid values the gateway
+// does not publish (image sizes, video models, embedding models), so these get
+// described choices. Long fields nobody should have to write from a blank box
+// (schemas, tools, routers, prompts) get starting points.
 //
-// The model and size lists follow the library the gateway pins (4.13.0);
-// a picker built from one still takes a typed value it does not list.
+// The model and size lists follow the library the gateway pins (4.13.0). A
+// picker built from one still takes a typed value it does not list.
 
 import type { Choice, Option, Template } from "./types";
 
@@ -63,7 +63,11 @@ export const RETRY_CHOICES: Choice[] = [
 
 export const CACHE_CHOICES: Choice[] = [
   { value: "", label: "Off", description: "Nothing cached; every call pays for the whole prefix" },
-  { value: "default", label: "5-minute cache", description: "The system prompt and tools are cached briefly as a reusable prefix" },
+  {
+    value: "default",
+    label: "5-minute cache",
+    description: "The provider caches the system prompt and tools briefly as a reusable prefix",
+  },
   { value: "extended", label: "1-hour cache", description: "The same prefix kept longer; writing it costs more" },
 ];
 

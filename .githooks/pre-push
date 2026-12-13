@@ -2,9 +2,9 @@
 # Refuse a direct push to the default branch.
 #
 # GitHub rulesets enforce this server-side on public repos, but a private repo
-# on a Free plan cannot have them, so this stands in until the repo is public
-# or the plan is upgraded. It is a local guard: it protects this clone only,
-# which is why the server-side rule is still the goal.
+# on a Free plan cannot have them. This hook stands in until the repo is public
+# or the plan is upgraded. It is a local guard that protects this clone only, so
+# the server-side rule is still the goal.
 #
 # Install: make hooks   (or: git config core.hooksPath .githooks)
 # Bypass once, deliberately: git push --no-verify

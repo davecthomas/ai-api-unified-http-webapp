@@ -1,7 +1,7 @@
-// The OpenAI-compatible routes: OpenAI's own request and response shapes, run
-// through the same library calls as the native routes (profiles, fallbacks,
-// routing, guardrails, cost events). An OpenAI SDK reaches them by changing
-// one setting, base_url, which is what the snippet under each answer shows.
+// The OpenAI-compatible routes: OpenAI's own request and response formats. They
+// run through the same library calls as the native routes (profiles, fallbacks,
+// routing, guardrails, cost events). An OpenAI SDK reaches them by changing one
+// setting, base_url, as the snippet under each answer shows.
 //
 // Streams come in OpenAI's two formats: chat completion chunks ending with
 // `data: [DONE]`, and the Responses API's named events ending with
@@ -59,7 +59,7 @@ function userContent(text: unknown, files: unknown): unknown {
 }
 
 // tool_choice as a word (auto, none, required) or a function's name, in each
-// route's own shape for a named function.
+// route's own format for a named function.
 function toolChoice(value: unknown, kind: "chat" | "responses"): unknown {
   if (!value) return undefined;
   const v = String(value);
@@ -283,7 +283,7 @@ export function afterEmbeddings(body: Body, { request }: AfterContext) {
 export function afterModels(body: Body) {
   const data = body.data as { id: string }[] | undefined;
   if (!data) return null;
-  // Every id is owned by the gateway, so group by the engine the id names.
+  // Every id belongs to the gateway, so group by the engine the id names.
   const byEngine = new Map<string, string[]>();
   for (const m of data) {
     const engine = m.id.split(":")[0];
@@ -396,7 +396,7 @@ export async function renderStream(
       </div>
       {outcome != null && (
         <>
-          <Note>The outcome object rode on the last frame.</Note>
+          <Note>The outcome object came in the last frame.</Note>
           <CodeBlock code={pretty(outcome)} language="ai_api_unified" />
         </>
       )}

@@ -1,4 +1,4 @@
-// Every request the console makes goes through here, so each one carries the
+// Every request the console makes goes through here. Each one sends the
 // same credential, attribution headers and tags, and gets a ledger line.
 
 import { connection } from "@/stores/connection";
@@ -16,7 +16,7 @@ export function headersFor(endpoint: Routing, { json = false } = {}): Record<str
   if (endpoint.anonymous) return headers;
 
   // Issuer routes (grants, user tokens, profiles, rollups) belong to the
-  // application, so they always carry its API key, even while the console is
+  // application. They always carry its API key, even while the console is
   // acting as a user token or grant key it minted.
   const token = endpoint.admin ? connection.adminKey() : endpoint.issuer ? connection.apiKey() : connection.bearer();
   if (token) headers.authorization = `Bearer ${token}`;
@@ -35,8 +35,8 @@ export function headersFor(endpoint: Routing, { json = false } = {}): Record<str
 export function withTags<T extends Body | null>(endpoint: Routing, body: T): T {
   const tags = actingAs.tags();
   if (!body || !tags) return body;
-  // A run grant attributes its turns from the tags it was issued with, and
-  // the gateway refuses a turn that sends one of those names again.
+  // A run grant attributes its turns from the tags it was issued with. The
+  // gateway refuses a turn that sends one of those names again.
   const held = connection.held();
   if (held && held.kind === "run grant") return body;
   if (endpoint.tags === "metadata") {
@@ -67,7 +67,7 @@ export function send(endpoint: Routing, { method, path, body, signal, headers = 
 
 /**
  * The JSON of a 2xx answer. Anything else throws an HttpError, which the
- * retry policy and the error text both read: a read that turned a failure
+ * retry policy and the error text both read. A read that turned a failure
  * into an empty answer would be cached as one, and never asked again.
  */
 export async function json<T>(response: Response): Promise<T> {

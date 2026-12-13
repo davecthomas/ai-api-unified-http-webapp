@@ -104,7 +104,7 @@ export function Composer({ spec, busy, onSend }: { spec: EndpointSpec; busy: boo
             </Button>
           </TooltipTrigger>
           <TooltipContent className="max-w-64">
-            Sent as media parts in this message; every later turn sends them again and is billed for them
+            Sent as media parts in this message; every later turn sends them again, and the provider bills for them
           </TooltipContent>
         </Tooltip>
         <input

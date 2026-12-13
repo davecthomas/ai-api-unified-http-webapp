@@ -1,4 +1,4 @@
-// Generated images, video, and speech: the response carries references, and
+// Generated images, video, and speech: the response holds references, and
 // each referenced artifact is then fetched with its own progress bar.
 //
 // Progress means two things measured two ways, hence two bars. While a video

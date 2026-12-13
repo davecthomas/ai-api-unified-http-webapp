@@ -1,5 +1,5 @@
-// Who calls are made for, in the sidebar's footer as in the sample console:
-// a customer and a project, sent as tags on every model call.
+// Who calls are made for: a customer and a project, sent as tags on every model
+// call. It sits in the sidebar's footer, as in the sample console.
 
 import { Settings2, UserRound } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";

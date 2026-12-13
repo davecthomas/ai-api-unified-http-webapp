@@ -1,4 +1,4 @@
-// A screen whose code did not load: the message says why and what to do, and
+// A screen whose code did not load. The message says why and what to do, and
 // Try again loads it afresh rather than replaying the first failure.
 
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";

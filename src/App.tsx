@@ -1,7 +1,7 @@
-// The app's shell, after shadcn/ui's "site header" sidebar layout: the app's
-// header across the top, the endpoint sidebar and the open endpoint between,
-// and a status bar across the bottom. The sidebar sits between the two bars
-// (--header-height and --footer-height, set in index.css).
+// The app's shell follows shadcn/ui's "site header" sidebar layout. The app's
+// header runs across the top, the endpoint sidebar and the open endpoint sit
+// between, and a status bar runs across the bottom. The sidebar sits between
+// the two bars (--header-height and --footer-height, set in index.css).
 
 import { useEffect } from "react";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";

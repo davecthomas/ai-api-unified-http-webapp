@@ -1,6 +1,6 @@
-// The app's own header, across the full width: what this is, the way to the
-// endpoints, search, the gateway it is talking to, and the color scheme. The
-// open endpoint has its own header below, in the workspace.
+// The app's own header, across the full width. It shows what this is, the way
+// to the endpoints, search, the gateway it is talking to, and the color scheme.
+// The open endpoint has its own header below, in the workspace.
 
 import { Moon, Search, Sun } from "lucide-react";
 import { SidebarTrigger } from "@/components/ui/sidebar";

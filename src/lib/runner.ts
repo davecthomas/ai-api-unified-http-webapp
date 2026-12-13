@@ -1,6 +1,6 @@
-// Sending one declared endpoint: build the path and body from the form, send,
-// and route the answer to the right renderer (stream, media, JSON), with a
-// ledger line for every call.
+// Sending one declared endpoint. Build the path and body from the form, send,
+// and route the answer to the right renderer (stream, media, JSON). Every call
+// gets a ledger line.
 
 import { noteRecents } from "@/stores/recents";
 import type { Body, EndpointSpec, Values } from "@/endpoints/types";

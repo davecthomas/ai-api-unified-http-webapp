@@ -2,9 +2,10 @@
 // the loop live in components/chat/session.ts; this screen draws them.
 //
 // The presets mirror the sample console's conversation screen: a tool-use
-// demo, and a fail-fast turn that sets a short request_timeout_seconds with
-// retry_policy "none", so one call gets one attempt and a timeout surfaces as
-// a 504 rather than as two silent SDK retries.
+// demo, and a fail-fast turn. The fail-fast turn sets a short
+// request_timeout_seconds with retry_policy "none". So one call gets one
+// attempt, and a timeout surfaces as a 504 rather than as two silent SDK
+// retries.
 
 import { useEffect, useMemo, useRef } from "react";
 import { ChevronRight, MessagesSquare, RotateCcw, Timer, Wrench } from "lucide-react";
@@ -148,7 +149,7 @@ function Empty({ spec }: { spec: EndpointSpec }) {
       <div className="space-y-1">
         <p className="text-sm font-medium">No turns yet</p>
         <p className="max-w-sm text-xs text-muted-foreground">
-          Send one, then ask “What is my favorite color?” to watch the conversation token carry context. Or run the tool-use demo.
+          Send one, then ask "What is my favorite color?" to watch the conversation token carry context. Or run the tool-use demo.
         </p>
       </div>
       <Button variant="outline" size="sm" onClick={() => demo(spec)}>
@@ -224,7 +225,8 @@ export function Conversation({ endpoint }: ScreenProps) {
       <Note>
         History lives in this page because the service is stateless. The tool-use demo offers lookup_ticket and get_current_time and answers
         their calls from this page. Fail-fast sends one attempt with a 0.5 s deadline (or yours): a slow answer comes back as 504
-        provider_timeout instead of being retried. Once the history holds a provider's tool call, only that provider's models can read it.
+        provider_timeout instead of the SDK retrying it. Once the history holds a provider's tool call, only that provider's models can read
+        it.
       </Note>
     </div>
   );

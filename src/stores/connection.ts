@@ -1,10 +1,10 @@
-// Where the gateway is and which credential a call carries.
+// Where the gateway is and which credential a call sends.
 //
 // The base URL and keys start from the query string (?base=&key=&admin=), then
 // a developer's .env.development.local, then the gateway's `make serve`
 // defaults, and stay editable. Only the base URL is remembered between visits:
 // a key in storage outlives the session it was pasted for. A minted user token
-// or run grant key can stand in for the API key; it is held apart, so dropping
+// or run grant key can stand in for the API key. It is held apart, so dropping
 // it puts the application's key back.
 
 import { create } from "zustand";

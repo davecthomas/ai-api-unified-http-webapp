@@ -1,6 +1,6 @@
-// A session's running usage, as the gateway's usage frames report it: tokens
-// by modality, the cached part of each input, transcribed seconds, and the
-// cost so far.
+// A session's running usage, as the gateway's usage frames report it. It covers
+// tokens by modality, the cached part of each input, transcribed seconds, and
+// the cost so far.
 
 import { DataTable, type Column } from "@/components/app/DataTable";
 import { usd } from "@/lib/format";

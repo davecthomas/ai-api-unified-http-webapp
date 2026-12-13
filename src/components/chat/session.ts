@@ -4,9 +4,9 @@
 // lives here. Each turn's conversation_token goes back as the content of an
 // assistant message in the position that turn happened; the page never looks
 // inside it. A turn that wants a tool ends with finish_reason "tool_use" and
-// its calls; the caller runs them and answers each with a neutral
+// its calls. Then the caller runs them and answers each with a neutral
 // tool_result message, which the gateway turns into the serving engine's own
-// shape:
+// format:
 //
 //   {"type": "tool_result", "tool_call_id": "toolu_01A", "result": {...}, "is_error": false}
 //
@@ -155,8 +155,8 @@ async function sendTurn(spec: EndpointSpec, payload: Body, label: string): Promi
   return parsed;
 }
 
-// Send turns until the model stops asking for the page's tools, up to a
-// limit so a model that loops cannot spend without end.
+// Send turns until the model stops asking for the page's tools. A limit stops a
+// model that loops from spending without end.
 export async function converse(
   spec: EndpointSpec,
   { question, overrides = {}, label = "" }: { question: Question | null; overrides?: Body & { page_tools?: boolean }; label?: string },

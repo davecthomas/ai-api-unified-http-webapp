@@ -51,7 +51,7 @@ export function ConnectionDialog() {
         <DialogHeader>
           <DialogTitle>Connection</DialogTitle>
           <DialogDescription>
-            The gateway this console calls. Every field is yours to edit; only the URL is remembered between visits.
+            The gateway this console calls. Every field is yours to edit; the console remembers only the URL between visits.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">

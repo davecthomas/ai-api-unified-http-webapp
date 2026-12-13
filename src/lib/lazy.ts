@@ -1,7 +1,7 @@
 // Code that loads the first time it is needed. React.lazy alone keeps a
 // failed import for the life of the page, so a "Try again" after a dropped
 // connection fails the same way forever. This retries the import on the
-// shared policy, which rides out a dev server restarting; and once someone
+// shared policy, which rides out a dev server restarting. Once someone
 // asks to try again, code that failed loads afresh on its next render.
 
 import { createElement, lazy, type ComponentProps, type ComponentType } from "react";

@@ -1,5 +1,5 @@
 // The left-hand pane: the request. A declared endpoint gets the generic form
-// and a Send button; a screen that is more than one request (a chat, a live
+// and a Send button. A screen that is more than one request (a chat, a live
 // voice session, a comparison) draws itself.
 
 import { Suspense, useEffect, useState } from "react";

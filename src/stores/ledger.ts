@@ -2,7 +2,7 @@
 //
 // The gateway writes cost events to a sink a browser cannot read, and its
 // rollups never group by tag. So the console keeps its own record of each
-// call, with the tags it sent and the cost the response reported, and
+// call, with the tags it sent and the cost the response reported.
 // Observability filters and totals it by customer and project. It is the
 // console's view, not the gateway's: a call made elsewhere is not in it.
 
@@ -82,7 +82,7 @@ export function summarize(raw: unknown): Partial<LedgerEntry> {
     tokens: tokensOf(body),
     cache_hit: body.cache_hit === true,
     fallback: body.served_by_fallback === true || outcome.served_by_fallback === true,
-    // OpenAI-compatible routes answer errors in OpenAI's shape, an object.
+    // OpenAI-compatible routes answer errors in OpenAI's format, an object.
     error:
       (err && typeof err === "object"
         ? (err as Record<string, string>).code || (err as Record<string, string>).type || "error"

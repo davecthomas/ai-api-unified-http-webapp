@@ -1,5 +1,6 @@
-// A declared endpoint's form: the fields that matter first, the rest under
-// "More options", worked examples on top, and what the route is for below.
+// A declared endpoint's form. The fields that matter come first and the rest
+// sit under "More options", with worked examples on top and what the route is
+// for below.
 
 import { ChevronRight, Info } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";

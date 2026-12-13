@@ -2,9 +2,9 @@
 //
 // Every call this page makes is recorded with the tags it sent and the cost
 // the response reported (stores/ledger.ts). This screen filters that record
-// by customer, by project, or both, over a period, and totals calls, errors,
-// tokens, and dollars per customer and per project, so picking a project
-// shows which customers spent on it and picking a customer shows how their
+// by customer, by project, or both, over a period. It totals calls, errors,
+// tokens, and dollars per customer and per project. Picking a project shows
+// which customers spent on it, and picking a customer shows how their
 // spend splits across projects. It mirrors the sample console's
 // Observability screen, which reads the library's own event log the same way.
 //
@@ -65,7 +65,7 @@ const PERIOD_CHOICES: Choice[] = [
   { value: "all", label: "All saved", description: "Every call this browser has kept" },
 ];
 const SHOW_CHOICES: Choice[] = [
-  { value: "calls", label: "Model calls", description: "Calls that reached an engine or were priced" },
+  { value: "calls", label: "Model calls", description: "Calls that reached an engine or have a price" },
   { value: "cost", label: "Priced", description: "Calls the gateway reported a cost for" },
   { value: "errors", label: "Errors", description: "HTTP 400 and up, or a reported error" },
   { value: "all", label: "Everything", description: "Every recorded call, health checks included" },
@@ -218,8 +218,8 @@ function jqLine({ customer, project }: Filters): string {
 }
 
 // One filter's choices: every value the selection holds (and, for customer
-// and project, the Acting-as lists), each with its calls and spend, so a
-// person picks by what they see rather than by a name they must remember.
+// and project, the Acting-as lists), each with its calls and spend. A person
+// then picks by what they see rather than by a name they must remember.
 function facetChoices(entries: LedgerEntry[], facet: Facet, listed: string[], every: string, none?: string): Choice[] {
   const stats = new Map<string, { calls: number; usd: number }>();
   for (const name of listed) stats.set(name, { calls: 0, usd: 0 });
@@ -415,7 +415,7 @@ export function Observability(_props: ScreenProps) {
         <DataTable
           columns={CALL_COLUMNS}
           rows={selected.slice().reverse().slice(0, 100)}
-          empty="No calls match. Send something on any tab: every call is recorded with the customer and project it was made for."
+          empty="No calls match. Send something on any tab: the page records every call with its customer and project."
         />
       </Section>
 

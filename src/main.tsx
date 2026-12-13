@@ -7,7 +7,7 @@ import { retryDelay, shouldRetry } from "@/lib/retry";
 import App from "./App";
 import "./index.css";
 
-// Every query is a GET for something the console reads on its own, so each
+// Every query is a GET for something the console reads on its own. Each
 // one takes the shared retry policy rather than React Query's default, which
 // repeats a 401 or a 404 three times.
 const queryClient = new QueryClient({

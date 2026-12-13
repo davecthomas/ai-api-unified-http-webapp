@@ -1,9 +1,9 @@
 // Request and response side by side, resizable, remembered between visits.
 // Where the two would not fit side by side (a phone, or a tablet with the
-// sidebar open), they become two views behind a switch, and sending moves to
-// the response.
+// sidebar open), they become two views behind a switch. In that layout, sending
+// moves to the response.
 //
-// The choice follows the width the workspace actually has, not the screen's,
+// The choice follows the workspace's own width, not the screen's,
 // so opening or closing the sidebar can change it too.
 
 import { useEffect, useRef, useState } from "react";
@@ -78,8 +78,8 @@ function Switched({ endpoint }: { endpoint: EndpointSpec }) {
     if (next === "response") setUnseen(false);
   };
 
-  // A send moves to the response, unless the screen shows its own results
-  // (a chat, a live voice session), where it only marks the response unseen.
+  // A send moves to the response. A screen that shows its own results (a chat,
+  // a live voice session) only marks the response unseen.
   const inPlace = Boolean(endpoint.drawsInPlace);
   useEffect(
     () =>

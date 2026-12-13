@@ -2,11 +2,11 @@
 // capabilities, model lists, and the code it loads on demand.
 //
 // It follows the usual rules (RFC 9110 §9.2.2, and the AWS and Google client
-// guidance): repeat only a request that is safe to repeat, only for a failure
-// that can clear by itself, with exponential backoff and full jitter, and wait
-// as long as Retry-After asks. A request sent with Send is never retried: a
-// POST can cost money and is not safe to repeat, and the console is there to
-// show the gateway's answer, a 429 included.
+// guidance). Repeat only a request that is safe to repeat, and only for a
+// failure that can clear by itself. Use exponential backoff and full jitter,
+// and wait as long as Retry-After asks. A request sent with Send is never
+// retried. A POST can cost money and is not safe to repeat, and the console is
+// there to show the gateway's answer, a 429 included.
 
 import { HttpError, kindOf } from "@/lib/errors";
 
