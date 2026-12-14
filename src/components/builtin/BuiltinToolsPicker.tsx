@@ -2,10 +2,11 @@
 // this deployment allows, with the gateway's own description. Turning a card
 // on opens its options, built from the option list the gateway reports. The
 // form holds the choice; the request's builtin_tools is built from it at
-// send time.
+// send time. The plain openai engine has none, so it shows the tools of
+// openai-responses instead, and picking one moves the screen there.
 
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRightLeft, Check, Info, Table2, TriangleAlert } from "lucide-react";
+import { ArrowRightLeft, Info, Table2, TriangleAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -40,6 +41,7 @@ import {
   type ToolSpec,
 } from "@/lib/builtin-tools";
 import { iconFor, useModelTools } from "./model-tools";
+import { CheckCard } from "./CheckCard";
 import { ToolCompare } from "./ToolCompare";
 import type { EndpointSpec, FieldSpec } from "@/endpoints/types";
 
@@ -238,45 +240,41 @@ function ToolOptions({
 // ── One tool's card ──────────────────────────────────────────────────────────
 
 function ToolCard({ spec, on, onToggle }: { spec: ToolSpec; on: boolean; onToggle: () => void }) {
-  const Icon = iconFor(spec.kind);
   const count = spec.options.length;
   return (
-    <button
-      type="button"
-      role="checkbox"
-      aria-checked={on}
-      aria-label={kindLabel(spec.kind)}
-      onClick={onToggle}
-      className={cn(
-        "group flex h-full w-full items-start gap-2.5 rounded-lg border border-input bg-card/40 p-2.5 text-left transition-colors outline-none hover:border-primary/50 focus-visible:ring-[3px] focus-visible:ring-ring/50",
-        on && "border-primary/70 bg-primary/5",
-      )}
-    >
-      <span
-        className={cn(
-          "grid size-8 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground transition-colors",
-          on && "bg-primary text-primary-foreground",
-        )}
-      >
-        {on ? <Check className="size-4" /> : <Icon className="size-4" />}
-      </span>
-      <span className="min-w-0 flex-1 space-y-0.5">
-        <span className="flex items-center gap-1.5">
-          <span className="text-[13px] font-medium">{kindLabel(spec.kind)}</span>
-          {spec.beta && (
-            <Badge variant="outline" className="h-4 px-1 text-[9.5px] uppercase">
-              beta
-            </Badge>
-          )}
-          <code className="ml-auto text-[10px] text-muted-foreground">{spec.kind}</code>
-        </span>
-        <span className="block text-[11.5px] leading-snug text-muted-foreground">{spec.description}</span>
-        <span className="block text-[10.5px] text-muted-foreground/80">
-          {count ? `${count} option${count === 1 ? "" : "s"}` : "no options"}
-          {!spec.with_own_tools && " · not with your own tools"}
-        </span>
-      </span>
-    </button>
+    <CheckCard
+      icon={iconFor(spec.kind)}
+      title={kindLabel(spec.kind)}
+      code={spec.kind}
+      badge={
+        spec.beta && (
+          <Badge variant="outline" className="h-4 px-1 text-[9.5px] uppercase">
+            beta
+          </Badge>
+        )
+      }
+      description={spec.description}
+      footnote={`${count ? `${count} option${count === 1 ? "" : "s"}` : "no options"}${spec.with_own_tools ? "" : " · not with your own tools"}`}
+      on={on}
+      onToggle={onToggle}
+    />
+  );
+}
+
+// ── The kinds you run ────────────────────────────────────────────────────────
+
+function YoursGroup({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="space-y-1.5">
+      <p className="text-[12px] font-medium">You run these</p>
+      <p className="text-[11.5px] text-muted-foreground">
+        The model asks for one, and the chat waits while you type the result, such as a command's output. Nothing runs on this page or on
+        the gateway.
+      </p>
+      <div className="grid gap-2 @xl:grid-cols-2" role="group" aria-label="Tools you run">
+        {children}
+      </div>
+    </div>
   );
 }
 
@@ -326,6 +324,10 @@ export function BuiltinToolsPicker({
   const setValues = useForms((s) => s.setValues);
   const [compare, setCompare] = useState(false);
   const [dropped, setDropped] = useState<string[]>([]);
+  const engineField = field.engineField || "engine";
+  // Chat Completions has no built-in tools; the Responses API, same models, has.
+  const sibling = engine === "openai" ? "openai-responses" : "";
+  const siblingQuery = useModelTools(sibling, "");
 
   const selection = useMemo(() => parseSelection(raw), [raw]);
   const set = (next: Selection) => setRaw(serialize(next));
@@ -357,6 +359,14 @@ export function BuiltinToolsPicker({
     } else if (tools) {
       set({ ...selection, [spec.kind]: startPick(spec, tools) });
     }
+  };
+
+  // A tool picked on the plain openai engine moves the screen to openai-responses with it on.
+  const adopt = (spec: ToolSpec) => {
+    const there = siblingQuery.data;
+    if (!there) return;
+    setDropped([]);
+    setValues(endpoint.id, { [engineField]: sibling, model: "", [field.name]: serialize({ [spec.kind]: startPick(spec, there) }) });
   };
 
   let body;
@@ -394,31 +404,56 @@ export function BuiltinToolsPicker({
         </p>
       </Notice>
     );
+  } else if (!offered.length && !yours.length && sibling) {
+    const theirs = providerTools(siblingQuery.data?.specs ?? null);
+    const theirsYours = callerRun ? callerTools(siblingQuery.data?.specs ?? null) : [];
+    body = (
+      <div className="space-y-3">
+        <Notice>
+          <p>
+            The <code>openai</code> engine calls Chat Completions, which has no built-in tools. OpenAI's tools run on the Responses API.
+            Pick one and this screen switches to <code>openai-responses</code>, which serves the same models.
+          </p>
+        </Notice>
+        {siblingQuery.isLoading ? (
+          <div className="grid gap-2 @xl:grid-cols-2" aria-label="Loading OpenAI's tools">
+            {[0, 1].map((i) => (
+              <Skeleton key={i} className="h-[72px] rounded-lg" />
+            ))}
+          </div>
+        ) : theirs.length || theirsYours.length ? (
+          <>
+            {theirs.length > 0 && (
+              <div className="grid gap-2 @xl:grid-cols-2" role="group" aria-label="Built-in tools">
+                {theirs.map((spec) => (
+                  <ToolCard key={spec.kind} spec={spec} on={false} onToggle={() => adopt(spec)} />
+                ))}
+              </div>
+            )}
+            {theirsYours.length > 0 && (
+              <YoursGroup>
+                {theirsYours.map((spec) => (
+                  <ToolCard key={spec.kind} spec={spec} on={false} onToggle={() => adopt(spec)} />
+                ))}
+              </YoursGroup>
+            )}
+          </>
+        ) : (
+          <Button size="sm" variant="outline" onClick={() => setValues(endpoint.id, { [engineField]: sibling, model: "" })}>
+            <ArrowRightLeft />
+            Switch to openai-responses
+          </Button>
+        )}
+      </div>
+    );
   } else if (!offered.length && !yours.length) {
     body = (
       <Notice>
-        {engine === "openai" ? (
-          <>
-            <p>
-              The <code>openai</code> engine calls Chat Completions, which has no built-in tools. OpenAI's tools run on the Responses API:
-              the <code>openai-responses</code> engine.
-            </p>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setValues(endpoint.id, { [field.engineField || "engine"]: "openai-responses", model: "" })}
-            >
-              <ArrowRightLeft />
-              Switch to openai-responses
-            </Button>
-          </>
-        ) : (
-          <p>
-            No built-in tools on <span className="font-mono">{where}</span> here. The model may have none, or this deployment hasn't turned
-            them on: they ship off, and an operator allows them in <code>config/models.json</code> under{" "}
-            <code>completions.builtin_tools</code>.
-          </p>
-        )}
+        <p>
+          No built-in tools on <span className="font-mono">{where}</span> here. The model may have none, or this deployment hasn't turned
+          them on: they ship off, and an operator allows them in <code>config/models.json</code> under{" "}
+          <code>completions.builtin_tools</code>.
+        </p>
         <Button size="sm" variant="link" className="h-auto p-0 text-xs" onClick={() => setCompare(true)}>
           See which engines have tools
         </Button>
@@ -435,18 +470,11 @@ export function BuiltinToolsPicker({
           </div>
         )}
         {yours.length > 0 && (
-          <div className="space-y-1.5">
-            <p className="text-[12px] font-medium">You run these</p>
-            <p className="text-[11.5px] text-muted-foreground">
-              The model asks for one, and the chat waits while you type the result, such as a command's output. Nothing runs on this page or
-              on the gateway.
-            </p>
-            <div className="grid gap-2 @xl:grid-cols-2" role="group" aria-label="Tools you run">
-              {yours.map((spec) => (
-                <ToolCard key={spec.kind} spec={spec} on={Boolean(selection[spec.kind])} onToggle={() => toggle(spec)} />
-              ))}
-            </div>
-          </div>
+          <YoursGroup>
+            {yours.map((spec) => (
+              <ToolCard key={spec.kind} spec={spec} on={Boolean(selection[spec.kind])} onToggle={() => toggle(spec)} />
+            ))}
+          </YoursGroup>
         )}
         {tools &&
           Object.entries(selection).map(([kind, picked]) => {
@@ -524,7 +552,7 @@ export function BuiltinToolsPicker({
         onOpenChange={setCompare}
         current={engine}
         onUse={(next) => {
-          setValues(endpoint.id, { [field.engineField || "engine"]: next, model: "" });
+          setValues(endpoint.id, { [engineField]: next, model: "" });
           setCompare(false);
         }}
       />

@@ -67,6 +67,25 @@ export const TOOLS: ToolSpec[] = [
   },
 ];
 
+/** The page's functions a form turns on: a comma list of names, in the order defined. */
+export function pickedNames(raw: unknown): string[] {
+  if (typeof raw !== "string") return [];
+  const names = raw.split(",").map((name) => name.trim());
+  return TOOLS.map((t) => t.name).filter((name) => names.includes(name));
+}
+
+export const picked = (raw: unknown): ToolSpec[] => TOOLS.filter((t) => pickedNames(raw).includes(t.name));
+
+/** The form value with one function turned on or off. */
+export function toggled(raw: unknown, name: string, on?: boolean): string {
+  const names = new Set(pickedNames(raw));
+  if (on ?? !names.has(name)) names.add(name);
+  else names.delete(name);
+  return TOOLS.map((t) => t.name)
+    .filter((n) => names.has(n))
+    .join(",");
+}
+
 export function has(name: string): boolean {
   return TOOLS.some((t) => t.name === name);
 }

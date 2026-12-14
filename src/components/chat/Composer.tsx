@@ -1,5 +1,5 @@
-// The message box: text, attachments, the two switches a turn most often
-// flips (stream, the page's tools), and Send. ⌘↵ sends from the box.
+// The message box: text, attachments, the stream switch, and Send. ⌘↵ sends
+// from the box. Tools are picked above the chat, in one place.
 
 import { useRef } from "react";
 import { Loader2, Paperclip, Send, X } from "lucide-react";
@@ -13,16 +13,17 @@ import { QuickValues } from "@/components/pickers/ValueHelpers";
 import { kb } from "@/lib/format";
 import { useField } from "@/stores/forms";
 import { readFile } from "@/lib/files";
+import { toggled } from "@/lib/tools";
 import type { EndpointSpec, FileData } from "@/endpoints/types";
 
-// Messages worth sending first. The last two need the page's tools, so
-// picking one turns them on.
-const STARTERS: { label: string; text: string; tools?: boolean }[] = [
+// Messages worth sending first. The last two need one of the page's
+// functions, so picking one turns it on.
+const STARTERS: { label: string; text: string; tool?: string }[] = [
   { label: "Tell it something", text: "My favorite color is teal. Reply OK." },
   { label: "Ask it back", text: "What is my favorite color?" },
   { label: "Summarize", text: "Summarize our conversation so far in five words." },
-  { label: "Look up a ticket", text: "What's the status of ticket TCK-1042, and who has it?", tools: true },
-  { label: "Ask the time", text: "What time is it for me right now?", tools: true },
+  { label: "Look up a ticket", text: "What's the status of ticket TCK-1042, and who has it?", tool: "lookup_ticket" },
+  { label: "Ask the time", text: "What time is it for me right now?", tool: "get_current_time" },
 ];
 
 function Toggle({ spec, name, label, hint }: { spec: EndpointSpec; name: string; label: string; hint: string }) {
@@ -48,12 +49,13 @@ export function Composer({ spec, busy, onSend }: { spec: EndpointSpec; busy: boo
   const [attach, setAttach] = useField(spec, "attach");
   const files = (attach as FileData[]) || [];
   const accept = (spec.fields || []).find((f) => f.name === "attach")?.accept;
-  const [, setPageTools] = useField(spec, "page_tools");
+  const [pageTools, setPageTools] = useField(spec, "page_tools");
   const input = useRef<HTMLInputElement>(null);
   const text = typeof message === "string" ? message : "";
   const start = (picked: string) => {
     setMessage(picked);
-    if (STARTERS.find((s) => s.text === picked)?.tools) setPageTools(true);
+    const tool = STARTERS.find((s) => s.text === picked)?.tool;
+    if (tool) setPageTools(toggled(pageTools, tool, true));
   };
 
   return (
@@ -120,7 +122,6 @@ export function Composer({ spec, busy, onSend }: { spec: EndpointSpec; busy: boo
           }}
         />
         <Toggle spec={spec} name="stream" label="Stream" hint="Chunks as they arrive, then the whole turn" />
-        <Toggle spec={spec} name="page_tools" label="Page tools" hint="Offer lookup_ticket and get_current_time, answered by this page" />
         <Button size="sm" className="ml-auto" disabled={busy || !text.trim()} onClick={onSend}>
           {busy ? <Loader2 className="animate-spin" /> : <Send />}
           Send

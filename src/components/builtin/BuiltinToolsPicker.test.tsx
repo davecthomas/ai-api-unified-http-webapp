@@ -149,12 +149,15 @@ describe("the picker", () => {
     expect(screen.getByRole("checkbox", { name: "Web search" })).toHaveAttribute("aria-checked", "true");
   });
 
-  it("points the plain openai engine to openai-responses", async () => {
+  it("shows OpenAI's tools on the plain openai engine, and picking one moves to openai-responses", async () => {
     stubGateway();
     setEngine("openai");
     renderForm();
-    fireEvent.click(await screen.findByRole("button", { name: /Switch to openai-responses/ }));
+    expect(screen.queryByRole("button", { name: /Switch to openai-responses/ })).not.toBeInTheDocument();
+    fireEvent.click(await card("Web search"));
     expect(readValues(completions).engine).toBe("openai-responses");
+    await waitFor(() => expect(screen.getByRole("checkbox", { name: "Web search" })).toHaveAttribute("aria-checked", "true"));
+    expect(buildBody(completions, readValues(completions)).builtin_tools).toEqual(["web_search"]);
   });
 
   it("says when the gateway predates built-in tools", async () => {
