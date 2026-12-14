@@ -13,6 +13,7 @@ import { ENDPOINTS } from "@/endpoints/registry";
 import { buildBody, run } from "@/lib/runner";
 import { readValues, useForms } from "@/stores/forms";
 import { useResponse } from "@/stores/response";
+import { useUi } from "@/stores/ui";
 import type { EndpointSpec } from "@/endpoints/types";
 
 const completions = ENDPOINTS.find((e) => e.id === "completions") as EndpointSpec;
@@ -98,12 +99,26 @@ const card = (name: string) => screen.findByRole("checkbox", { name });
 const setEngine = (engine: string) => act(() => useForms.getState().setValues("completions", { engine, model: "" }));
 
 beforeEach(() => {
+  // The panel starts closed; these tests work inside it.
+  useUi.setState({ panels: { "completions.builtin_tools": true, "conversation.builtin_tools": true } });
   useForms.setState({ forms: {} });
   useForms.getState().setValues("completions", { engine: "claude", model: "" });
 });
 afterEach(() => vi.unstubAllGlobals());
 
 describe("the picker", () => {
+  it("starts closed, says what there is to pick, and opens to the cards", async () => {
+    stubGateway();
+    useUi.setState({ panels: {} });
+    renderForm();
+    const header = await screen.findByRole("button", { name: /Built-in tools.*none on · 2 to pick from/ });
+    expect(screen.queryByRole("checkbox", { name: "Web search" })).not.toBeInTheDocument();
+    fireEvent.click(header);
+    fireEvent.click(await card("Web search"));
+    expect(screen.getByRole("button", { name: /Built-in tools.*Web search/ })).toBeInTheDocument();
+    expect(useUi.getState().panels["completions.builtin_tools"]).toBe(true);
+  });
+
   it("draws a card for each tool the provider runs, and says why the caller's are left out", async () => {
     stubGateway();
     renderForm();

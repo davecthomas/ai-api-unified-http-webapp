@@ -5,7 +5,7 @@
 // a backend; pasted definitions wait for the results you type.
 
 import { Clock, Ticket, Wrench, type LucideIcon } from "lucide-react";
-import { Label } from "@/components/ui/label";
+import { Panel } from "@/components/app/Panel";
 import { CheckCard } from "@/components/builtin/CheckCard";
 import { useField } from "@/stores/forms";
 import { parseJson } from "@/lib/format";
@@ -22,12 +22,17 @@ export function FunctionTools({ spec }: { spec: EndpointSpec }) {
   const [own] = useField(spec, "tools");
   const on = pickedNames(raw);
   const pasted = (parseJson<{ name?: unknown }[]>(String(own ?? "")) || []).filter((t) => t && typeof t.name === "string").length;
+  const names = TOOLS.filter((t) => on.includes(t.name)).map((t) => SAMPLES[t.name]?.title ?? t.name);
+  if (pasted) names.push(`${pasted} pasted`);
   return (
-    <div className="space-y-2">
-      <div className="flex min-w-0 items-baseline gap-2">
-        <Label className="shrink-0 text-[13px]">Your functions</Label>
-        <code className="min-w-0 truncate text-[11px] text-muted-foreground">tools</code>
-      </div>
+    <Panel
+      id={`${spec.id}.functions`}
+      title="Your functions"
+      code="tools"
+      defaultOpen
+      summary={names.length ? <span className="text-foreground">{names.join(", ")}</span> : `none on · ${TOOLS.length} samples`}
+      className="space-y-2"
+    >
       <p className="text-xs text-muted-foreground">
         Functions in your own app, which a built-in tool can't reach: your database, your APIs. The model asks for one, your code runs it,
         and the next turn sends the result back. The gateway carries the definitions and the calls, and runs nothing itself. These two run
@@ -55,6 +60,6 @@ export function FunctionTools({ spec }: { spec: EndpointSpec }) {
           ? `Plus ${pasted} of your own from Your own tools, under System prompt & options. A call to one waits for the result you type.`
           : "To try your own definitions, paste them in Your own tools, under System prompt & options. A call to one waits for the result you type."}
       </p>
-    </div>
+    </Panel>
   );
 }

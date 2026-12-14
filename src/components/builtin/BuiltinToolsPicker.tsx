@@ -5,13 +5,14 @@
 // send time. The plain openai engine has none, so it shows the tools of
 // openai-responses instead, and picking one moves the screen there.
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ArrowRightLeft, Info, Table2, TriangleAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Panel } from "@/components/app/Panel";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -349,6 +350,10 @@ export function BuiltinToolsPicker({
   const where = tools?.model || model || "the engine's default model";
   const issues = problems(selection, tools, ownTools);
   const request = toRequest(selection);
+  // On the plain openai engine, the tools of openai-responses stand in.
+  const borrowing = Boolean(sibling) && !offered.length && !yours.length;
+  const theirs = borrowing ? providerTools(siblingQuery.data?.specs ?? null) : [];
+  const theirsYours = borrowing && callerRun ? callerTools(siblingQuery.data?.specs ?? null) : [];
 
   const toggle = (spec: ToolSpec) => {
     setDropped([]);
@@ -404,9 +409,7 @@ export function BuiltinToolsPicker({
         </p>
       </Notice>
     );
-  } else if (!offered.length && !yours.length && sibling) {
-    const theirs = providerTools(siblingQuery.data?.specs ?? null);
-    const theirsYours = callerRun ? callerTools(siblingQuery.data?.specs ?? null) : [];
+  } else if (borrowing) {
     body = (
       <div className="space-y-3">
         <Notice>
@@ -502,31 +505,51 @@ export function BuiltinToolsPicker({
     );
   }
 
+  // What a closed panel says: the tools that are on, or how many there are to pick.
+  const on = Object.keys(selection).map(kindLabel);
+  const available = borrowing ? theirs.length + theirsYours.length : offered.length + yours.length;
+  let summary: ReactNode;
+  if (on.length) summary = <span className="text-foreground">{on.join(", ")}</span>;
+  else if (!engine || engine === "auto") summary = "pick an engine to see its tools";
+  else if (query.isLoading || siblingQuery.isLoading) summary = "loading…";
+  else if (available) summary = `none on · ${available} to pick from`;
+  else summary = "none on this model";
+
   return (
     <div className="space-y-2">
-      <div className="flex min-w-0 items-baseline gap-2">
-        <Label htmlFor={id} className="shrink-0 text-[13px]">
-          Built-in tools
-        </Label>
-        <code className="min-w-0 truncate text-[11px] text-muted-foreground">{field.name}</code>
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          className="ml-auto h-6 shrink-0 gap-1 px-1.5 text-[11.5px] text-muted-foreground"
-          onClick={() => setCompare(true)}
-        >
-          <Table2 className="size-3.5" />
-          Compare engines
-        </Button>
-      </div>
-      {(offered.length > 0 || yours.length > 0) && (
-        <p id={id} className="text-xs text-muted-foreground">
-          Tools {provider ?? "the provider"} runs during the call, then answers with what they found. These are the ones{" "}
-          <span className="font-mono">{tools?.model}</span> has here.
-        </p>
-      )}
-      {body}
+      <Panel
+        id={`${endpoint.id}.${field.name}`}
+        title="Built-in tools"
+        code={field.name}
+        summary={summary}
+        actions={
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="h-6 shrink-0 gap-1 px-1.5 text-[11.5px] text-muted-foreground"
+            onClick={() => setCompare(true)}
+          >
+            <Table2 className="size-3.5" />
+            <span className="max-sm:sr-only">Compare engines</span>
+          </Button>
+        }
+      >
+        <div className="space-y-2">
+          {(offered.length > 0 || yours.length > 0) && (
+            <p id={id} className="text-xs text-muted-foreground">
+              Tools {provider ?? "the provider"} runs during the call, then answers with what they found. These are the ones{" "}
+              <span className="font-mono">{tools?.model}</span> has here.
+            </p>
+          )}
+          {body}
+          {request.length > 0 && (
+            <p className="truncate font-mono text-[11px] text-muted-foreground" title={JSON.stringify(request)}>
+              sends {JSON.stringify(request)}
+            </p>
+          )}
+        </div>
+      </Panel>
       {dropped.length > 0 && (
         <p className="text-[11.5px] text-amber-700 dark:text-amber-400">
           Turned off, not on {where}: {dropped.join(", ")}.
@@ -541,11 +564,6 @@ export function BuiltinToolsPicker({
             </li>
           ))}
         </ul>
-      )}
-      {request.length > 0 && (
-        <p className="truncate font-mono text-[11px] text-muted-foreground" title={JSON.stringify(request)}>
-          sends {JSON.stringify(request)}
-        </p>
       )}
       <ToolCompare
         open={compare}

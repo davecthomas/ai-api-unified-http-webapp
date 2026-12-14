@@ -4,7 +4,7 @@
 
 <h1 align="center">Sample Web App for ai-api-unified-http</h1>
 
-<p align="center"><code>ai-api-unified-http-webapp</code> 2.9.0</p>
+<p align="center"><code>ai-api-unified-http-webapp</code> 2.9.1</p>
 
 <p align="center">
   <strong>Web app sample showing use of the AI API Unified HTTP gateway.</strong><br>
@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="https://github.com/davecthomas/ai-api-unified-http-webapp/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/davecthomas/ai-api-unified-http-webapp/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <img alt="Version 2.9.0" src="https://img.shields.io/badge/version-2.9.0-6366f1">
+  <img alt="Version 2.9.1" src="https://img.shields.io/badge/version-2.9.1-6366f1">
   <a href="https://github.com/davecthomas/ai-api-unified-http"><img alt="Checked against gateway 2.2.0" src="https://img.shields.io/badge/gateway-2.2.0-0ea5e9"></a>
   <a href="https://pypi.org/project/ai-api-unified/"><img alt="ai-api-unified 4.16.0" src="https://img.shields.io/badge/ai--api--unified-4.16.0-3776ab?logo=python&logoColor=white"></a>
   <a href="https://github.com/davecthomas/ai-api-unified-http-webapp/commits/main"><img alt="Last commit" src="https://img.shields.io/github/last-commit/davecthomas/ai-api-unified-http-webapp"></a>
@@ -95,7 +95,7 @@ become views behind a switch.
 
 | Layer | Repository | Version checked against | Role |
 |---|---|---|---|
-| Console | [ai-api-unified-http-webapp](https://github.com/davecthomas/ai-api-unified-http-webapp) | **2.9.0** (this repo) | Exercises every gateway endpoint by hand, in a browser. |
+| Console | [ai-api-unified-http-webapp](https://github.com/davecthomas/ai-api-unified-http-webapp) | **2.9.1** (this repo) | Exercises every gateway endpoint by hand, in a browser. |
 | Service | [ai-api-unified-http](https://github.com/davecthomas/ai-api-unified-http) | **[2.2.0](https://github.com/davecthomas/ai-api-unified-http/tree/v2.2.0)** | Exposes the library over HTTP, with an OpenAPI spec and generated TypeScript clients. |
 | **Library** | **[ai-api-unified](https://github.com/davecthomas/ai-api-unified)** ([PyPI](https://pypi.org/project/ai-api-unified/)) | **4.16.0**, the version the gateway pins | **The product.** Everything above exists to show it working. |
 | Sample | [sample-ai-api-unified](https://github.com/davecthomas/sample-ai-api-unified) | **0.13.0** | A terminal app (Textual) that calls the library directly. This console follows its screens and cases. |
@@ -251,7 +251,9 @@ inside the model (`claude:claude-haiku-5-5`).
 ### Built-in tools: web search and more
 
 Completions and Conversation have a **Built-in tools** picker under the model.
-A built-in tool is one the provider runs during the call, such as web search
+It starts folded to one line that names the tools that are on, or says how
+many there are to pick from; click it to open the cards. The page remembers
+whether you left it open. A built-in tool is one the provider runs during the call, such as web search
 or a code sandbox. The model then answers with what it found. The picker shows a card for each tool the chosen model has, with the
 gateway's own description, so a tool the library adds later shows up with no
 change here. Turning a card on opens its options, built from the option list
@@ -495,7 +497,9 @@ appearing as it arrives, thinking in a collapsible block, tool calls and
 results as cards, and the model and cost under every reply. The conversation
 survives switching to another endpoint and back.
 
-- **You pick every kind of tool above the chat.** Built-in tools come
+- **You pick every kind of tool above the chat**, in panels that fold to one
+  line each: *Built-in tools* starts closed, *Your functions* open, and
+  *System prompt & options* closed. Built-in tools come
   first: the ones the provider runs, then the ones you run. Under them, *Your
   functions* covers function calling, the request's `tools` list. These are
   functions in your own app that a built-in tool can't reach, such as your
@@ -731,7 +735,8 @@ and Approve and Deny buttons for MCP approval requests. `2.8.1` follows gateway
 2.2.0 and library 4.16.0, where every major engine streams turns as the model
 writes. `2.9.0` puts every kind of tool on Conversation in one place, your own
 functions as cards beside the built-in tools. It replaces the tool-use demo,
-and the plain `openai` engine now shows OpenAI's tools.
+and the plain `openai` engine now shows OpenAI's tools. `2.9.1` folds the
+tool panels and the options to one line each, built-in tools closed at first.
 
 Bump **minor** when you add a screen or field, **patch** for fixes and copy
 changes, and **major** if the console stops working against a service version it

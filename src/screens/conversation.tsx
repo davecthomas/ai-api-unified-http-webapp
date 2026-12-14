@@ -8,10 +8,10 @@
 // than as two silent SDK retries.
 
 import { useEffect, useMemo, useRef } from "react";
-import { ChevronRight, MessagesSquare, Play, RotateCcw, Timer } from "lucide-react";
+import { MessagesSquare, Play, RotateCcw, Timer } from "lucide-react";
 import { BuiltinToolsPicker } from "@/components/builtin/BuiltinToolsPicker";
 import { Button } from "@/components/ui/button";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Panel } from "@/components/app/Panel";
 import { Note } from "@/components/app/Section";
 import { FieldControl, isWide } from "@/components/request/FieldControl";
 import { Composer } from "@/components/chat/Composer";
@@ -115,38 +115,37 @@ function Settings({ spec }: { spec: EndpointSpec }) {
       </div>
       <BuiltinToolsPicker endpoint={spec} field={BUILTIN} ownTools={ownTools} callerRun />
       <FunctionTools spec={spec} />
-      <Collapsible className="group/opts rounded-lg border">
-        <CollapsibleTrigger className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm font-medium">
-          <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-data-[state=open]/opts:rotate-90" />
-          <span className="whitespace-nowrap">System prompt & options</span>
-          <span className="min-w-0 truncate font-mono text-xs font-normal text-muted-foreground">
+      <Panel
+        id={`${spec.id}.options`}
+        title="System prompt & options"
+        summary={
+          <span className="font-mono">
             {String(system ?? "").trim() || `default: ${DEFAULT_SYSTEM}`} · {String(engine || "engine")}
             {model ? ` · ${String(model)}` : ""}
           </span>
-        </CollapsibleTrigger>
-        <CollapsibleContent className="border-t p-3">
-          <div className="grid gap-4 @xl:grid-cols-2">
-            {options.map((f) => (
-              <div key={f.name} className={cn((isWide(f) || f.name === "system_prompt" || f.name === "thinking") && "@xl:col-span-2")}>
-                <FieldControl
-                  endpoint={spec}
-                  field={
-                    f.name === "tool_choice"
-                      ? {
-                          ...f,
-                          choices: toolChoices,
-                          hint: toolChoices.length
-                            ? f.hint
-                            : "Turn on one of your functions above, or paste your own below, to have names to force",
-                        }
-                      : f
-                  }
-                />
-              </div>
-            ))}
-          </div>
-        </CollapsibleContent>
-      </Collapsible>
+        }
+      >
+        <div className="grid gap-4 @xl:grid-cols-2">
+          {options.map((f) => (
+            <div key={f.name} className={cn((isWide(f) || f.name === "system_prompt" || f.name === "thinking") && "@xl:col-span-2")}>
+              <FieldControl
+                endpoint={spec}
+                field={
+                  f.name === "tool_choice"
+                    ? {
+                        ...f,
+                        choices: toolChoices,
+                        hint: toolChoices.length
+                          ? f.hint
+                          : "Turn on one of your functions above, or paste your own below, to have names to force",
+                      }
+                    : f
+                }
+              />
+            </div>
+          ))}
+        </div>
+      </Panel>
     </div>
   );
 }
