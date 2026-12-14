@@ -57,8 +57,8 @@ export function FunctionTools({ spec }: { spec: EndpointSpec }) {
       </div>
       <p className="text-[11.5px] text-muted-foreground">
         {pasted
-          ? `Plus ${pasted} of your own from Your own tools, under System prompt & options. A call to one waits for the result you type.`
-          : "To try your own definitions, paste them in Your own tools, under System prompt & options. A call to one waits for the result you type."}
+          ? `Plus ${pasted} of your own from Your own tools, under More options. A call to one waits for the result you type.`
+          : "To try your own definitions, paste them in Your own tools, under More options. A call to one waits for the result you type."}
       </p>
     </Panel>
   );

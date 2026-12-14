@@ -1,5 +1,5 @@
 // The message box: text, attachments, the stream switch, and Send. ⌘↵ sends
-// from the box. Tools are picked above the chat, in one place.
+// from the box. Tools are picked below the chat, in one place.
 
 import { useRef } from "react";
 import { Loader2, Paperclip, Send, X } from "lucide-react";
