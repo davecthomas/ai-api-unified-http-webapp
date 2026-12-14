@@ -4,7 +4,7 @@
 
 <h1 align="center">Sample Web App for ai-api-unified-http</h1>
 
-<p align="center"><code>ai-api-unified-http-webapp</code> 2.8.1</p>
+<p align="center"><code>ai-api-unified-http-webapp</code> 2.9.0</p>
 
 <p align="center">
   <strong>Web app sample showing use of the AI API Unified HTTP gateway.</strong><br>
@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="https://github.com/davecthomas/ai-api-unified-http-webapp/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/davecthomas/ai-api-unified-http-webapp/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <img alt="Version 2.8.1" src="https://img.shields.io/badge/version-2.8.1-6366f1">
+  <img alt="Version 2.9.0" src="https://img.shields.io/badge/version-2.9.0-6366f1">
   <a href="https://github.com/davecthomas/ai-api-unified-http"><img alt="Checked against gateway 2.2.0" src="https://img.shields.io/badge/gateway-2.2.0-0ea5e9"></a>
   <a href="https://pypi.org/project/ai-api-unified/"><img alt="ai-api-unified 4.16.0" src="https://img.shields.io/badge/ai--api--unified-4.16.0-3776ab?logo=python&logoColor=white"></a>
   <a href="https://github.com/davecthomas/ai-api-unified-http-webapp/commits/main"><img alt="Last commit" src="https://img.shields.io/github/last-commit/davecthomas/ai-api-unified-http-webapp"></a>
@@ -95,7 +95,7 @@ become views behind a switch.
 
 | Layer | Repository | Version checked against | Role |
 |---|---|---|---|
-| Console | [ai-api-unified-http-webapp](https://github.com/davecthomas/ai-api-unified-http-webapp) | **2.8.1** (this repo) | Exercises every gateway endpoint by hand, in a browser. |
+| Console | [ai-api-unified-http-webapp](https://github.com/davecthomas/ai-api-unified-http-webapp) | **2.9.0** (this repo) | Exercises every gateway endpoint by hand, in a browser. |
 | Service | [ai-api-unified-http](https://github.com/davecthomas/ai-api-unified-http) | **[2.2.0](https://github.com/davecthomas/ai-api-unified-http/tree/v2.2.0)** | Exposes the library over HTTP, with an OpenAPI spec and generated TypeScript clients. |
 | **Library** | **[ai-api-unified](https://github.com/davecthomas/ai-api-unified)** ([PyPI](https://pypi.org/project/ai-api-unified/)) | **4.16.0**, the version the gateway pins | **The product.** Everything above exists to show it working. |
 | Sample | [sample-ai-api-unified](https://github.com/davecthomas/sample-ai-api-unified) | **0.13.0** | A terminal app (Textual) that calls the library directly. This console follows its screens and cases. |
@@ -260,8 +260,9 @@ the gateway reports, required ones first. The line under the cards shows the
 
 The tools differ by engine and model. **Compare engines** opens a table of
 which engine offers which tool on this deployment, and moves the form to one.
-The plain `openai` engine (Chat Completions) has none, so the picker offers a
-switch to `openai-responses`. A gateway ships with every tool turned off, so an
+The plain `openai` engine (Chat Completions) has none, so the picker shows the
+tools of `openai-responses`, which serves the same models. Picking one moves
+the screen to that engine with the tool on. A gateway ships with every tool turned off, so an
 empty picker can mean the operator has allowed none. They do that in the
 gateway's `config/models.json`, under `completions.builtin_tools`.
 
@@ -494,14 +495,21 @@ appearing as it arrives, thinking in a collapsible block, tool calls and
 results as cards, and the model and cost under every reply. The conversation
 survives switching to another endpoint and back.
 
-- **Tool-use demo** offers two tools the page itself runs, `lookup_ticket`
-  (made-up tickets) and `get_current_time` (your clock), and asks about
-  ticket TCK-1042. The model calls both; the page answers each with a neutral
-  `tool_result` message, and the gateway turns those into the serving
+- **You pick every kind of tool above the chat.** Built-in tools come
+  first: the ones the provider runs, then the ones you run. Under them, *Your
+  functions* covers function calling, the request's `tools` list. These are
+  functions in your own app that a built-in tool can't reach, such as your
+  database or your APIs. The model asks for one, your code runs it, and the
+  next turn sends the result back; the gateway runs nothing itself. Two run in
+  this page: `lookup_ticket` (sample tickets TCK-1042 to TCK-1044) and
+  `get_current_time` (your browser's clock). The page answers each call with a
+  neutral `tool_result` message, and the gateway turns those into the serving
   engine's own shape. The loop runs until the model stops asking, at most six
-  turns. Tick *offer the page's tools* to use them in any turn.
-- **Your own tools** go in the tools field under *More options*. Their calls
-  stop the loop and wait for the results you type.
+  turns. The *Look up a ticket* and *Ask the time* starters turn their
+  function on.
+- **Your own definitions** go in the *Your own tools* field under *System
+  prompt & options*. Their calls stop the loop and wait for the results you
+  type.
 - **Fail-fast turn** sends one attempt with a 0.5-second deadline (or yours)
   and `retry_policy: "none"`, so a slow answer comes back as 504
   `provider_timeout` instead of the SDK retrying it twice first.
@@ -721,7 +729,9 @@ user token doesn't allow. `2.8.0` offers the built-in tools you run (shell,
 text editor, memory, apply patch) on Conversation, where you type each result,
 and Approve and Deny buttons for MCP approval requests. `2.8.1` follows gateway
 2.2.0 and library 4.16.0, where every major engine streams turns as the model
-writes.
+writes. `2.9.0` puts every kind of tool on Conversation in one place, your own
+functions as cards beside the built-in tools. It replaces the tool-use demo,
+and the plain `openai` engine now shows OpenAI's tools.
 
 Bump **minor** when you add a screen or field, **patch** for fixes and copy
 changes, and **major** if the console stops working against a service version it

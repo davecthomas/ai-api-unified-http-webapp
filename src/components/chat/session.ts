@@ -34,8 +34,6 @@ import { pane, toneFor } from "@/stores/response";
 
 export const PATH = "/v1/conversations/turn";
 const MAX_STEPS = 6;
-export const DEMO_QUESTION = "What's the status of ticket TCK-1042, and what time is it for me right now?";
-const DEMO_SYSTEM = "You are a support assistant. Use the tools to look things up; answer in two short sentences.";
 const FAIL_FAST_TEXT = "Write a 300-word story about a lighthouse keeper.";
 
 export interface ToolCall {
@@ -118,15 +116,14 @@ function userMessage({ text, files }: Question): Body {
 export const DEFAULT_SYSTEM = "You are a helpful assistant.";
 
 /** A turn's body from the form: blank system prompt filled, built-in tools and own tools attached. */
-export function buildPayload(spec: EndpointSpec, overrides: Body & { page_tools?: boolean }): Body {
+export function buildPayload(spec: EndpointSpec, overrides: Body): Body {
   const values = readValues(spec);
   const out = promptCache(withBuiltinTools(values, compact(values, ["message", "attach", "page_tools", "tools", "builtin_tools"])));
   out.system_prompt ??= DEFAULT_SYSTEM;
   const own = values.tools ? (JSON.parse(String(values.tools)) as tools.ToolSpec[]) : null;
-  const { page_tools: forcePageTools, ...rest } = overrides;
-  const offered = [...(own || []), ...(values.page_tools || forcePageTools ? tools.TOOLS : [])];
+  const offered = [...(own || []), ...tools.picked(values.page_tools)];
   if (offered.length) out.tools = offered;
-  return withTags(spec, { ...out, ...rest, messages: [...get().messages] });
+  return withTags(spec, { ...out, ...overrides, messages: [...get().messages] });
 }
 
 // One request. Returns the turn, or null after drawing the failure.
@@ -197,11 +194,11 @@ async function sendTurn(spec: EndpointSpec, payload: Body, label: string): Promi
 // model that loops from spending without end.
 export async function converse(
   spec: EndpointSpec,
-  { question, overrides = {}, label = "" }: { question: Question | null; overrides?: Body & { page_tools?: boolean }; label?: string },
+  { question, overrides = {}, label = "" }: { question: Question | null; overrides?: Body; label?: string },
 ): Promise<void> {
   if (get().busy) return;
   const values = readValues(spec);
-  const problem = checkBuiltinTools(values, Boolean(values.page_tools || overrides.page_tools || values.tools));
+  const problem = checkBuiltinTools(values, Boolean(tools.picked(values.page_tools).length || values.tools));
   if (problem) {
     pane.reset();
     pane.write("err", "Request not sent", problem);
@@ -296,15 +293,6 @@ export function sendMessage(spec: EndpointSpec) {
   const text = values.message ? String(values.message) : "";
   if (!text) return;
   void converse(spec, { question: { text, files: (values.attach as FileData[]) || [] } });
-}
-
-export function demo(spec: EndpointSpec) {
-  useForms.getState().setValue(spec.id, "message", DEMO_QUESTION);
-  void converse(spec, {
-    question: { text: DEMO_QUESTION, files: [] },
-    overrides: { page_tools: true, system_prompt: DEMO_SYSTEM },
-    label: "(tool-use demo)",
-  });
 }
 
 // One attempt with a short deadline: a slow answer comes back as 504

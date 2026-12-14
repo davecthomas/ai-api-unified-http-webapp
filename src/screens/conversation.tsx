@@ -1,37 +1,29 @@
 // POST /v1/conversations/turn as a chat, with a tool loop. The history and
 // the loop live in components/chat/session.ts; this screen draws them.
 //
-// The presets mirror the sample console's conversation screen: a tool-use
-// demo, and a fail-fast turn. The fail-fast turn sets a short
-// request_timeout_seconds with retry_policy "none". So one call gets one
-// attempt, and a timeout surfaces as a 504 rather than as two silent SDK
-// retries.
+// Every kind of tool is picked in one place, above the chat: the built-in
+// tools the provider runs, the built-in tools you run, and your own functions.
+// The fail-fast turn sets a short request_timeout_seconds with retry_policy
+// "none". So one call gets one attempt, and a timeout surfaces as a 504 rather
+// than as two silent SDK retries.
 
 import { useEffect, useMemo, useRef } from "react";
-import { ChevronRight, MessagesSquare, Play, RotateCcw, Timer, Wrench } from "lucide-react";
+import { ChevronRight, MessagesSquare, Play, RotateCcw, Timer } from "lucide-react";
 import { BuiltinToolsPicker } from "@/components/builtin/BuiltinToolsPicker";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Note } from "@/components/app/Section";
 import { FieldControl, isWide } from "@/components/request/FieldControl";
 import { Composer } from "@/components/chat/Composer";
+import { FunctionTools } from "@/components/chat/FunctionTools";
 import { useField } from "@/stores/forms";
 import { Message } from "@/components/chat/Message";
 import { PendingTools } from "@/components/chat/PendingTools";
-import {
-  answerPending,
-  continuePaused,
-  DEFAULT_SYSTEM,
-  demo,
-  failFast,
-  resetHistory,
-  sendMessage,
-  useSession,
-} from "@/components/chat/session";
+import { answerPending, continuePaused, DEFAULT_SYSTEM, failFast, resetHistory, sendMessage, useSession } from "@/components/chat/session";
 import { shared } from "@/endpoints/fields";
 import { cn } from "@/lib/utils";
 import { parseJson } from "@/lib/format";
-import { TOOLS } from "@/lib/tools";
+import { picked } from "@/lib/tools";
 import { TOOL_TEMPLATES } from "./picker-presets";
 import { SYSTEM_PROMPTS } from "@/endpoints/examples";
 import type { Choice, EndpointSpec, FieldSpec, ScreenProps } from "@/endpoints/types";
@@ -58,13 +50,8 @@ const FIELDS: FieldSpec[] = [
   },
   { name: "stream", type: "checkbox", value: false, hint: "chunks as they arrive, then the whole turn" },
   { name: "builtin_tools", type: "builtin_tools", value: "", optional: true },
-  {
-    name: "page_tools",
-    label: "Offer the page's tools",
-    type: "checkbox",
-    value: false,
-    hint: "lookup_ticket and get_current_time, answered by this page",
-  },
+  // The page's own functions that are on, as a comma list of names.
+  { name: "page_tools", label: "Your functions", type: "text", value: "", optional: true },
   shared.maxTokens("512"),
   shared.temperature(),
   shared.thinking(),
@@ -96,16 +83,16 @@ const FIELDS: FieldSpec[] = [
   },
 ];
 
-/** Tool names this turn can offer: the page's two, when on, and any you pasted. */
-function offeredTools(pageTools: boolean, tools: string): Choice[] {
-  const page = pageTools ? TOOLS.map((t) => ({ value: t.name, label: t.name, description: t.description, group: "The page's tools" })) : [];
+/** Tool names this turn can offer: the page's functions that are on, and any you pasted. */
+function offeredTools(pageTools: unknown, tools: string): Choice[] {
+  const page = picked(pageTools).map((t) => ({ value: t.name, label: t.name, description: t.description, group: "Your functions" }));
   const own = (parseJson<{ name?: string; description?: string }[]>(tools) || [])
     .filter((t) => t && typeof t.name === "string")
     .map((t) => ({ value: String(t.name), label: String(t.name), description: t.description, group: "Your tools" }));
   return [...page, ...own];
 }
 
-// The composer draws these itself; built-in tools sit in the open, under the model.
+// The composer draws these itself; every kind of tool sits in the open, under the model.
 const IN_COMPOSER = new Set(["message", "attach", "stream", "page_tools", "builtin_tools"]);
 const BUILTIN = FIELDS.find((f) => f.name === "builtin_tools")!;
 
@@ -117,7 +104,8 @@ function Settings({ spec }: { spec: EndpointSpec }) {
   const [system] = useField(spec, "system_prompt");
   const [pageTools] = useField(spec, "page_tools");
   const [tools] = useField(spec, "tools");
-  const toolChoices = useMemo(() => offeredTools(Boolean(pageTools), String(tools ?? "")), [pageTools, tools]);
+  const toolChoices = useMemo(() => offeredTools(pageTools, String(tools ?? "")), [pageTools, tools]);
+  const ownTools = picked(pageTools).length > 0 || Boolean(String(tools ?? "").trim());
   return (
     <div className="space-y-3">
       <div className="grid gap-3 @lg:grid-cols-2">
@@ -125,7 +113,8 @@ function Settings({ spec }: { spec: EndpointSpec }) {
           <FieldControl key={f.name} endpoint={spec} field={{ ...f, hint: undefined }} />
         ))}
       </div>
-      <BuiltinToolsPicker endpoint={spec} field={BUILTIN} ownTools={Boolean(pageTools) || Boolean(String(tools ?? "").trim())} callerRun />
+      <BuiltinToolsPicker endpoint={spec} field={BUILTIN} ownTools={ownTools} callerRun />
+      <FunctionTools spec={spec} />
       <Collapsible className="group/opts rounded-lg border">
         <CollapsibleTrigger className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm font-medium">
           <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-data-[state=open]/opts:rotate-90" />
@@ -146,7 +135,9 @@ function Settings({ spec }: { spec: EndpointSpec }) {
                       ? {
                           ...f,
                           choices: toolChoices,
-                          hint: toolChoices.length ? f.hint : "Turn on the page's tools, or paste your own below, to have names to force",
+                          hint: toolChoices.length
+                            ? f.hint
+                            : "Turn on one of your functions above, or paste your own below, to have names to force",
                         }
                       : f
                   }
@@ -160,7 +151,7 @@ function Settings({ spec }: { spec: EndpointSpec }) {
   );
 }
 
-function Empty({ spec }: { spec: EndpointSpec }) {
+function Empty() {
   return (
     <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
       <div className="flex size-10 items-center justify-center rounded-full bg-primary/10 text-primary">
@@ -169,13 +160,10 @@ function Empty({ spec }: { spec: EndpointSpec }) {
       <div className="space-y-1">
         <p className="text-sm font-medium">No turns yet</p>
         <p className="max-w-sm text-xs text-muted-foreground">
-          Send one, then ask "What is my favorite color?" to watch the conversation token carry context. Or run the tool-use demo.
+          Send one, then ask "What is my favorite color?" to watch the conversation token carry context. To try a tool, turn one on above,
+          then ask something that needs it: "Look up a ticket" below turns on that function for you.
         </p>
       </div>
-      <Button variant="outline" size="sm" onClick={() => demo(spec)}>
-        <Wrench />
-        Run the tool-use demo
-      </Button>
     </div>
   );
 }
@@ -212,7 +200,7 @@ export function Conversation({ endpoint }: ScreenProps) {
             ))}
           </div>
         ) : (
-          <Empty spec={spec} />
+          <Empty />
         )}
       </div>
 
@@ -230,10 +218,6 @@ export function Conversation({ endpoint }: ScreenProps) {
       <Composer spec={spec} busy={busy} onSend={() => sendMessage(spec)} />
 
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant="outline" size="sm" disabled={busy} onClick={() => demo(spec)}>
-          <Wrench />
-          Tool-use demo
-        </Button>
         <Button variant="outline" size="sm" disabled={busy} onClick={() => failFast(spec)}>
           <Timer />
           Fail-fast turn
@@ -252,10 +236,10 @@ export function Conversation({ endpoint }: ScreenProps) {
       </div>
 
       <Note>
-        History lives in this page because the service is stateless. The tool-use demo offers lookup_ticket and get_current_time and answers
-        their calls from this page. Fail-fast sends one attempt with a 0.5 s deadline (or yours): a slow answer comes back as 504
-        provider_timeout instead of the SDK retrying it. Once the history holds a provider's tool call, only that provider's models can read
-        it.
+        History lives in this page because the service is stateless. When the model calls one of your functions, this page runs it and sends
+        the result in the next turn, until the model stops asking. Fail-fast sends one attempt with a 0.5 s deadline (or yours): a slow
+        answer comes back as 504 provider_timeout instead of the SDK retrying it. Once the history holds a provider's tool call, only that
+        provider's models can read it.
       </Note>
     </div>
   );
