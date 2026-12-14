@@ -51,7 +51,13 @@ export function chipsFor(body: unknown, headers: Partial<ResponseHeaders> = {}):
   if (usage) {
     const tokens = usage.total_tokens || (usage.input_tokens || 0) + (usage.output_tokens || 0);
     if (tokens) add(`${tokens} tokens`);
-    const writes = (usage.cache_write_5m_tokens || 0) + (usage.cache_write_1h_tokens || 0);
+    // Anthropic's 5-minute and 1-hour writes; from gateway 2.3.0 also OpenAI's
+    // 30-minute and 12-hour ones, which input_tokens already counts.
+    const writes =
+      (usage.cache_write_5m_tokens || 0) +
+      (usage.cache_write_1h_tokens || 0) +
+      (usage.cache_write_30m_tokens || 0) +
+      (usage.cache_write_12h_tokens || 0);
     if (writes) add(`${writes} cache-write`, "warn", "cache writes bill above the input rate");
     if (usage.cached_input_tokens) add(`${usage.cached_input_tokens} cached`, "ok");
     if (usage.reasoning_tokens) add(`${usage.reasoning_tokens} reasoning`);

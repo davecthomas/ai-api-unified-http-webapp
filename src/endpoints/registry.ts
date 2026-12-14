@@ -477,7 +477,13 @@ export const ENDPOINTS: EndpointSpec[] = [
       { name: "prompt", type: "textarea", value: "A red bicycle against a white wall.", templates: IMAGE_PROMPTS },
       { name: "model", type: "text", value: "", optional: true, placeholder: "the deployment's images model", choices: IMAGE_MODELS },
       { name: "num_images", type: "number", value: "1", label: "Number of images", range: { min: 1, max: 4, step: 1 } },
-      { name: "image_format", type: "select", options: ["png", "jpeg", "webp"], value: "png" },
+      {
+        name: "image_format",
+        type: "select",
+        options: ["png", "jpeg", "webp"],
+        value: "png",
+        hint: "a request: Gemini answers in PNG or JPEG whatever you ask, and each image says which",
+      },
       {
         name: "size",
         type: "text",
@@ -546,7 +552,7 @@ export const ENDPOINTS: EndpointSpec[] = [
         label: "Length",
         choices: VIDEO_DURATIONS,
         display: "segmented",
-        hint: "Veo takes 4, 6, or 8 seconds; Nova Reel multiples of 6",
+        hint: "Gemini Omni takes 3 to 15 seconds; Nova Reel multiples of 6",
       },
       {
         name: "aspect_ratio",
@@ -575,9 +581,16 @@ export const ENDPOINTS: EndpointSpec[] = [
         optional: true,
         more: true,
         label: "Frames per second",
-        hint: "Veo refuses it; Nova Reel takes only 24",
+        hint: "Nova Reel takes only 24",
       },
-      { name: "seed", type: "number", value: "", optional: true, more: true, hint: "the same seed and prompt give a similar clip" },
+      {
+        name: "seed",
+        type: "number",
+        value: "",
+        optional: true,
+        more: true,
+        hint: "Nova Reel: the same seed and prompt give a similar clip. Gemini Omni refuses it",
+      },
       { name: "output_format", type: "select", options: ["mp4", "webm", "mov"], value: "mp4", more: true },
     ],
     note:

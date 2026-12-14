@@ -6,11 +6,15 @@ const S2S = ["nova-sonic", "openai-realtime"];
 const VIDEO = VIDEO_ENGINES.map((c) => c.value);
 
 describe("one provider, an engine for each screen", () => {
-  it("names OpenAI's engine for text, embeddings, video, and live speech", () => {
+  it("names OpenAI's engine for text, embeddings, and live speech", () => {
     expect(engineFor("openai", ENGINES)).toBe("openai");
     expect(engineFor("openai", EMBED_ENGINES)).toBe("openai");
-    expect(engineFor("openai", VIDEO)).toBe("openai");
     expect(engineFor("openai", S2S)).toBe("openai-realtime");
+  });
+
+  it("has no OpenAI video engine since Sora shut down, so Videos keeps its own", () => {
+    expect(engineFor("openai", VIDEO)).toBeUndefined();
+    expect(engineFor("google", VIDEO)).toBe("google-gemini");
   });
 
   it("prefers Bedrock itself over the model families it hosts", () => {

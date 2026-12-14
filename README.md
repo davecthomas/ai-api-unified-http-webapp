@@ -4,7 +4,7 @@
 
 <h1 align="center">Sample Web App for ai-api-unified-http</h1>
 
-<p align="center"><code>ai-api-unified-http-webapp</code> 2.9.2</p>
+<p align="center"><code>ai-api-unified-http-webapp</code> 2.10.0</p>
 
 <p align="center">
   <strong>Web app sample showing use of the AI API Unified HTTP gateway.</strong><br>
@@ -14,9 +14,9 @@
 
 <p align="center">
   <a href="https://github.com/davecthomas/ai-api-unified-http-webapp/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/davecthomas/ai-api-unified-http-webapp/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <img alt="Version 2.9.2" src="https://img.shields.io/badge/version-2.9.2-6366f1">
-  <a href="https://github.com/davecthomas/ai-api-unified-http"><img alt="Checked against gateway 2.2.0" src="https://img.shields.io/badge/gateway-2.2.0-0ea5e9"></a>
-  <a href="https://pypi.org/project/ai-api-unified/"><img alt="ai-api-unified 4.16.0" src="https://img.shields.io/badge/ai--api--unified-4.16.0-3776ab?logo=python&logoColor=white"></a>
+  <img alt="Version 2.10.0" src="https://img.shields.io/badge/version-2.10.0-6366f1">
+  <a href="https://github.com/davecthomas/ai-api-unified-http"><img alt="Checked against gateway 2.3.0" src="https://img.shields.io/badge/gateway-2.3.0-0ea5e9"></a>
+  <a href="https://pypi.org/project/ai-api-unified/"><img alt="ai-api-unified 4.17.0" src="https://img.shields.io/badge/ai--api--unified-4.17.0-3776ab?logo=python&logoColor=white"></a>
   <a href="https://github.com/davecthomas/ai-api-unified-http-webapp/commits/main"><img alt="Last commit" src="https://img.shields.io/github/last-commit/davecthomas/ai-api-unified-http-webapp"></a>
   <br>
   <img alt="React 19" src="https://img.shields.io/badge/React-19-149eca?logo=react&logoColor=white">
@@ -47,7 +47,7 @@ browser counterpart of the terminal
 [sample app](https://github.com/davecthomas/sample-ai-api-unified): the same
 cases and screens, reached through the gateway instead of the library.
 
-Checked against gateway **2.2.0** (library 4.16.0). The console reads the
+Checked against gateway **2.3.0** (library 4.17.0). The console reads the
 version of whatever you point it at and flags an older one.
 
 Built with [React 19](https://react.dev), [TypeScript](https://www.typescriptlang.org)
@@ -95,14 +95,14 @@ become views behind a switch.
 
 | Layer | Repository | Version checked against | Role |
 |---|---|---|---|
-| Console | [ai-api-unified-http-webapp](https://github.com/davecthomas/ai-api-unified-http-webapp) | **2.9.2** (this repo) | Exercises every gateway endpoint by hand, in a browser. |
-| Service | [ai-api-unified-http](https://github.com/davecthomas/ai-api-unified-http) | **[2.2.0](https://github.com/davecthomas/ai-api-unified-http/tree/v2.2.0)** | Exposes the library over HTTP, with an OpenAPI spec and generated TypeScript clients. |
-| **Library** | **[ai-api-unified](https://github.com/davecthomas/ai-api-unified)** ([PyPI](https://pypi.org/project/ai-api-unified/)) | **4.16.0**, the version the gateway pins | **The product.** Everything above exists to show it working. |
-| Sample | [sample-ai-api-unified](https://github.com/davecthomas/sample-ai-api-unified) | **0.13.0** | A terminal app (Textual) that calls the library directly. This console follows its screens and cases. |
+| Console | [ai-api-unified-http-webapp](https://github.com/davecthomas/ai-api-unified-http-webapp) | **2.10.0** (this repo) | Exercises every gateway endpoint by hand, in a browser. |
+| Service | [ai-api-unified-http](https://github.com/davecthomas/ai-api-unified-http) | **[2.3.0](https://github.com/davecthomas/ai-api-unified-http/tree/v2.3.0)** | Exposes the library over HTTP, with an OpenAPI spec and generated TypeScript clients. |
+| **Library** | **[ai-api-unified](https://github.com/davecthomas/ai-api-unified)** ([PyPI](https://pypi.org/project/ai-api-unified/)) | **4.17.0**, the version the gateway pins | **The product.** Everything above exists to show it working. |
+| Sample | [sample-ai-api-unified](https://github.com/davecthomas/sample-ai-api-unified) | **1.1.0** | A terminal app (Textual) that calls the library directly. This console follows its screens and cases. |
 
 The layers are separate repos so each versions on its own, and so the service
 stays a lean wrapper rather than absorbing a sample consumer. An older gateway
-still works: the gateway status in the header turns amber below 2.2.0, and where a
+still works: the gateway status in the header turns amber below 2.3.0, and where a
 route or method is missing the console says so (before 1.45.2, for one, a
 browser cannot send `PUT` or `DELETE`, so those tabs print the `curl` command).
 
@@ -230,8 +230,9 @@ links straight to it.
 The **Provider** switch at the top of the sidebar sets the engine on every
 screen at once. Pick OpenAI, and these screens send `openai`: Completions,
 Structured output, Conversation, Count tokens, Batches, Run grants, and
-Embeddings. Videos goes to Sora, Speech to speech runs on OpenAI Realtime, and
-Speech to text tries OpenAI alone. Each model goes back to its engine's
+Embeddings. Speech to speech runs on OpenAI Realtime, and Speech to text tries
+OpenAI alone. Videos keeps its own engine, because OpenAI shut down Sora on
+2026-09-24. Each model goes back to its engine's
 default. The switch lists Anthropic, OpenAI, Google, Amazon Bedrock, Azure
 OpenAI, and Voyage AI, each with how many screens it can serve.
 
@@ -740,7 +741,10 @@ functions as cards beside the built-in tools. It replaces the tool-use demo,
 and the plain `openai` engine now shows OpenAI's tools. `2.9.1` folds the
 tool panels and the options to one line each, built-in tools closed at first.
 `2.9.2` puts Conversation's prompts first: the system prompt, the chat, and the
-message box sit above the tools and options.
+message box sit above the tools and options. `2.10.0` follows gateway 2.3.0 and
+library 4.17.0. Videos offers Gemini Omni Flash and Nova Reel, since Sora and
+the Gemini API's Veo models are shut down. Images defaults to Nano Banana 3.
+Spend by group counts requests priced from estimated tokens.
 
 Bump **minor** when you add a screen or field, **patch** for fixes and copy
 changes, and **major** if the console stops working against a service version it

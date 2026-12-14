@@ -39,7 +39,9 @@ describe("applying a provider", () => {
     applyProvider("openai");
     expect(values("completions")).toMatchObject({ engine: "openai", model: null });
     expect(values("embeddings")).toMatchObject({ engine: "openai", model: null });
-    expect(values("videos")).toMatchObject({ engine: "openai", model: null });
+    // OpenAI shut down Sora, so Videos keeps its own engine.
+    expect(values("videos").engine).toBeNull();
+    expect(servedBy("openai").get("videos")).toBe(false);
     expect(values("s2s-capabilities")).toMatchObject({ engine: "openai-realtime" });
     expect(values("grant-issue")).toMatchObject({ engine: "openai" });
     expect(useForms.getState().forms.conversation).toMatchObject({ engine: "openai", model: "" });

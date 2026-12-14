@@ -17,6 +17,8 @@ interface Group {
   requests: number;
   failed: number;
   unpriced_requests: number;
+  /** From gateway 2.3.0: requests priced from estimated tokens. */
+  estimated_requests?: number;
   input_tokens: number;
   output_tokens: number;
   usd: string;
@@ -32,6 +34,7 @@ export function costTable(body: Body) {
     { label: "requests", value: (g) => g.requests, numeric: true },
     { label: "failed", value: (g) => g.failed, numeric: true },
     { label: "unpriced", value: (g) => g.unpriced_requests, numeric: true },
+    { label: "estimated", value: (g) => g.estimated_requests ?? "—", numeric: true },
     { label: "input tokens", value: (g) => Number(g.input_tokens).toLocaleString(), numeric: true },
     { label: "output tokens", value: (g) => Number(g.output_tokens).toLocaleString(), numeric: true },
     { label: "spend", value: (g) => usd(g.usd) || "$0", numeric: true },
@@ -41,7 +44,8 @@ export function costTable(body: Body) {
       <DataTable columns={columns} rows={rows.length ? [...rows, total] : []} empty="No spend in this range." />
       <Note>
         Counted once per request from its ai_api_request_cost event, a second after it ends. The user is the caller id after the key's
-        label; team and project come from X-Team-Id and X-Project-Id. Tags are not a rollup dimension. To see customers and projects here,
+        label; team and project come from X-Team-Id and X-Project-Id. Estimated counts requests priced from estimated tokens, a stream left
+        before the provider reported usage; their cost is in spend. Tags are not a rollup dimension. To see customers and projects here,
         turn on "Mirror into the gateway's rollups" under Acting as, then group by user or project.
       </Note>
     </Section>
