@@ -1,8 +1,8 @@
 // Who serves a request, as a person thinks of it: the company, not the
 // engine token. Each provider owns the engine tokens it answers to, in the
 // order a screen should prefer them. So one choice sets every screen's
-// engine: OpenAI is `openai` on completions, Sora on video, and Realtime
-// for speech to speech.
+// engine: OpenAI is `openai` on completions and Realtime for speech to
+// speech.
 
 import type { FieldSpec } from "@/endpoints/types";
 
@@ -20,13 +20,13 @@ export const PROVIDERS: readonly Provider[] = [
   {
     id: "openai",
     label: "OpenAI",
-    about: "GPT, embeddings, Sora video, Realtime voice, transcription",
+    about: "GPT, embeddings, Realtime voice, transcription",
     engines: ["openai", "openai-realtime", "openai-responses"],
   },
   {
     id: "google",
     label: "Google",
-    about: "Gemini, embeddings, Veo video, Cloud Speech",
+    about: "Gemini, embeddings, Omni video, Cloud Speech",
     engines: ["google-gemini", "google"],
   },
   {

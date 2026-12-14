@@ -268,12 +268,12 @@ export const BATCHES: Template[] = [
 
 export const IMAGE_MODELS: Choice[] = [
   {
-    value: "imagen-4.0-ultra-generate-001",
-    label: "Imagen 4 Ultra",
-    description: "Highest fidelity; this deployment's default",
+    value: "gemini-nano-banana-3",
+    label: "Nano Banana 3",
+    description: "Google's newest image model; this deployment's default",
     badges: ["default"],
   },
-  { value: "gemini-nano-banana-2.1", label: "Nano Banana 2.1", description: "Gemini image model: fast, follows edits well" },
+  { value: "gemini-nano-banana-2.1", label: "Nano Banana 2.1", description: "Fast, follows edits well" },
   { value: "gemini-3-pro-image", label: "Nano Banana Pro", description: "Gemini 3 Pro image: best text in images, slower" },
   { value: "gemini-3.1-flash-lite-image", label: "Nano Banana 2 Lite", description: "Cheapest and quickest drafts" },
 ];
@@ -319,37 +319,28 @@ export const IMAGE_PROMPTS: Template[] = [
   { label: "Logo", value: "A minimalist flat logo of a fox made of geometric triangles, orange on white, no text." },
 ];
 
+// OpenAI shut down Sora and its Videos API on 2026-09-24, and Google took the
+// Veo models off the Gemini API on 2026-10-22. Veo still runs on Vertex AI,
+// which the gateway's shipped config does not use.
 export const VIDEO_ENGINES: Choice[] = [
-  { value: "google-gemini", label: "Google Veo", description: "Veo 3.1 with native audio; this deployment's default", badges: ["default"] },
-  { value: "openai", label: "OpenAI Sora", description: "Sora 2: 4, 8, or 12 seconds" },
+  {
+    value: "google-gemini",
+    label: "Google Gemini Omni",
+    description: "3 to 15 seconds with sound; this deployment's default",
+    badges: ["default"],
+  },
   { value: "bedrock", label: "Amazon Nova Reel", description: "6 to 120 seconds in 6-second steps, 720p at 24 fps" },
 ];
 
 export const VIDEO_MODELS: Choice[] = [
   {
-    value: "veo-3.1-generate-preview",
-    label: "Veo 3.1",
-    description: "Best quality, with audio",
-    group: "Google Veo",
-    fills: { engine: "google-gemini" },
-  },
-  {
-    value: "veo-3.1-fast-generate-preview",
-    label: "Veo 3.1 Fast",
-    description: "Quicker and cheaper, with audio",
-    group: "Google Veo",
-    fills: { engine: "google-gemini" },
-  },
-  {
-    value: "veo-3.1-lite-generate-preview",
-    label: "Veo 3.1 Lite",
-    description: "Cheapest; this deployment's default",
+    value: "gemini-omni-1.2-flash",
+    label: "Gemini Omni Flash",
+    description: "One clip of 3 to 15 seconds, with sound; no seed",
     badges: ["default"],
-    group: "Google Veo",
+    group: "Google",
     fills: { engine: "google-gemini" },
   },
-  { value: "sora-2", label: "Sora 2", description: "Fast, good for drafts", group: "OpenAI Sora", fills: { engine: "openai" } },
-  { value: "sora-2-pro", label: "Sora 2 Pro", description: "Higher fidelity, slower", group: "OpenAI Sora", fills: { engine: "openai" } },
   {
     value: "amazon.nova-reel-v1:1",
     label: "Nova Reel",
@@ -360,10 +351,11 @@ export const VIDEO_MODELS: Choice[] = [
 ];
 
 export const VIDEO_DURATIONS: Choice[] = [
-  { value: "4", label: "4 s" },
+  { value: "4", label: "4 s", description: "Gemini Omni" },
   { value: "6", label: "6 s" },
-  { value: "8", label: "8 s" },
-  { value: "12", label: "12 s", description: "Sora only" },
+  { value: "8", label: "8 s", description: "Gemini Omni" },
+  { value: "12", label: "12 s" },
+  { value: "15", label: "15 s", description: "Gemini Omni's longest" },
 ];
 
 export const ASPECT_RATIOS: Choice[] = [
