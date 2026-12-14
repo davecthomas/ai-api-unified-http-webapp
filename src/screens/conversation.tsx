@@ -1,8 +1,10 @@
 // POST /v1/conversations/turn as a chat, with a tool loop. The history and
 // the loop live in components/chat/session.ts; this screen draws them.
 //
-// Every kind of tool is picked in one place, above the chat: the built-in
-// tools the provider runs, the built-in tools you run, and your own functions.
+// The prompts come first: engine and model, the system prompt, then the chat
+// and the message box. Every kind of tool and every other option sits below
+// them, in panels that fold: the built-in tools the provider runs, the
+// built-in tools you run, your own functions, and More options.
 // The fail-fast turn sets a short request_timeout_seconds with retry_policy
 // "none". So one call gets one attempt, and a timeout surfaces as a 504 rather
 // than as two silent SDK retries.
@@ -22,7 +24,7 @@ import { PendingTools } from "@/components/chat/PendingTools";
 import { answerPending, continuePaused, DEFAULT_SYSTEM, failFast, resetHistory, sendMessage, useSession } from "@/components/chat/session";
 import { shared } from "@/endpoints/fields";
 import { cn } from "@/lib/utils";
-import { parseJson } from "@/lib/format";
+import { humanize, parseJson } from "@/lib/format";
 import { picked } from "@/lib/tools";
 import { TOOL_TEMPLATES } from "./picker-presets";
 import { SYSTEM_PROMPTS } from "@/endpoints/examples";
@@ -92,42 +94,42 @@ function offeredTools(pageTools: unknown, tools: string): Choice[] {
   return [...page, ...own];
 }
 
-// The composer draws these itself; every kind of tool sits in the open, under the model.
-const IN_COMPOSER = new Set(["message", "attach", "stream", "page_tools", "builtin_tools"]);
+// At the top: what answers and how it is told to behave.
+const TOP = new Set(["engine", "model", "system_prompt"]);
+// The composer draws these itself; the tool panels draw the other two.
+const ELSEWHERE = new Set(["message", "attach", "stream", "page_tools", "builtin_tools"]);
 const BUILTIN = FIELDS.find((f) => f.name === "builtin_tools")!;
 
-function Settings({ spec }: { spec: EndpointSpec }) {
-  const top = FIELDS.filter((f) => f.name === "engine" || f.name === "model");
-  const options = FIELDS.filter((f) => !IN_COMPOSER.has(f.name) && !top.includes(f));
-  const [engine] = useField(spec, "engine");
-  const [model] = useField(spec, "model");
-  const [system] = useField(spec, "system_prompt");
+function Prompts({ spec }: { spec: EndpointSpec }) {
+  return (
+    <div className="grid gap-3 @lg:grid-cols-2">
+      {FIELDS.filter((f) => TOP.has(f.name)).map((f) => (
+        <div key={f.name} className={cn(f.name === "system_prompt" && "@lg:col-span-2")}>
+          <FieldControl endpoint={spec} field={{ ...f, hint: undefined }} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ToolsAndOptions({ spec }: { spec: EndpointSpec }) {
+  const options = FIELDS.filter((f) => !TOP.has(f.name) && !ELSEWHERE.has(f.name));
   const [pageTools] = useField(spec, "page_tools");
   const [tools] = useField(spec, "tools");
   const toolChoices = useMemo(() => offeredTools(pageTools, String(tools ?? "")), [pageTools, tools]);
   const ownTools = picked(pageTools).length > 0 || Boolean(String(tools ?? "").trim());
   return (
     <div className="space-y-3">
-      <div className="grid gap-3 @lg:grid-cols-2">
-        {top.map((f) => (
-          <FieldControl key={f.name} endpoint={spec} field={{ ...f, hint: undefined }} />
-        ))}
-      </div>
       <BuiltinToolsPicker endpoint={spec} field={BUILTIN} ownTools={ownTools} callerRun />
       <FunctionTools spec={spec} />
       <Panel
         id={`${spec.id}.options`}
-        title="System prompt & options"
-        summary={
-          <span className="font-mono">
-            {String(system ?? "").trim() || `default: ${DEFAULT_SYSTEM}`} · {String(engine || "engine")}
-            {model ? ` · ${String(model)}` : ""}
-          </span>
-        }
+        title="More options"
+        summary={<span className="font-mono">{options.map((f) => f.label || humanize(f.name)).join(", ")}</span>}
       >
         <div className="grid gap-4 @xl:grid-cols-2">
           {options.map((f) => (
-            <div key={f.name} className={cn((isWide(f) || f.name === "system_prompt" || f.name === "thinking") && "@xl:col-span-2")}>
+            <div key={f.name} className={cn((isWide(f) || f.name === "thinking") && "@xl:col-span-2")}>
               <FieldControl
                 endpoint={spec}
                 field={
@@ -137,7 +139,7 @@ function Settings({ spec }: { spec: EndpointSpec }) {
                         choices: toolChoices,
                         hint: toolChoices.length
                           ? f.hint
-                          : "Turn on one of your functions above, or paste your own below, to have names to force",
+                          : "Turn on one of your functions, or paste your own below, to have names to force",
                       }
                     : f
                 }
@@ -159,8 +161,8 @@ function Empty() {
       <div className="space-y-1">
         <p className="text-sm font-medium">No turns yet</p>
         <p className="max-w-sm text-xs text-muted-foreground">
-          Send one, then ask "What is my favorite color?" to watch the conversation token carry context. To try a tool, turn one on above,
-          then ask something that needs it: "Look up a ticket" below turns on that function for you.
+          Send one, then ask "What is my favorite color?" to watch the conversation token carry context. To try a tool, turn one on below
+          the message box, then ask something that needs it. "Look up a ticket" turns on that function for you.
         </p>
       </div>
     </div>
@@ -184,13 +186,16 @@ export function Conversation({ endpoint }: ScreenProps) {
   }, [transcript]);
 
   return (
-    <div className="@container flex h-full min-h-0 flex-col gap-4">
-      <Settings spec={spec} />
+    <div className="@container flex flex-col gap-4">
+      <Prompts spec={spec} />
 
       <div
         ref={scroller}
         aria-live="polite"
-        className="min-h-72 flex-1 overflow-y-auto rounded-xl border bg-background/40 [scrollbar-width:thin]"
+        className={cn(
+          "overflow-y-auto rounded-xl border bg-background/40 [scrollbar-width:thin]",
+          transcript.length && "max-h-[60vh] min-h-48",
+        )}
       >
         {transcript.length ? (
           <div className="space-y-4 p-4">
@@ -233,6 +238,8 @@ export function Conversation({ endpoint }: ScreenProps) {
           <span className="font-mono text-xs tabular">({messages.length} messages)</span>
         </Button>
       </div>
+
+      <ToolsAndOptions spec={spec} />
 
       <Note>
         History lives in this page because the service is stateless. When the model calls one of your functions, this page runs it and sends

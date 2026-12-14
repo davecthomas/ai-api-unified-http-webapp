@@ -4,7 +4,7 @@
 
 <h1 align="center">Sample Web App for ai-api-unified-http</h1>
 
-<p align="center"><code>ai-api-unified-http-webapp</code> 2.9.1</p>
+<p align="center"><code>ai-api-unified-http-webapp</code> 2.9.2</p>
 
 <p align="center">
   <strong>Web app sample showing use of the AI API Unified HTTP gateway.</strong><br>
@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="https://github.com/davecthomas/ai-api-unified-http-webapp/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/davecthomas/ai-api-unified-http-webapp/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <img alt="Version 2.9.1" src="https://img.shields.io/badge/version-2.9.1-6366f1">
+  <img alt="Version 2.9.2" src="https://img.shields.io/badge/version-2.9.2-6366f1">
   <a href="https://github.com/davecthomas/ai-api-unified-http"><img alt="Checked against gateway 2.2.0" src="https://img.shields.io/badge/gateway-2.2.0-0ea5e9"></a>
   <a href="https://pypi.org/project/ai-api-unified/"><img alt="ai-api-unified 4.16.0" src="https://img.shields.io/badge/ai--api--unified-4.16.0-3776ab?logo=python&logoColor=white"></a>
   <a href="https://github.com/davecthomas/ai-api-unified-http-webapp/commits/main"><img alt="Last commit" src="https://img.shields.io/github/last-commit/davecthomas/ai-api-unified-http-webapp"></a>
@@ -95,7 +95,7 @@ become views behind a switch.
 
 | Layer | Repository | Version checked against | Role |
 |---|---|---|---|
-| Console | [ai-api-unified-http-webapp](https://github.com/davecthomas/ai-api-unified-http-webapp) | **2.9.1** (this repo) | Exercises every gateway endpoint by hand, in a browser. |
+| Console | [ai-api-unified-http-webapp](https://github.com/davecthomas/ai-api-unified-http-webapp) | **2.9.2** (this repo) | Exercises every gateway endpoint by hand, in a browser. |
 | Service | [ai-api-unified-http](https://github.com/davecthomas/ai-api-unified-http) | **[2.2.0](https://github.com/davecthomas/ai-api-unified-http/tree/v2.2.0)** | Exposes the library over HTTP, with an OpenAPI spec and generated TypeScript clients. |
 | **Library** | **[ai-api-unified](https://github.com/davecthomas/ai-api-unified)** ([PyPI](https://pypi.org/project/ai-api-unified/)) | **4.16.0**, the version the gateway pins | **The product.** Everything above exists to show it working. |
 | Sample | [sample-ai-api-unified](https://github.com/davecthomas/sample-ai-api-unified) | **0.13.0** | A terminal app (Textual) that calls the library directly. This console follows its screens and cases. |
@@ -497,9 +497,11 @@ appearing as it arrives, thinking in a collapsible block, tool calls and
 results as cards, and the model and cost under every reply. The conversation
 survives switching to another endpoint and back.
 
-- **You pick every kind of tool above the chat**, in panels that fold to one
-  line each: *Built-in tools* starts closed, *Your functions* open, and
-  *System prompt & options* closed. Built-in tools come
+- **The prompts come first.** Engine, model, and the system prompt sit at
+  the top, then the chat and the message box. Everything else is below them.
+- **You pick every kind of tool under the message box**, in panels that fold
+  to one line each: *Built-in tools* starts closed, *Your functions* open, and
+  *More options* closed. Built-in tools come
   first: the ones the provider runs, then the ones you run. Under them, *Your
   functions* covers function calling, the request's `tools` list. These are
   functions in your own app that a built-in tool can't reach, such as your
@@ -511,8 +513,8 @@ survives switching to another endpoint and back.
   engine's own shape. The loop runs until the model stops asking, at most six
   turns. The *Look up a ticket* and *Ask the time* starters turn their
   function on.
-- **Your own definitions** go in the *Your own tools* field under *System
-  prompt & options*. Their calls stop the loop and wait for the results you
+- **Your own definitions** go in the *Your own tools* field under *More
+  options*. Their calls stop the loop and wait for the results you
   type.
 - **Fail-fast turn** sends one attempt with a 0.5-second deadline (or yours)
   and `retry_policy: "none"`, so a slow answer comes back as 504
@@ -737,6 +739,8 @@ writes. `2.9.0` puts every kind of tool on Conversation in one place, your own
 functions as cards beside the built-in tools. It replaces the tool-use demo,
 and the plain `openai` engine now shows OpenAI's tools. `2.9.1` folds the
 tool panels and the options to one line each, built-in tools closed at first.
+`2.9.2` puts Conversation's prompts first: the system prompt, the chat, and the
+message box sit above the tools and options.
 
 Bump **minor** when you add a screen or field, **patch** for fixes and copy
 changes, and **major** if the console stops working against a service version it
