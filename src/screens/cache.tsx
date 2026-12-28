@@ -5,7 +5,7 @@
 import { DataTable } from "@/components/app/DataTable";
 import { Note, Section } from "@/components/app/Section";
 import { Stat, StatGrid } from "@/components/app/Stat";
-import { usd } from "@/lib/format";
+import { money } from "@/lib/format";
 import type { Body } from "@/endpoints/types";
 
 const ago = (iso: string) => {
@@ -42,7 +42,7 @@ export function cacheTables(body: Body) {
         <Stat label="Cache" value={st.enabled ? "On" : "Off"} detail={st.store} tone={st.enabled ? "ok" : "muted"} />
         <Stat label="Entries" value={st.entries.toLocaleString()} />
         <Stat label="Hit rate" value={rate(st.hits, st.misses)} detail={`${st.hits} hits · ${st.misses} misses`} />
-        <Stat label="Saved" value={usd(st.usd_saved) || "$0"} tone="cost" />
+        <Stat label="Saved" value={money(st.usd_saved)} tone="cost" />
       </StatGrid>
       <Section title="By operation">
         <DataTable
@@ -51,7 +51,7 @@ export function cacheTables(body: Body) {
             { label: "hits", value: (r) => r[1].hits, numeric: true },
             { label: "misses", value: (r) => r[1].misses, numeric: true },
             { label: "hit rate", value: (r) => rate(r[1].hits, r[1].misses), numeric: true },
-            { label: "saved", value: (r) => usd(r[1].usd_saved) || "$0", numeric: true },
+            { label: "saved", value: (r) => money(r[1].usd_saved), numeric: true },
           ]}
           rows={ops}
           empty="No operation has used the cache yet."
@@ -64,7 +64,7 @@ export function cacheTables(body: Body) {
             { label: "engine · model", value: (e) => [e.engine, e.model].filter(Boolean).join(" · ") },
             { label: "stored", value: (e) => ago(e.created_at) },
             { label: "expires in", value: (e) => left(e.expires_in_seconds), numeric: true },
-            { label: "a hit saves", value: (e) => usd(e.usd) || "$0", numeric: true },
+            { label: "a hit saves", value: (e) => money(e.usd), numeric: true },
             { label: "size", value: (e) => `${(e.bytes / 1024).toFixed(1)} KB`, numeric: true },
           ]}
           rows={entries}

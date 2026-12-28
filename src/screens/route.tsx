@@ -3,7 +3,7 @@
 import { ArrowRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Note } from "@/components/app/Section";
-import { usd } from "@/lib/format";
+import { money } from "@/lib/format";
 import type { Body } from "@/endpoints/types";
 
 export function routeResult(body: Body) {
@@ -39,7 +39,7 @@ export function routeResult(body: Body) {
         )}
       </div>
       <Note>
-        Classifying cost {usd(body.usd_cost) || "$0"}.{body.thinking ? ` The tier asks for thinking level ${body.thinking}.` : ""}
+        Classifying cost {money(body.usd_cost)}.{body.thinking ? ` The tier asks for thinking level ${body.thinking}.` : ""}
       </Note>
     </div>
   );

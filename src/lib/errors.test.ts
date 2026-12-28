@@ -30,8 +30,15 @@ describe("errorDetail", () => {
     expect(errorDetail({ error: "rate_limited" })).toBe("rate_limited");
     expect(errorDetail({ detail: { error: "invalid_tags" } })).toBe("invalid_tags");
   });
-  it("shows a validation list as JSON rather than [object Object]", () => {
-    expect(errorDetail({ detail: [{ msg: "field required" }] })).toBe('[{"msg":"field required"}]');
+  it("reads a 422's list as each field and what is wrong with it", () => {
+    const detail = [
+      { loc: ["body", "engine"], msg: "Field required", type: "missing" },
+      { loc: ["body", "requests", 0, "prompt"], msg: "Input should be a valid string" },
+    ];
+    expect(errorDetail({ error: "invalid_request", detail })).toBe(
+      "engine: Field required; requests.0.prompt: Input should be a valid string",
+    );
+    expect(errorDetail({ detail: [{ msg: "field required" }] })).toBe('{"msg":"field required"}');
   });
   it("gives nothing for a body with none of them", () => {
     expect(errorDetail({ ok: false })).toBe("");
@@ -50,11 +57,15 @@ describe("parseRetryAfter", () => {
 
 describe("HttpError", () => {
   it("keeps the status, the gateway's words, and Retry-After", async () => {
-    const response = new Response(JSON.stringify({ detail: "slow down" }), { status: 429, headers: { "retry-after": "2" } });
+    const response = new Response(JSON.stringify({ detail: "slow down" }), {
+      status: 429,
+      headers: { "retry-after": "2", "x-request-id": "req_1" },
+    });
     const error = await HttpError.from(response);
     expect(error.status).toBe(429);
     expect(error.message).toBe("HTTP 429: slow down");
     expect(error.retryAfterMs).toBe(2000);
+    expect(error.requestId).toBe("req_1");
     expect(failure(error).hint).toMatch(/Rate limited/);
   });
 });

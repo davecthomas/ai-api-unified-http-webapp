@@ -75,7 +75,7 @@ export async function json<T>(response: Response): Promise<T> {
   return (await response.json()) as T;
 }
 
-const BASE64_KEYS = new Set(["data", "audio_base64", "file_data", "image_url"]);
+const BASE64_KEYS = new Set(["data", "audio_base64", "file_data", "image_url", "audio"]);
 
 // Base64 bodies are huge and unreadable; show their size instead.
 export function redact<T>(body: T): T {
@@ -106,6 +106,7 @@ export interface ResponseHeaders {
   limit: string | null;
   remaining: string | null;
   retryAfter: string | null;
+  requestId: string | null;
 }
 
 export function responseHeaders(response: Response): ResponseHeaders {
@@ -115,6 +116,7 @@ export function responseHeaders(response: Response): ResponseHeaders {
     limit: get("x-ratelimit-limit"),
     remaining: get("x-ratelimit-remaining"),
     retryAfter: get("retry-after"),
+    requestId: get("x-request-id"),
   };
 }
 

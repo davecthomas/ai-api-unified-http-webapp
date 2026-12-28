@@ -22,7 +22,7 @@ import { DataTable, type Column } from "@/components/app/DataTable";
 import { CopyButton } from "@/components/app/CopyButton";
 import { Note, Section } from "@/components/app/Section";
 import { Stat } from "@/components/app/Stat";
-import { load, save, usd } from "@/lib/format";
+import { load, moneyLine, save, usd } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { list, useActingAs } from "@/stores/context";
 import { SESSION, useLedger, type LedgerEntry } from "@/stores/ledger";
@@ -34,7 +34,7 @@ const ANY = "*";
 const NONE = "-";
 
 type Period = "session" | "today" | "week" | "all";
-type Show = "calls" | "cost" | "errors" | "all";
+type Show = "calls" | "cost" | "unknown" | "errors" | "all";
 
 interface Filters {
   customer: string;
@@ -67,6 +67,7 @@ const PERIOD_CHOICES: Choice[] = [
 const SHOW_CHOICES: Choice[] = [
   { value: "calls", label: "Model calls", description: "Calls that reached an engine or have a price" },
   { value: "cost", label: "Priced", description: "Calls the gateway reported a cost for" },
+  { value: "unknown", label: "Unknown cost", description: "Calls that may have been billed, with no price to show" },
   { value: "errors", label: "Errors", description: "HTTP 400 and up, or a reported error" },
   { value: "all", label: "Everything", description: "Every recorded call, health checks included" },
 ];
@@ -95,12 +96,20 @@ function priced(entry: LedgerEntry): boolean {
 function shown(entry: LedgerEntry, show: Show): boolean {
   if (show === "calls") return Boolean(entry.engine) || priced(entry);
   if (show === "cost") return priced(entry);
+  if (show === "unknown") return unknownCost(entry);
   if (show === "errors") return failed(entry);
   return true;
 }
 
+// A call the provider may have billed at an amount nobody can state. Records
+// kept from before 2.11.0 have no flag, so those go by their null cost.
+function unknownCost(entry: LedgerEntry): boolean {
+  return entry.unpriced ?? (Boolean(entry.engine) && entry.usd_cost === null && !failed(entry));
+}
+
 // The request's whole cost when the gateway reported it, else the answering
-// call's: usd_total includes failed attempts and a router's classifier.
+// call's: usd_total includes failed attempts and a router's classifier. An
+// unknown cost adds nothing here and is counted apart, never shown as $0.
 function spend(entry: LedgerEntry): number {
   const n = Number(entry.usd_total ?? entry.usd_cost);
   return Number.isFinite(n) ? n : 0;
@@ -124,7 +133,7 @@ function totals(entries: LedgerEntry[], key: "customer_id" | "project_name"): To
     if (failed(entry)) g.errors += 1;
     g.tokens += entry.tokens || 0;
     g.usd += spend(entry);
-    if (entry.engine && entry.usd_cost === null && !failed(entry)) g.unpriced += 1;
+    if (unknownCost(entry)) g.unpriced += 1;
     groups.set(name, g);
   }
   return [...groups.values()].sort((a, b) => b.usd - a.usd || b.calls - a.calls);
@@ -153,12 +162,15 @@ function totalColumns(label: string, spent: number): Column<Total>[] {
     { label: "tokens", value: (g) => g.tokens.toLocaleString(), numeric: true },
     {
       label: "spend",
-      value: (g) => (
-        <>
-          {usd(g.usd) || "$0"}
-          {g.unpriced > 0 && <span className="block text-[10.5px] text-muted-foreground">+{g.unpriced} unpriced</span>}
-        </>
-      ),
+      value: (g) =>
+        g.unpriced && !g.usd ? (
+          <span className="text-amber-600 dark:text-amber-400">unknown</span>
+        ) : (
+          <>
+            {usd(g.usd)}
+            {g.unpriced > 0 && <span className="block text-[10.5px] text-amber-600 dark:text-amber-400">+{g.unpriced} unknown</span>}
+          </>
+        ),
       numeric: true,
     },
   ];
@@ -170,7 +182,20 @@ const CALL_COLUMNS: Column<LedgerEntry>[] = [
     value: (e) => new Date(e.ts).toLocaleTimeString(),
     className: "font-mono text-xs text-muted-foreground tabular whitespace-nowrap",
   },
-  { label: "tab", value: (e) => <span className="font-mono text-xs">{e.label || e.endpoint}</span> },
+  {
+    label: "tab",
+    value: (e) => (
+      <span className="flex flex-col font-mono text-xs">
+        {e.label || e.endpoint}
+        {e.request_id && (
+          <span className="flex items-center gap-1 text-[10.5px] text-muted-foreground" title={`request_id ${e.request_id}`}>
+            {e.request_id.length > 16 ? `${e.request_id.slice(0, 14)}…` : e.request_id}
+            <CopyButton text={e.request_id} label="Copy request id" />
+          </span>
+        )}
+      </span>
+    ),
+  },
   { label: "customer", value: (e) => <span className="font-mono text-xs">{e.customer_id || ""}</span> },
   { label: "project", value: (e) => <span className="font-mono text-xs">{e.project_name || ""}</span> },
   {
@@ -201,7 +226,8 @@ const CALL_COLUMNS: Column<LedgerEntry>[] = [
     label: "spend",
     value: (e) => {
       const value = e.usd_total ?? e.usd_cost;
-      return value === null || value === undefined ? "" : usd(value);
+      if (value !== null && value !== undefined) return usd(value);
+      return unknownCost(e) ? <span className="text-amber-600 dark:text-amber-400">unknown</span> : "";
     },
     numeric: true,
   },
@@ -314,6 +340,7 @@ export function Observability(_props: ScreenProps) {
     [base, filters],
   );
   const spent = selected.reduce((sum, e) => sum + spend(e), 0);
+  const unknown = selected.filter(unknownCost).length;
   const errors = selected.filter(failed).length;
   const tokens = selected.reduce((sum, e) => sum + (e.tokens || 0), 0);
   const avgMs = selected.length ? Math.round(selected.reduce((sum, e) => sum + e.ms, 0) / selected.length) : 0;
@@ -376,7 +403,12 @@ export function Observability(_props: ScreenProps) {
           value={selected.length.toLocaleString()}
           detail={selected.length ? `avg ${avgMs.toLocaleString()} ms` : undefined}
         />
-        <Stat icon={<CircleDollarSign className="size-3.5" />} label="Spend" value={usd(spent) || "$0"} detail="usd_total where reported" />
+        <Stat
+          icon={<CircleDollarSign className="size-3.5" />}
+          label="Spend"
+          value={moneyLine({ usd: spent, unknown })}
+          detail={unknown ? "calls with no price are not in the sum" : "usd_total where reported"}
+        />
         <Stat icon={<Coins className="size-3.5" />} label="Tokens" value={tokens.toLocaleString()} />
         <Stat
           icon={<TriangleAlert className="size-3.5" />}

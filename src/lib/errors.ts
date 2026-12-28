@@ -12,26 +12,37 @@ export class HttpError extends Error {
   readonly text: string;
   /** How long the server asked the caller to wait (Retry-After), or null. */
   readonly retryAfterMs: number | null;
+  /** The gateway's id for the request (X-Request-Id), or null. */
+  readonly requestId: string | null;
 
-  constructor(status: number, text: string, { retryAfterMs = null, message }: { retryAfterMs?: number | null; message?: string } = {}) {
+  constructor(
+    status: number,
+    text: string,
+    { retryAfterMs = null, message, requestId = null }: { retryAfterMs?: number | null; message?: string; requestId?: string | null } = {},
+  ) {
     const detail = errorDetail(parseJson(text)) || text;
     super(message ?? `HTTP ${status}${detail ? `: ${detail}` : ""}`);
     this.name = "HttpError";
     this.status = status;
     this.text = text;
     this.retryAfterMs = retryAfterMs;
+    this.requestId = requestId;
   }
 
   static async from(response: Response, message?: string): Promise<HttpError> {
     const text = await response.text().catch(() => "");
-    return new HttpError(response.status, text, { retryAfterMs: parseRetryAfter(response.headers.get("retry-after")), message });
+    return new HttpError(response.status, text, {
+      retryAfterMs: parseRetryAfter(response.headers.get("retry-after")),
+      requestId: response.headers.get("x-request-id"),
+      message,
+    });
   }
 }
 
 /**
- * The gateway's own words for a failure: FastAPI's `detail`, an `error`, or a
- * `message`. Any of these may itself be an object holding one. A validation
- * list comes back as JSON rather than "[object Object]".
+ * The gateway's own words for a failure: `detail`, an `error`, or a
+ * `message`. Any of these may itself be an object holding one. A 422's list
+ * of refused fields reads as "field: what is wrong", one after another.
  */
 export function errorDetail(body: unknown): string {
   if (typeof body === "string") return body;
@@ -39,8 +50,17 @@ export function errorDetail(body: unknown): string {
   const held = body as Record<string, unknown>;
   const value = held.detail ?? held.error ?? held.message;
   if (typeof value === "string") return value;
+  if (Array.isArray(value)) return value.map(fieldProblem).join("; ");
   if (value && typeof value === "object") return errorDetail(value) || JSON.stringify(value);
   return "";
+}
+
+// One entry of a 422's detail: {"loc": ["body", "engine"], "msg": "Field required"}.
+function fieldProblem(entry: unknown): string {
+  const { loc, msg } = (entry ?? {}) as { loc?: unknown[]; msg?: unknown };
+  if (typeof msg !== "string" || !Array.isArray(loc)) return JSON.stringify(entry);
+  const field = loc.filter((part, i) => !(i === 0 && (part === "body" || part === "query" || part === "path"))).join(".");
+  return field ? `${field}: ${msg}` : msg;
 }
 
 /** Retry-After as milliseconds: delta-seconds or an HTTP date (RFC 9110 §10.2.3). */

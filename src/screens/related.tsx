@@ -27,7 +27,7 @@ import { useUi } from "@/stores/ui";
 import { EMBED_MODELS } from "./picker-presets";
 import { EMBED_ENGINES } from "@/endpoints/fields";
 import { errorDetail, HttpError } from "@/lib/errors";
-import { parseJson, usd } from "@/lib/format";
+import { money, parseJson } from "@/lib/format";
 import { curlFor, record, redact, send, withTags } from "@/lib/http";
 import { cn } from "@/lib/utils";
 import { pane } from "@/stores/response";
@@ -301,7 +301,7 @@ export function Related({ endpoint }: ScreenProps) {
       pane.extra(<Ranked phrase={v} ranked={ranked} vectors={vectors} miscount={miscount} />);
       pane.write(
         miscount ? "warn" : "ok",
-        `ranked in ${Math.round(performance.now() - started)} ms · writing cost ${usd(written.usd_cost) || "$0"}`,
+        `ranked in ${Math.round(performance.now() - started)} ms · writing cost ${money(written.usd_cost)}`,
         JSON.stringify(
           {
             sentences,

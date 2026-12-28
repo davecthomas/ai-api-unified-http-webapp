@@ -6,7 +6,7 @@
 import { toast } from "sonner";
 import type { Body, GenerateSpec } from "@/endpoints/types";
 import { record, send, withTags } from "@/lib/http";
-import { parseJson, usd } from "@/lib/format";
+import { money, parseJson } from "@/lib/format";
 import { useForms } from "@/stores/forms";
 
 const ENDPOINT = { id: "completions", label: "POST /v1/completions (generate)", tags: true, profile: true } as const;
@@ -35,5 +35,5 @@ export async function generate(endpointId: string, spec: GenerateSpec): Promise<
     return;
   }
   useForms.getState().setValue(endpointId, spec.field, parsed.text.trim());
-  toast.success(`Wrote a sample ${spec.field}`, { description: `${usd(parsed.usd_cost) || "$0"} on claude-haiku-5-5` });
+  toast.success(`Wrote a sample ${spec.field}`, { description: `${money(parsed.usd_cost)} on claude-haiku-5-5` });
 }

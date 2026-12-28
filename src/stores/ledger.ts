@@ -8,6 +8,7 @@
 
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { unfinished } from "@/lib/request-record";
 
 const LIMIT = 2000;
 export const SESSION = Date.now();
@@ -33,6 +34,10 @@ export interface LedgerEntry {
   cache_hit?: boolean;
   fallback?: boolean;
   error?: string | null;
+  /** The gateway's id for the request: request_id in its cost event. */
+  request_id?: string | null;
+  /** The provider charged for something the gateway could not price. */
+  unpriced?: boolean;
 }
 
 interface LedgerState {
@@ -65,6 +70,17 @@ function tokensOf(body: Body): number | null {
   return sum || null;
 }
 
+// A null cost with a price beside it on no other field is unknown, not free.
+// A failure carries unpriced_calls only when it reached a provider, and a job
+// still running has no cost yet.
+function isUnpriced(body: Body, outcome: Record<string, unknown>): boolean {
+  const unpriced = body.unpriced_calls ?? outcome.unpriced_calls;
+  if (typeof unpriced === "number") return unpriced > 0;
+  if (body.error || unfinished(body)) return false;
+  const held = "usd_cost" in body ? body : outcome;
+  return "usd_cost" in held && (held.usd_total ?? held.usd_cost ?? null) === null;
+}
+
 // What the record needs, out of whatever a route returned. Routes name these
 // fields the same way where they have them, so one reader serves all.
 export function summarize(raw: unknown): Partial<LedgerEntry> {
@@ -79,6 +95,8 @@ export function summarize(raw: unknown): Partial<LedgerEntry> {
     usd_cost: (body.usd_cost ?? outcome.usd_cost ?? null) as string | null,
     usd_total: (body.usd_total ?? outcome.usd_total ?? null) as string | null,
     usd_saved: (body.usd_saved ?? null) as string | null,
+    request_id: ((body.request_id ?? outcome.request_id ?? null) as string | null) || null,
+    unpriced: isUnpriced(body, outcome),
     tokens: tokensOf(body),
     cache_hit: body.cache_hit === true,
     fallback: body.served_by_fallback === true || outcome.served_by_fallback === true,

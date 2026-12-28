@@ -10,6 +10,8 @@ import { create } from "zustand";
 import { chipsFor, type Chip } from "@/lib/chips";
 import type { ResponseHeaders } from "@/lib/http";
 import { describe, HttpError } from "@/lib/errors";
+import { requestRecord, type RequestRecord } from "@/lib/request-record";
+import { parseJson } from "@/lib/format";
 import type { Body } from "@/endpoints/types";
 
 export type Tone = "idle" | "pending" | "ok" | "warn" | "err" | "muted";
@@ -47,6 +49,8 @@ export interface ResponseState {
   generate: Phase | null;
   transfer: Phase | null;
   request: SentRequest | null;
+  /** The gateway's record of the request: its id and every provider call. */
+  record: RequestRecord | null;
 }
 
 const EMPTY: ResponseState = {
@@ -62,6 +66,7 @@ const EMPTY: ResponseState = {
   generate: null,
   transfer: null,
   request: null,
+  record: null,
 };
 
 export const useResponse = create<ResponseState>(() => ({ ...EMPTY }));
@@ -93,7 +98,8 @@ export const pane = {
   fail(what: string, error: unknown) {
     const failure = describe(error);
     const tone: Tone = failure.kind === "aborted" ? "muted" : error instanceof HttpError ? toneFor(error.status) : "err";
-    set({ tone, heading: `${what} → ${failure.summary}`, body: failure.detail, hint: failure.hint });
+    const record = error instanceof HttpError ? requestRecord(parseJson(error.text), error.requestId) : null;
+    set({ tone, heading: `${what} → ${failure.summary}`, body: failure.detail, hint: failure.hint, record });
   },
   status(tone: Tone, heading: string) {
     set({ tone, heading });
@@ -110,8 +116,9 @@ export const pane = {
   extra(node: ReactNode | null) {
     set({ extra: node });
   },
+  /** The chips and the request's record, both read from one body. */
   chips(body: unknown, headers: Partial<ResponseHeaders> = {}) {
-    set({ chips: chipsFor(body, headers) });
+    set({ chips: chipsFor(body, headers), record: requestRecord(body, headers.requestId) });
   },
   request(request: SentRequest | null) {
     set({ request });

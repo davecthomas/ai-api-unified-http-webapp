@@ -5,6 +5,7 @@
 
 import { usd } from "@/lib/format";
 import { kindLabel } from "@/lib/builtin-tools";
+import { unfinished } from "@/lib/request-record";
 import type { ResponseHeaders } from "@/lib/http";
 
 export type ChipTone = "default" | "cost" | "ok" | "warn" | "muted";
@@ -27,15 +28,31 @@ export function chipsFor(body: unknown, headers: Partial<ResponseHeaders> = {}):
   if (engine || model) add([engine, model].filter(Boolean).join(" · "), "default", "engine and model that answered");
   if (b.served_by_fallback || outcome.served_by_fallback)
     add("served by fallback", "warn", "the requested model could not serve this; a model from the chain did");
-  if (b.route_tier || outcome.route_tier)
-    add(`tier ${b.route_tier || outcome.route_tier} (${b.route_method || outcome.route_method || "?"})`, "default", "difficulty routing");
+  const at = (name: string) => b[name] ?? outcome[name];
+  if (at("route_tier")) {
+    const sure = at("route_confidence");
+    add(
+      `tier ${at("route_tier")} (${at("route_method") || "?"}${typeof sure === "number" ? `, ${Math.round(sure * 100)}%` : ""})`,
+      "default",
+      "difficulty routing: the tier, how it was chosen, and the classifier's confidence",
+    );
+  }
+  if (at("model_pin")) add(`pinned ${at("model_pin")}`, "default", "model_pin: the router was not asked");
   if (b.cache_hit) add(`cache hit, saved ${usd(b.usd_saved)}`, "ok", "answered from the response cache");
   const cost = b.usd_cost ?? outcome.usd_cost ?? headers.cost;
   const toolUses: [string, number][] =
     b.builtin_tool_uses && typeof b.builtin_tool_uses === "object" ? Object.entries(b.builtin_tool_uses) : [];
+  const failed = Boolean(b.error);
+  const reported = "usd_cost" in b || "usd_cost" in outcome;
   if (cost !== undefined && cost !== null) add(usd(cost), "cost", "usd_cost: the answering call, any built-in tool fee included");
-  else if ("usd_cost" in b && toolUses.length) add("unpriced", "warn", "usd_cost is null: the model or a built-in tool here has no price");
-  else if ("usd_cost" in b) add("unpriced", "warn", "usd_cost is null: the model has no rates in the registry");
+  else if (reported && !failed && !unfinished(b))
+    add(
+      "cost unknown",
+      "warn",
+      toolUses.length
+        ? "usd_cost is null: the model or a built-in tool here has no price. The provider may still bill it"
+        : "usd_cost is null: the model has no price on record, or the provider reported nothing to price. It is not free",
+    );
   if (toolUses.length)
     add(
       toolUses.map(([kind, n]) => `${kindLabel(kind)} ×${n}`).join(", "),
@@ -44,9 +61,21 @@ export function chipsFor(body: unknown, headers: Partial<ResponseHeaders> = {}):
     );
   if (b.builtin_tool_usd !== undefined && b.builtin_tool_usd !== null && toolUses.length)
     add(`tools ${usd(b.builtin_tool_usd)}`, "cost", "builtin_tool_usd: the tools' fee, already inside the cost");
-  const total = b.usd_total ?? outcome.usd_total;
-  if (total !== undefined && total !== null && String(total) !== String(cost))
+  const total = at("usd_total");
+  if (failed && total !== undefined && total !== null)
+    add(
+      Number(total) ? `failed, cost ${usd(total)}` : "failed, no charge",
+      Number(total) ? "warn" : "muted",
+      "usd_total: what the provider charged for the calls before the failure",
+    );
+  else if (failed && at("unpriced_calls") > 0) add("failed, cost unknown", "warn", "a billed call has no price on record");
+  else if (total !== undefined && total !== null && Number(total) !== Number(cost))
     add(`total ${usd(total)}`, "cost", "usd_total: every call the request made");
+  if (Number(at("usd_wasted")) > 0)
+    add(`${usd(at("usd_wasted"))} wasted`, "warn", "usd_wasted: billed for answers the request did not return, part of the total");
+  if (Number(at("usd_classifier")) > 0)
+    add(`classifier ${usd(at("usd_classifier"))}`, "cost", "usd_classifier: what the router's own calls cost, part of the total");
+  if (at("estimated_calls") > 0) add("cost estimated", "warn", "priced from estimated tokens: a stream closed before the usage arrived");
   const usage: Loose | undefined = b.usage;
   if (usage) {
     const tokens = usage.total_tokens || (usage.input_tokens || 0) + (usage.output_tokens || 0);
@@ -60,9 +89,23 @@ export function chipsFor(body: unknown, headers: Partial<ResponseHeaders> = {}):
       (usage.cache_write_12h_tokens || 0);
     if (writes) add(`${writes} cache-write`, "warn", "cache writes bill above the input rate");
     if (usage.cached_input_tokens) add(`${usage.cached_input_tokens} cached`, "ok");
-    if (usage.reasoning_tokens) add(`${usage.reasoning_tokens} reasoning`);
+    if (usage.reasoning_tokens) add(`${usage.reasoning_tokens} reasoning`, "default", "tokens spent thinking, billed as output");
+    if (usage.audio_input_tokens)
+      add(
+        `${usage.audio_input_tokens} audio in${usage.cached_audio_input_tokens ? `, ${usage.cached_audio_input_tokens} cached` : ""}`,
+        "default",
+        "audio_input_tokens: priced at the model's audio rate",
+      );
   }
-  if (b.thinking || outcome.thinking) add(`thinking ${b.thinking || outcome.thinking}`);
+  const level = at("thinking");
+  const resolved = at("thinking_resolution") as Loose | null | undefined;
+  if (resolved && resolved.exact === false)
+    add(
+      `thinking ${resolved.requested} → ${resolved.applied ?? "none"}`,
+      "warn",
+      `asked for ${resolved.requested}, ran with ${resolved.applied ?? "no thinking control"}${resolved.reason ? `: ${String(resolved.reason).replaceAll("_", " ")}` : ""}`,
+    );
+  else if (typeof level === "string") add(`thinking ${level}`);
   if (b.finish_reason && b.finish_reason !== "complete") add(`finish ${b.finish_reason}`, "warn");
   if (b.temperature && typeof b.temperature === "object") {
     const t = b.temperature as Loose;

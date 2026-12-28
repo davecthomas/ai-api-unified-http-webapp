@@ -33,7 +33,7 @@ import { QuickValues } from "@/components/pickers/ValueHelpers";
 import { ENGINES } from "@/endpoints/fields";
 import { explain } from "@/lib/explain";
 import { errorDetail, failureLine } from "@/lib/errors";
-import { parseJson, usd } from "@/lib/format";
+import { money, parseJson, usd } from "@/lib/format";
 import { curlFor, record, redact, send, withTags } from "@/lib/http";
 import { cn } from "@/lib/utils";
 import { pane } from "@/stores/response";
@@ -482,7 +482,7 @@ export function Classification({ endpoint }: ScreenProps) {
     const failed = flat.filter((x) => isOutcome(x) && x.error).length;
     pane.write(
       failed ? "warn" : "ok",
-      `${flat.filter(isOutcome).length} classifications in ${ms} ms, ${usd(sumUsd(flat)) || "$0"}${failed ? `, ${failed} failed` : ""}`,
+      `${flat.filter(isOutcome).length} classifications in ${ms} ms, ${money(sumUsd(flat))}${failed ? `, ${failed} failed` : ""}`,
       JSON.stringify(
         targets.map((item, i) => ({
           input: item.label,
@@ -518,7 +518,7 @@ export function Classification({ endpoint }: ScreenProps) {
     const ms = Math.round(performance.now() - started);
     pane.write(
       failed ? "warn" : "ok",
-      `${done.length} input${done.length === 1 ? "" : "s"} classified in ${ms} ms, ${usd(sumUsd(local)) || "$0"}${failed ? `, ${failed} failed` : ""}`,
+      `${done.length} input${done.length === 1 ? "" : "s"} classified in ${ms} ms, ${money(sumUsd(local))}${failed ? `, ${failed} failed` : ""}`,
       JSON.stringify(
         {
           note: detail,
@@ -751,7 +751,7 @@ export function Classification({ endpoint }: ScreenProps) {
               tone={score.scored ? (score.correct === score.scored ? "ok" : "warn") : undefined}
             />
           )}
-          <Stat label="Cost" value={usd(score.cost) || "$0"} detail="sum of usd_cost" />
+          <Stat label="Cost" value={money(score.cost)} detail="sum of usd_cost" />
           <Stat label="Latency" value={score.latency === null ? "—" : `${score.latency} ms`} detail="mean per call" />
         </div>
 
