@@ -499,7 +499,7 @@ export function Related({ endpoint }: ScreenProps) {
         </TabsContent>
       </Tabs>
 
-      <Note>The sample console also embeds pictures (Multimodal); the gateway's embeddings route takes text only.</Note>
+      <Note>This screen compares text. Multimodal embeddings, beside it in the sidebar, takes pictures, clips, and PDFs too.</Note>
     </div>
   );
 }

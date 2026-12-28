@@ -60,8 +60,11 @@ const FIELDS: FieldSpec[] = [
   { name: "include_thinking", type: "checkbox", value: false, more: true, hint: "return the model's reasoning as thinking_text" },
   shared.timeout(),
   shared.retry(),
+  ...shared.routing({ limits: true }),
   shared.fallback(),
+  shared.responseCache(),
   shared.cache(),
+  shared.providerOptions(),
   {
     name: "tool_choice",
     label: "Force a tool",
@@ -81,7 +84,7 @@ const FIELDS: FieldSpec[] = [
     more: true,
     rows: 6,
     templates: TOOL_TEMPLATES,
-    hint: "a list of {name, description, input_schema}; their calls wait for results you type",
+    hint: "a list of {name, description, input_schema}; their calls wait for results you type. Add defer_loading: true to leave a tool out of the prompt until the model searches for it",
   },
 ];
 
@@ -129,7 +132,7 @@ function ToolsAndOptions({ spec }: { spec: EndpointSpec }) {
       >
         <div className="grid gap-4 @xl:grid-cols-2">
           {options.map((f) => (
-            <div key={f.name} className={cn((isWide(f) || f.name === "thinking") && "@xl:col-span-2")}>
+            <div key={f.name} className={cn("empty:hidden", (isWide(f) || f.name === "thinking") && "@xl:col-span-2")}>
               <FieldControl
                 endpoint={spec}
                 field={

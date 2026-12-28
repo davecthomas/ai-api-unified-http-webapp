@@ -3,7 +3,7 @@
 // described choices. Long fields nobody should have to write from a blank box
 // (schemas, tools, routers, prompts) get starting points.
 //
-// The model and size lists follow the library the gateway pins (4.13.0). A
+// The model and size lists follow the library the gateway pins (4.32.1). A
 // picker built from one still takes a typed value it does not list.
 
 import type { Choice, Option, Template } from "./types";
@@ -69,6 +69,23 @@ export const CACHE_CHOICES: Choice[] = [
     description: "The provider caches the system prompt and tools briefly as a reusable prefix",
   },
   { value: "extended", label: "1-hour cache", description: "The same prefix kept longer; writing it costs more" },
+];
+
+export const RESPONSE_CACHE: Choice[] = [
+  { value: "on", label: "On" },
+  { value: "off", label: "Off" },
+  { value: "bypass", label: "Bypass" },
+];
+
+// The tier names most routers use. A deployment names its own.
+export const TIER_NAMES: Option[] = ["easy", "medium", "hard"];
+
+export const PROVIDER_OPTIONS: Template[] = [
+  { label: "Stop sequence", description: "OpenAI's name for it; Claude takes stop_sequences", value: json({ stop: ["END"] }) },
+  { label: "Claude stop", description: "Claude's name for a stop sequence", value: json({ stop_sequences: ["END"] }) },
+  { label: "Top P", description: "Sample from the likeliest words that add up to this share", value: json({ top_p: 0.5 }) },
+  { label: "Seed", description: "The same seed and prompt give a similar answer, where the engine takes one", value: json({ seed: 7 }) },
+  { label: "Terse", description: "OpenAI's verbosity setting", value: json({ verbosity: "low" }) },
 ];
 
 export const SCHEMAS: Template[] = [
@@ -204,26 +221,41 @@ export const EMBEDDING_INPUTS: Template[] = [
   { label: "Languages", value: "good morning\nbuenos días\nbonjour\nthe weather is cold" },
 ];
 
+const tier = (name: string, description: string, ...candidates: [engine: string, model: string][]) => ({
+  name,
+  description,
+  candidates: candidates.map(([engine, model]) => ({ engine, model })),
+});
+const ROUTER_CLASSIFIER = {
+  engine: "google-gemini-decisions",
+  model: "gemini-decision-1",
+  fallbacks: [{ engine: "claude", model: "claude-haiku-5-5" }],
+};
+
 export const ROUTERS: Template[] = [
   {
     label: "Two tiers",
     description: "Cheap model for easy prompts, strong model for hard ones",
     value: json({
       tiers: [
-        { name: "easy", engine: "claude", model: "claude-haiku-5-5" },
-        { name: "hard", engine: "claude", model: "claude-opus-5-5" },
+        tier("easy", "A one-line answer, a lookup, or a small edit to one place.", ["claude", "claude-haiku-5-5"]),
+        tier("hard", "Multi-step reasoning, design across modules, or long careful work.", ["claude", "claude-opus-5-6"]),
       ],
+      default_tier: "easy",
+      classifier: ROUTER_CLASSIFIER,
     }),
   },
   {
     label: "Three tiers, mixed vendors",
-    description: "Gemini Flash, then Sonnet, then Opus",
+    description: "Gemini Flash, then Sonnet, then Opus with a GPT to fall back on",
     value: json({
       tiers: [
-        { name: "easy", engine: "google-gemini", model: "gemini-3.8-flash" },
-        { name: "medium", engine: "claude", model: "claude-sonnet-5-5" },
-        { name: "hard", engine: "claude", model: "claude-opus-5-5" },
+        tier("easy", "A one-line answer or a lookup.", ["google-gemini", "gemini-3.8-flash"]),
+        tier("medium", "One self-contained task that takes a few steps.", ["claude", "claude-sonnet-5-6"]),
+        tier("hard", "Multi-step reasoning or long careful work.", ["claude", "claude-opus-5-6"], ["openai", "gpt-6.2-sol"]),
       ],
+      default_tier: "medium",
+      classifier: ROUTER_CLASSIFIER,
     }),
   },
 ];
@@ -260,6 +292,14 @@ export const BATCHES: Template[] = [
     value: json([
       { custom_id: "a", system_prompt: "Answer in one word.", prompt: "Largest planet?" },
       { custom_id: "b", system_prompt: "Answer in one word.", prompt: "Smallest planet?", max_response_tokens: 20 },
+    ]),
+  },
+  {
+    label: "Thinking per row",
+    description: "Each row may set its own thinking level",
+    value: json([
+      { custom_id: "quick", thinking: "off", prompt: "What is 17 + 25?" },
+      { custom_id: "careful", thinking: "high", prompt: "How many primes are there below 200? Show the count only." },
     ]),
   },
 ];
@@ -319,41 +359,35 @@ export const IMAGE_PROMPTS: Template[] = [
   { label: "Logo", value: "A minimalist flat logo of a fox made of geometric triangles, orange on white, no text." },
 ];
 
-// OpenAI shut down Sora and its Videos API on 2026-09-24, and Google took the
-// Veo models off the Gemini API on 2026-10-22. Veo still runs on Vertex AI,
-// which the gateway's shipped config does not use.
+// OpenAI shut down Sora on 2026-09-24, and Amazon retired Nova Reel on
+// 2026-09-30. Google took the Veo models off the Gemini API on 2026-10-22.
+// Veo still runs on Vertex AI, which the gateway's shipped config does not use.
 export const VIDEO_ENGINES: Choice[] = [
   {
     value: "google-gemini",
-    label: "Google Gemini Omni",
-    description: "3 to 15 seconds with sound; this deployment's default",
+    label: "Google Gemini",
+    description: "Omni: 3 to 15 seconds with sound. Veo needs a gateway on Vertex AI",
     badges: ["default"],
   },
-  { value: "bedrock", label: "Amazon Nova Reel", description: "6 to 120 seconds in 6-second steps, 720p at 24 fps" },
 ];
 
-export const VIDEO_MODELS: Choice[] = [
-  {
-    value: "gemini-omni-1.2-flash",
-    label: "Gemini Omni Flash",
-    description: "One clip of 3 to 15 seconds, with sound; no seed",
-    badges: ["default"],
-    group: "Google",
-    fills: { engine: "google-gemini" },
-  },
-  {
-    value: "amazon.nova-reel-v1:1",
-    label: "Nova Reel",
-    description: "Long clips in 6-second steps",
-    group: "Amazon",
-    fills: { engine: "bedrock" },
-  },
+export const ASPECTS: Choice[] = ["1:1", "3:4", "4:3", "9:16", "16:9"].map((value) => ({ value, label: value }));
+
+export const PEOPLE: Choice[] = [
+  { value: "dont_allow", label: "None", description: "No people" },
+  { value: "allow_adult", label: "Adults", description: "Adults only" },
+  { value: "allow_all", label: "Anyone", description: "Anyone; images only" },
+];
+
+export const YES_NO: Choice[] = [
+  { value: "true", label: "Yes" },
+  { value: "false", label: "No" },
 ];
 
 export const VIDEO_DURATIONS: Choice[] = [
-  { value: "4", label: "4 s", description: "Gemini Omni" },
+  { value: "4", label: "4 s" },
   { value: "6", label: "6 s" },
-  { value: "8", label: "8 s", description: "Gemini Omni" },
+  { value: "8", label: "8 s", description: "Veo's longest" },
   { value: "12", label: "12 s" },
   { value: "15", label: "15 s", description: "Gemini Omni's longest" },
 ];
@@ -388,6 +422,7 @@ export const S2S_MODELS: Choice[] = [
     badges: ["default"],
   },
   { value: "gpt-realtime-2.1", label: "GPT Realtime 2.1", description: "OpenAI Realtime; also takes pictures" },
+  { value: "gpt-realtime-2.1-mini", label: "GPT Realtime 2.1 mini", description: "OpenAI Realtime at about a third of the price" },
 ];
 
 // --- OpenAI-compatible --------------------------------------------------------
@@ -521,7 +556,8 @@ export const CAPABILITIES: Choice[] = [
   { value: "embeddings", label: "Embeddings", description: "Both embeddings routes" },
   { value: "images", label: "Images", description: "Image generation" },
   { value: "videos", label: "Videos", description: "Video jobs" },
-  { value: "speech", label: "Speech", description: "Text to speech and transcription" },
+  { value: "speech", label: "Speech", description: "Text to speech, dialogues, and transcription" },
+  { value: "classification", label: "Classification", description: "The three classify routes" },
   { value: "speech_to_speech", label: "Speech to speech", description: "Live voice sessions" },
 ];
 
@@ -542,4 +578,97 @@ export const CACHE_LIMITS: Option[] = [
   ["10", "10"],
   ["100", "100"],
   ["1000", "1000"],
+];
+
+// --- classification -------------------------------------------------------------
+
+export const CLASSIFY_CHOICES: Template[] = [
+  {
+    label: "Support desk",
+    description: "Which team a message belongs to",
+    fills: { text: "I was charged twice for my October invoice." },
+    value: json([
+      { value: "billing", description: "Charges, invoices, refunds, and payment methods." },
+      { value: "technical", description: "Something is broken, slow, or shows an error." },
+      { value: "sales", description: "Plans, pricing, and buying more." },
+    ]),
+  },
+  {
+    label: "Sentiment",
+    description: "How a review feels",
+    fills: { text: "The update broke my workflow, but support fixed it within the hour." },
+    value: json([
+      { value: "positive", description: "Pleased overall." },
+      { value: "mixed", description: "Good and bad in one." },
+      { value: "negative", description: "Unhappy overall." },
+    ]),
+  },
+];
+
+export const CLASSIFY_CONDITIONS: Template[] = [
+  {
+    label: "Wants a refund",
+    value: "The customer is asking for their money back.",
+    fills: { text: "The headphones stopped working after two days. How do I return them?" },
+  },
+  {
+    label: "Personal data",
+    value: "The text holds a phone number, an email address, or a street address.",
+    fills: { text: "Leave the parcel with the neighbor at 14 Elm Road, please." },
+  },
+  {
+    label: "Sarcasm",
+    value: "The writer means the opposite of what they say.",
+    fills: { text: "Oh wonderful, my flight is delayed again. Best day ever." },
+  },
+];
+
+export const CLASSIFY_LEVELS: Template[] = [
+  {
+    label: "Urgency",
+    description: "How soon someone must act",
+    fills: { text: "ERROR checkout-api: every request failing with 502 for four minutes" },
+    value: json([
+      { label: "routine", description: "Nobody needs to act." },
+      { label: "soon", description: "Look at it today." },
+      { label: "now", description: "Customers are affected; wake someone up." },
+    ]),
+  },
+  {
+    label: "Spice",
+    description: "How hot a dish is",
+    fills: { text: "Chicken tikka masala, medium heat." },
+    value: json([
+      { label: "mild", description: "No heat at all." },
+      { label: "warm", description: "A gentle kick." },
+      { label: "hot", description: "Clearly spicy." },
+      { label: "fiery", description: "Painful for most people." },
+    ]),
+  },
+];
+
+// --- dialogues --------------------------------------------------------------------
+
+const script = (voices: Record<string, string>, ...turns: [speaker: string, text: string, style?: string][]) =>
+  json({ turns: turns.map(([speaker, text, style]) => ({ speaker, text, ...(style ? { style } : {}) })), speaker_voices: voices });
+
+export const DIALOGUES: Template[] = [
+  {
+    label: "Podcast opening",
+    value: script(
+      { Maya: "Kore", Leo: "Puck" },
+      ["Maya", "Welcome back. Today we ask why cats knock things off tables.", "warm, upbeat"],
+      ["Leo", "Because the table was asking for it.", "deadpan"],
+      ["Maya", "That is one theory."],
+    ),
+  },
+  {
+    label: "Support call",
+    value: script(
+      { Agent: "Achernar", Caller: "Charon" },
+      ["Agent", "Thanks for calling. How can I help?", "calm and friendly"],
+      ["Caller", "My order says delivered, but there is nothing here.", "a little annoyed"],
+      ["Agent", "I am sorry about that. Let me look it up for you.", "reassuring"],
+    ),
+  },
 ];

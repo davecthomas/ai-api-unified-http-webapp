@@ -1,6 +1,6 @@
 // POST /v1/transcriptions from the microphone or a file.
 //
-// The gateway tries openai, then google (or the order you give). It moves to
+// The gateway tries its engines in its own order (or the order you give). It moves to
 // the next engine when one rejects its key, is rate limited, out of quota, or
 // down. `attempts` lists the ones that failed first. A recording goes as the
 // browser made it. The body is JSON with the audio in base64, so it counts
@@ -17,6 +17,7 @@ import { Kbd } from "@/components/ui/kbd";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Note } from "@/components/app/Section";
 import { Combobox } from "@/components/pickers/Combobox";
+import { useCatalog } from "@/components/pickers/useChoices";
 import { QuickValues } from "@/components/pickers/ValueHelpers";
 import { LabeledField } from "@/components/request/LabeledField";
 import { LevelMeter } from "@/components/voice/LevelMeter";
@@ -26,21 +27,41 @@ import { curlFor, redact } from "@/lib/http";
 import { explain } from "@/lib/explain";
 import { clock, kb, pretty } from "@/lib/format";
 import { transcribe, useTranscriptionEngines } from "@/lib/voice";
-import { localeName } from "@/lib/choices";
+import { catalogModelChoices, localeName } from "@/lib/choices";
 import { cn } from "@/lib/utils";
 import { pane, toneFor } from "@/stores/response";
 import type { Body, Choice, ScreenProps } from "@/endpoints/types";
 
 const PATH = "/v1/transcriptions";
 
+interface Form {
+  language: string;
+  engines: string[];
+  /** The model each engine transcribes with; one left out uses its default. */
+  models: Record<string, string>;
+  /** Which failures move on to the next engine; null for the library's own list. */
+  fallbackReasons: string[] | null;
+}
+
 // What the form holds, kept while the page is open.
-const useForm = create<{ language: string; engines: string[]; update: (patch: { language?: string; engines?: string[] }) => void }>(
-  (set) => ({
-    language: "",
-    engines: [],
-    update: (patch) => set(patch),
-  }),
-);
+const useForm = create<Form & { update: (patch: Partial<Form>) => void }>((set) => ({
+  language: "",
+  engines: [],
+  models: {},
+  fallbackReasons: null,
+  update: (patch) => set(patch),
+}));
+
+const REASONS: [reason: string, label: string][] = [
+  ["unavailable", "The provider is down"],
+  ["rate_limited", "Rate limited"],
+  ["quota_exhausted", "Quota used up"],
+  ["model_unavailable", "Model unavailable"],
+  ["auth_rejected", "Key rejected"],
+  ["timeout", "Timed out"],
+  ["invalid_output", "Unusable answer"],
+  ["run_failed", "The run failed"],
+];
 
 // Both engines take a bare language (en) or a locale (en-US); a locale also
 // tells them the accent to expect.
@@ -75,7 +96,8 @@ const LANGUAGES: Choice[] = [
 
 const ENGINE_ABOUT: Record<string, { name: string; about: string }> = {
   openai: { name: "OpenAI", about: "gpt-transcribe on the OpenAI API" },
-  google: { name: "Google", about: "Google Cloud Speech-to-Text" },
+  google: { name: "Google", about: "Gemini, or Google Cloud Speech-to-Text" },
+  elevenlabs: { name: "ElevenLabs", about: "Scribe on the ElevenLabs API" },
 };
 
 // Something to say, for a first recording: each one tests something an
@@ -178,6 +200,69 @@ function EnginePicker({
   );
 }
 
+/** Which model each engine that will be tried transcribes with. */
+function EngineModels({
+  engines,
+  models,
+  onChange,
+}: {
+  engines: string[];
+  models: Form["models"];
+  onChange: (models: Form["models"]) => void;
+}) {
+  const catalog = useCatalog();
+  return (
+    <div className="grid gap-3 @md:grid-cols-2">
+      {engines.map((engine) => (
+        <div key={engine} className="min-w-0 space-y-1">
+          <label htmlFor={`tr-model-${engine}`} className="text-xs text-muted-foreground">
+            {ENGINE_ABOUT[engine]?.name ?? engine}
+          </label>
+          <Combobox
+            id={`tr-model-${engine}`}
+            value={models[engine] ?? ""}
+            onChange={(model) => {
+              const { [engine]: _, ...others } = models;
+              onChange(model ? { ...others, [engine]: model } : others);
+            }}
+            choices={catalogModelChoices(catalog.data ?? null, "speech_to_text", engine)}
+            loading={catalog.isFetching}
+            placeholder="its default model"
+            clearable
+          />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** The failures worth trying the next engine for. */
+function ReasonPicker({ picked, onChange }: { picked: string[] | null; onChange: (reasons: string[] | null) => void }) {
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {REASONS.map(([reason, label]) => {
+        const on = picked?.includes(reason) ?? false;
+        return (
+          <Button
+            key={reason}
+            variant={on ? "secondary" : "outline"}
+            size="xs"
+            aria-pressed={on}
+            title={reason}
+            onClick={() => {
+              const next = on ? picked!.filter((r) => r !== reason) : [...(picked ?? []), reason];
+              onChange(next.length ? next : null);
+            }}
+          >
+            {on && <Check />}
+            {label}
+          </Button>
+        );
+      })}
+    </div>
+  );
+}
+
 /** The engines this console knows how to describe, for the provider switch. */
 export const TRANSCRIPTION_ENGINES: readonly string[] = Object.keys(ENGINE_ABOUT);
 
@@ -200,6 +285,8 @@ export function Transcription({ endpoint }: ScreenProps) {
   const enginesQuery = useTranscriptionEngines();
   const known = enginesQuery.data?.engines ?? ["openai", "google"];
   const available = new Set(enginesQuery.data?.available ?? known);
+
+  const tried = form.engines.length ? form.engines : known;
 
   const keep = (next: Clip | null) => {
     if (clipUrl.current) URL.revokeObjectURL(clipUrl.current);
@@ -232,14 +319,21 @@ export function Transcription({ endpoint }: ScreenProps) {
     pane.reset();
     pane.write("pending", `POST ${PATH} … ${kb(clip.blob.size)} of ${clip.mime}`, "");
     try {
-      const result = await transcribe(clip.blob, { mime: clip.mime, language: form.language.trim() || undefined, engines: form.engines });
+      const result = await transcribe(clip.blob, {
+        mime: clip.mime,
+        language: form.language.trim() || undefined,
+        engines: form.engines,
+        // A model for an engine that will not be tried is refused.
+        models: Object.fromEntries(Object.entries(form.models).filter(([engine]) => tried.includes(engine))),
+        fallbackReasons: form.fallbackReasons ?? undefined,
+      });
       pane.request({ method: "POST", path: PATH, body: redact(result.sent), curl: curlFor(endpoint, PATH, result.sent, "POST") });
       pane.result(result.status, result.ms);
       pane.write(toneFor(result.status), `POST ${PATH} → HTTP ${result.status} (${result.ms} ms)`, pretty(result.body));
       pane.hint(explain(result.status, typeof result.body === "string" ? result.body : JSON.stringify(result.body)));
-      if (result.ok && result.body && typeof result.body === "object") {
-        const body = result.body as Body;
-        pane.chips(body);
+      const body = result.body && typeof result.body === "object" ? (result.body as Body) : null;
+      pane.chips(body, result.headers);
+      if (result.ok && body) {
         pane.extra(<TranscriptResult body={body} />);
       }
     } catch (error) {
@@ -371,6 +465,26 @@ export function Transcription({ endpoint }: ScreenProps) {
             }
           >
             <EnginePicker known={known} available={available} picked={form.engines} onChange={(engines) => form.update({ engines })} />
+          </LabeledField>
+        </div>
+        <div className="@lg:col-span-2">
+          <LabeledField id="tr-models" label="Models" apiName="models" optional>
+            <EngineModels engines={tried} models={form.models} onChange={(models) => form.update({ models })} />
+          </LabeledField>
+        </div>
+        <div className="@lg:col-span-2">
+          <LabeledField
+            id="tr-reasons"
+            label="Move to the next engine when"
+            apiName="fallback_reasons"
+            optional
+            hint={
+              form.fallbackReasons
+                ? "Any other failure ends the request with that engine's error."
+                : "None picked: the gateway decides which failures are worth another engine."
+            }
+          >
+            <ReasonPicker picked={form.fallbackReasons} onChange={(fallbackReasons) => form.update({ fallbackReasons })} />
           </LabeledField>
         </div>
       </div>

@@ -15,12 +15,14 @@ import { Combobox } from "@/components/pickers/Combobox";
 import { ChoiceCards, MultiChoice, Segmented } from "@/components/pickers/ChoiceButtons";
 import { VoicePicker } from "@/components/pickers/VoicePicker";
 import { QuickValues, RangeField, TemplateChips, optionPairs } from "@/components/pickers/ValueHelpers";
-import { useChoices, useGate, useRange, useVoiceModel } from "@/components/pickers/useChoices";
+import { useApplies, useChoices, useGate, useRange, useVoiceQuery } from "@/components/pickers/useChoices";
+import { DialogueEditor } from "@/components/voice/DialogueEditor";
 import { LabeledField } from "./LabeledField";
+import { PairsEditor } from "./PairsEditor";
 import { readFiles } from "@/lib/files";
 import { humanize, kb } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { useField, useForms } from "@/stores/forms";
+import { dependents, useField, useForms } from "@/stores/forms";
 import { BuiltinToolsPicker } from "@/components/builtin/BuiltinToolsPicker";
 import { useUi } from "@/stores/ui";
 import { engineFor, offeredEngines, providerById } from "@/lib/providers";
@@ -28,7 +30,7 @@ import type { Choice, EndpointSpec, FieldSpec, FileData } from "@/endpoints/type
 
 export function isWide(field: FieldSpec): boolean {
   if (
-    ["textarea", "json", "lines", "file", "builtin_tools"].includes(field.type) ||
+    ["textarea", "json", "lines", "file", "builtin_tools", "pairs", "dialogue"].includes(field.type) ||
     field.display === "voices" ||
     field.display === "cards"
   )
@@ -77,11 +79,13 @@ function Picker({
   disabled?: boolean;
 }) {
   const { choices, loading } = useChoices(endpoint, field);
-  const model = useVoiceModel(endpoint);
+  const { engine, model } = useVoiceQuery(endpoint);
   const setValues = useForms((s) => s.setValues);
   const pick = (v: string, choice?: Choice) => {
     set(v);
-    if (choice?.fills) setValues(endpoint.id, choice.fills);
+    // What belongs to the old engine goes first; the choice may then fill it.
+    const emptied = v === value ? {} : dependents(endpoint.fields ?? [], field.name);
+    if (choice?.fills || Object.keys(emptied).length) setValues(endpoint.id, { ...emptied, ...choice?.fills });
   };
   const display = autoDisplay(field, choices);
   // An optional field with no empty choice of its own can still send nothing.
@@ -89,7 +93,8 @@ function Picker({
   const noneLabel = field.optional && !hasEmpty ? "Default" : undefined;
 
   if (field.type === "lines") return <MultiChoice id={id} value={value} onChange={set} choices={choices} />;
-  if (display === "voices") return <VoicePicker id={id} value={value} onChange={set} choices={choices} loading={loading} model={model} />;
+  if (display === "voices")
+    return <VoicePicker id={id} value={value} onChange={set} choices={choices} loading={loading} engine={engine} model={model} />;
   if (display === "segmented")
     return <Segmented id={id} value={value} onChange={pick} choices={choices} noneLabel={noneLabel} disabled={disabled} />;
   if (display === "cards")
@@ -171,14 +176,13 @@ function ProviderNote({ endpoint, field, value }: { endpoint: EndpointSpec; fiel
   const engine = engineFor(provider.id, offeredEngines(field));
   if (!engine) return <>{provider.label} has no engine for this, so this screen keeps its own.</>;
   if (value === engine) return <>Set by the provider switch: {provider.label}. A change here is for this screen only.</>;
-  const hasModel = (endpoint.fields ?? []).some((f) => f.name === "model");
   return (
     <>
       Set apart from the provider switch ({provider.label}).{" "}
       <button
         type="button"
         className="font-medium text-primary underline-offset-2 hover:underline"
-        onClick={() => setValues(endpoint.id, { [field.name]: engine, ...(hasModel ? { model: "" } : {}) })}
+        onClick={() => setValues(endpoint.id, { [field.name]: engine, ...dependents(endpoint.fields ?? [], field.name) })}
       >
         Use {engine}
       </button>
@@ -191,6 +195,7 @@ export function FieldControl({ endpoint, field }: { endpoint: EndpointSpec; fiel
   const setValues = useForms((s) => s.setValues);
   const ruledOut = useGate(endpoint, field);
   const range = useRange(endpoint, field);
+  const applicable = useApplies(endpoint, field);
   const provider = useUi((s) => s.provider);
   // A blocking gate disables the control, and a warning gate leaves it usable.
   // A hiding gate leaves it out, as a choice this deployment does not offer.
@@ -206,7 +211,7 @@ export function FieldControl({ endpoint, field }: { endpoint: EndpointSpec; fiel
     if (hidden && raw) setRaw("");
   }, [hidden, raw, setRaw]);
 
-  if (hidden) return null;
+  if (hidden || !applicable) return null;
 
   if (field.type === "builtin_tools") return <BuiltinToolsPicker endpoint={endpoint} field={field} />;
 
@@ -239,7 +244,19 @@ export function FieldControl({ endpoint, field }: { endpoint: EndpointSpec; fiel
   const clearable = Boolean(field.optional) && !disabled && field.type !== "number" && field.type !== "date";
   const clearing = clearable && text !== "";
 
-  if (field.type === "file") {
+  if (field.type === "pairs") {
+    control = (
+      <PairsEditor
+        id={id}
+        field={field}
+        value={text}
+        onChange={(v) => setRaw(v)}
+        onTemplate={(v, t) => setValues(endpoint.id, { [field.name]: v, ...t.fills })}
+      />
+    );
+  } else if (field.type === "dialogue") {
+    control = <DialogueEditor endpoint={endpoint} field={field} id={id} value={text} onChange={(v) => setRaw(v)} />;
+  } else if (field.type === "file") {
     const files = (raw as FileData[]) || [];
     control = (
       <div className="space-y-2">

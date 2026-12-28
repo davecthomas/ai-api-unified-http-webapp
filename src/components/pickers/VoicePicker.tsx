@@ -2,16 +2,14 @@
 // play button that has the voice introduce itself. Large catalogues get a
 // search box and gender and language filters.
 
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { Check, Loader2, Play, Search, Square } from "lucide-react";
-import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Badges } from "./Combobox";
-import { previewVoice } from "@/lib/voice";
-import { failureLine } from "@/lib/errors";
+import { useSampler } from "@/components/voice/useSampler";
 import { cn } from "@/lib/utils";
 import type { Choice } from "@/endpoints/types";
 
@@ -29,43 +27,15 @@ interface Props {
   defaultLabel?: string;
   /** The speech model the previews speak with; "" for the deployment's default. */
   model?: string;
+  /** The voice engine the previews speak on; "" for the deployment's. */
+  engine?: string;
 }
 
-function useSampler(model: string) {
-  const audio = useRef<HTMLAudioElement | null>(null);
-  const [playing, setPlaying] = useState<string | null>(null);
-  const [loading, setLoading] = useState<string | null>(null);
-
-  const stop = () => {
-    audio.current?.pause();
-    setPlaying(null);
-  };
-  const play = async (voice: Choice) => {
-    if (playing === voice.value) return stop();
-    stop();
-    setLoading(voice.value);
-    try {
-      const url = await previewVoice(voice.value, voice.label, model);
-      const el = new Audio(url);
-      audio.current = el;
-      el.onended = () => setPlaying(null);
-      setPlaying(voice.value);
-      await el.play();
-    } catch (error) {
-      toast.error(`Could not play ${voice.label}`, { description: failureLine(error) });
-      setPlaying(null);
-    } finally {
-      setLoading(null);
-    }
-  };
-  return { play, playing, loading };
-}
-
-export function VoicePicker({ id, value, onChange, choices, loading, preview = true, defaultLabel, model = "" }: Props) {
+export function VoicePicker({ id, value, onChange, choices, loading, preview = true, defaultLabel, model = "", engine = "" }: Props) {
   const [query, setQuery] = useState("");
   const [gender, setGender] = useState("");
   const [locale, setLocale] = useState("");
-  const sampler = useSampler(model);
+  const sampler = useSampler({ engine, model });
 
   const genders = useMemo(() => [...new Set(choices.map((c) => c.meta?.gender).filter(Boolean))] as string[], [choices]);
   const locales = useMemo(() => [...new Set(choices.map((c) => c.group).filter(Boolean))] as string[], [choices]);

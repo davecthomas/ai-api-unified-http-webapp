@@ -26,7 +26,8 @@ export function buildBody(endpoint: EndpointSpec, values: Values): Body {
   return endpoint.build ? endpoint.build(values, body) : body;
 }
 
-export async function run(endpoint: EndpointSpec): Promise<void> {
+export async function run(endpoint: EndpointSpec, controller = new AbortController()): Promise<void> {
+  const { signal } = controller;
   const values = readValues(endpoint);
   const method = endpoint.method || "POST";
   const problem = endpoint.validate?.(values);
@@ -64,15 +65,17 @@ export async function run(endpoint: EndpointSpec): Promise<void> {
     return;
   }
 
+  let opened: Response | null = null;
   try {
-    const response = await send(endpoint, { path, body });
+    const response = await send(endpoint, { path, body, signal });
+    opened = response;
     const headers = responseHeaders(response);
     const streaming = (response.headers.get("content-type") || "").includes("text/event-stream");
     pane.result(response.status, elapsed());
 
     if (streaming && response.ok) {
       const done = endpoint.streamRender
-        ? await endpoint.streamRender(response, started, { request: body })
+        ? await endpoint.streamRender(response, started, { request: body, stop: () => controller.abort() })
         : await renderStream(response, started);
       record(endpoint, { path, status: response.status, body: done, ms: elapsed(), tags: sentTags, stream: true });
       // A stream's done event carries what the answer used; an error event
@@ -112,6 +115,15 @@ export async function run(endpoint: EndpointSpec): Promise<void> {
       if (node) pane.extra(node);
     }
   } catch (error) {
+    // Stopped with the answer under way: the provider may bill what it had
+    // done, and the gateway's figure for it never arrives.
+    if (kindOf(error) === "aborted" && opened && endpoint.tags) {
+      const unknown = { engine: body?.engine, model: body?.model, usd_cost: null, request_id: responseHeaders(opened).requestId };
+      record(endpoint, { path, status: opened.status, body: unknown, ms: elapsed(), tags: sentTags, stream: true });
+      pane.status("muted", `${method} ${path} → stopped after ${elapsed()} ms`);
+      pane.chips(unknown);
+      return;
+    }
     // Gateways before 1.45.2 admit GET and POST across origins, not PUT or
     // DELETE, so the browser's preflight fails before the request is sent.
     if ((method === "PUT" || method === "DELETE") && kindOf(error) === "network") {

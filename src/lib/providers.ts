@@ -21,21 +21,27 @@ export const PROVIDERS: readonly Provider[] = [
     id: "openai",
     label: "OpenAI",
     about: "GPT, embeddings, Realtime voice, transcription",
-    engines: ["openai", "openai-realtime", "openai-responses"],
+    engines: ["openai-decisions", "openai", "openai-realtime", "openai-responses"],
   },
   {
     id: "google",
     label: "Google",
-    about: "Gemini, embeddings, Omni video, Cloud Speech",
-    engines: ["google-gemini", "google"],
+    about: "Gemini, embeddings, Omni video, speech and dialogues",
+    engines: ["google-gemini-decisions", "google-gemini", "google"],
   },
   {
     id: "bedrock",
     label: "Amazon Bedrock",
-    about: "Claude, Nova, Llama, and Mistral on AWS; Nova Reel and Nova Sonic",
+    about: "Claude, Nova, Llama, and Mistral on AWS; Nova Sonic for live voice",
     engines: ["bedrock", "nova-sonic", "anthropic", "mistral", "llama"],
   },
-  { id: "azure", label: "Azure OpenAI", about: "OpenAI models deployed in your Azure account", engines: ["azure-openai"] },
+  {
+    id: "azure",
+    label: "Azure",
+    about: "OpenAI models deployed in your Azure account, and Azure AI Speech",
+    engines: ["azure-openai", "azure"],
+  },
+  { id: "elevenlabs", label: "ElevenLabs", about: "Voices and transcription", engines: ["elevenlabs"] },
   { id: "voyage", label: "Voyage AI", about: "Embeddings tuned for retrieval", engines: ["voyage"] },
 ];
 

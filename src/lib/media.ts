@@ -64,9 +64,28 @@ export function trackTransfer(label: string) {
     });
 }
 
-interface ArtifactRef {
+export interface ArtifactRef {
   artifact_id: string;
   url_path: string;
+  width?: number | null;
+  height?: number | null;
+  duration_seconds?: number | null;
+  fps?: number | null;
+  has_audio?: boolean | null;
+}
+
+/** What an artifact is, for its caption: the facts the engine gave, and its size. */
+export function artifactLine(ref: ArtifactRef, received: number): string {
+  return [
+    `${ref.artifact_id.slice(0, 8)}…`,
+    ref.width && ref.height ? `${ref.width}×${ref.height}` : "",
+    ref.duration_seconds ? `${Number(ref.duration_seconds.toFixed(1))} s` : "",
+    ref.fps ? `${Math.round(ref.fps)} fps` : "",
+    ref.has_audio === true ? "with sound" : ref.has_audio === false ? "silent" : "",
+    kb(received),
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 export async function renderImages(payload: Body, { started }: { started: number }) {
@@ -75,7 +94,7 @@ export async function renderImages(payload: Body, { started }: { started: number
   for (const [index, ref] of refs.entries()) {
     const label = refs.length > 1 ? `image ${index + 1}/${refs.length}: ` : "";
     const result = await fetchArtifact(connection.base() + ref.url_path, { onProgress: trackTransfer(label) });
-    pane.preview(result.bytes, result.mime, `${ref.artifact_id.slice(0, 8)}… ${kb(result.received)}`);
+    pane.preview(result.bytes, result.mime, artifactLine(ref, result.received));
   }
   pane.write("ok", `${refs.length} image(s) generated and downloaded in ${Math.round(performance.now() - started)} ms`, pretty(payload));
 }
@@ -85,11 +104,16 @@ export async function renderSpeech(payload: Body, { started }: { started: number
   pane.write("pending", "synthesized, downloading…", pretty(payload));
   const result = await fetchArtifact(connection.base() + ref.url_path, { onProgress: trackTransfer("") });
   const seconds = payload.duration_seconds as number | undefined;
+  const speakers = payload.speaker_voices as Record<string, string> | undefined;
   pane.preview(
     result.bytes,
     result.mime,
     [
-      (payload.voice_id as string) || "default voice",
+      speakers
+        ? Object.entries(speakers)
+            .map(([speaker, voice]) => `${speaker}: ${voice}`)
+            .join(", ")
+        : (payload.voice_id as string) || "default voice",
       payload.model as string | undefined,
       kb(result.received),
       seconds ? `${seconds.toFixed(1)}s` : "",
@@ -137,7 +161,7 @@ export async function followVideo(
   noteRecents("videos", status, values);
   for (const ref of (status.artifacts as ArtifactRef[]) || []) {
     const result = await fetchArtifact(connection.base() + ref.url_path, { onProgress: trackTransfer("") });
-    pane.preview(result.bytes, result.mime, `${ref.artifact_id.slice(0, 8)}… ${kb(result.received)}`);
+    pane.preview(result.bytes, result.mime, artifactLine(ref, result.received));
   }
   pane.write("ok", `video ready and downloaded in ${Math.round(performance.now() - started)} ms`, pretty(status));
   pane.chips(status);

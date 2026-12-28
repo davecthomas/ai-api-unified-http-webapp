@@ -15,7 +15,8 @@ function FieldGrid({ endpoint, fields }: { endpoint: EndpointSpec; fields: Field
   return (
     <div className="grid gap-4 @xl:grid-cols-2">
       {fields.map((field) => (
-        <div key={field.name} className={cn(isWide(field) && "@xl:col-span-2")}>
+        // A field that does not apply draws nothing, and leaves no gap.
+        <div key={field.name} className={cn("empty:hidden", isWide(field) && "@xl:col-span-2")}>
           <FieldControl endpoint={endpoint} field={field} />
         </div>
       ))}

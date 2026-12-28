@@ -671,6 +671,7 @@ export function SpeechToSpeech(_props: ScreenProps) {
       tools: enabledTools,
       tool_choice: st.tool_choice,
       tags: actingAs.tags(),
+      purpose: useConnection.getState().held ? null : actingAs.purpose(),
       runTool: run,
     });
     s.muted = st.muted;

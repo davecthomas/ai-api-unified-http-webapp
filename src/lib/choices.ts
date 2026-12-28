@@ -9,10 +9,15 @@ import type { Recent, RecentKind } from "@/stores/recents";
 
 const ENGINE_ABOUT: Record<string, string> = {
   claude: "Anthropic's Claude API",
+  "google-gemini-decisions": "Google's classifier: calibrated probabilities",
+  "openai-decisions": "OpenAI's classifier: calibrated probabilities",
+  jev: "TypeSafe's Jev classifier: picks one of a list",
+  azure: "Azure AI Speech; each voice brings its own model",
+  elevenlabs: "ElevenLabs voices and transcription",
   openai: "OpenAI API",
   "openai-responses": "OpenAI Responses API",
   "google-gemini": "Google Gemini API",
-  google: "Google Cloud Speech",
+  google: "Google Cloud: Gemini speech and Speech-to-Text",
   bedrock: "Amazon Bedrock: Claude, Nova, and more",
   "azure-openai": "Azure OpenAI; the model is your deployment name",
   anthropic: "Claude models hosted on Bedrock",
@@ -62,6 +67,10 @@ export interface VoiceCatalogue {
   default_model?: string;
   /** False where the engine takes the model from the voice and refuses a model field. */
   model_selectable?: boolean;
+  /** How many voices the engine has; `voices` is one page of them. */
+  total_voices?: number;
+  /** Where the next page starts, or null on the last (gateway 3.9.0). */
+  next_offset?: number | null;
   default_voice_id?: string;
   default_audio_format?: string;
   voices: VoiceEntry[];
@@ -90,9 +99,17 @@ export function localeName(locale: string | undefined): string {
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
+/** Whether the gateway sent one page of a longer list. */
+export function truncated(catalogue: VoiceCatalogue): boolean {
+  return (catalogue.total_voices ?? 0) > catalogue.voices.length;
+}
+
 export function voiceChoices(catalogue: VoiceCatalogue | null): Choice[] {
   if (!catalogue) return [];
-  return catalogue.voices.map((v) => {
+  // Google lists a voice once per language it speaks. It is one voice to pick.
+  const once = new Map<string, VoiceEntry>();
+  for (const v of catalogue.voices) if (!once.has(v.voice_id)) once.set(v.voice_id, v);
+  return [...once.values()].map((v) => {
     const isDefault = v.voice_id === catalogue.default_voice_id;
     const traits = [v.gender && cap(v.gender), v.accent && cap(v.accent)].filter(Boolean).join(" · ");
     return {
@@ -111,7 +128,7 @@ export function voiceChoices(catalogue: VoiceCatalogue | null): Choice[] {
  * is for. Marks show the default, emotion control, SSML, and a shutdown
  * date the gateway's description announces.
  */
-export function voiceModelChoices(catalogue: VoiceCatalogue | null): Choice[] {
+export function voiceModelChoices(catalogue: VoiceCatalogue | null, needs?: string): Choice[] {
   if (!catalogue?.models?.length || catalogue.model_selectable === false) return [];
   return catalogue.models.map((m) => {
     let description = m.description ?? "";
@@ -128,8 +145,11 @@ export function voiceModelChoices(catalogue: VoiceCatalogue | null): Choice[] {
         m.is_default || m.name === catalogue.default_model ? "default" : "",
         caps.supports_emotion_control ? "emotion" : "",
         caps.supports_ssml ? "SSML" : "",
+        caps.supports_audio_chunks ? "streams" : "",
+        caps.supports_multi_speaker ? `${Number(caps.max_speakers) || 2} speakers` : "",
         retires ? `retires ${retires}` : "",
       ].filter(Boolean),
+      disabled: needs && !caps[needs] ? `This model does not report ${needs.replace(/^supports_/, "").replaceAll("_", " ")}` : null,
     };
   });
 }
@@ -164,13 +184,15 @@ export function formatChoices(catalogue: VoiceCatalogue | null): Choice[] {
 
 export function localeChoices(catalogue: VoiceCatalogue | null): Choice[] {
   if (!catalogue) return [];
+  // One page of a longer list says which languages there are, not how many voices each has.
+  const partial = truncated(catalogue);
   const counts = new Map<string, number>();
   for (const v of catalogue.voices) if (v.locale) counts.set(v.locale, (counts.get(v.locale) ?? 0) + 1);
   return [...counts].map(([value, n]) => ({
     value,
     label: localeName(value),
     description: value,
-    badges: [`${n} voice${n === 1 ? "" : "s"}`],
+    badges: partial ? [] : [`${n} voice${n === 1 ? "" : "s"}`],
   }));
 }
 
@@ -182,10 +204,91 @@ export interface CatalogEntry {
   status?: string;
   sunset_date?: string | null;
   recommended_replacement?: string | null;
-  pricing?: { token_rates?: { input_per_1m: string; output_per_1m?: string | null } };
+  description?: string | null;
+  pricing?: { token_rates?: { input_per_1m: string; output_per_1m?: string | null } | null } | null;
+}
+
+/** What GET /v1/catalog says a model can be used for, and on which engines. */
+export interface CatalogUse {
+  capability: string;
+  /** What the capability is for: the same sentence for every model. */
+  purpose?: string;
+  engines: string[];
+  input_usd_per_1m_tokens?: string | null;
+  output_usd_per_1m_tokens?: string | null;
+  speech?: { supports_audio_chunks?: boolean; supports_multi_speaker?: boolean; max_speakers?: number } | null;
+}
+
+export interface CatalogModel {
+  model: string;
+  provider: string;
+  status: string;
+  sunset_date?: string | null;
+  recommended_replacement?: string | null;
+  description?: string;
+  description_url?: string | null;
+  uses: CatalogUse[];
+}
+
+export interface CatalogEngine {
+  engine: string;
+  capability: string;
+  provider: string;
+  default_model?: string | null;
+  alias_of?: string | null;
+  models: string[];
+}
+
+export interface Catalog {
+  engines: CatalogEngine[];
+  models: CatalogModel[];
+  library_version: string;
+  service_version: string;
+  descriptions_checked_on?: string | null;
 }
 
 const dollars = (s: string) => `$${Number(s).toLocaleString("en", { maximumFractionDigits: 3 })}`;
+
+export function priceLine(input?: string | null, output?: string | null): string {
+  if (!input) return "";
+  return `${dollars(input)} in${output ? ` · ${dollars(output)} out` : ""} per 1M tokens`;
+}
+
+const sentence = (s: string) => (/[.!?]$/.test(s) ? s : `${s}.`);
+
+/**
+ * The catalogue's models for one capability, on one engine or, with none
+ * named, on all of them. Retired models are left out: the gateway refuses
+ * them.
+ */
+export function catalogModelChoices(catalog: Catalog | null, capability: string, engine: string): Choice[] {
+  if (!catalog) return [];
+  const defaults = new Map(catalog.engines.filter((e) => e.capability === capability).map((e) => [e.engine, e.default_model]));
+  return catalog.models
+    .filter((m) => m.status !== "retired")
+    .flatMap((m) => {
+      const use = m.uses.find((u) => u.capability === capability && (!engine || u.engines.includes(engine)));
+      if (!use) return [];
+      const deprecated = m.status === "deprecated";
+      const on = engine || use.engines[0];
+      return [
+        {
+          value: m.model,
+          label: m.model,
+          description: [m.description && sentence(m.description), priceLine(use.input_usd_per_1m_tokens, use.output_usd_per_1m_tokens)]
+            .filter(Boolean)
+            .join(" "),
+          badges: [
+            defaults.get(on) === m.model ? "default" : "",
+            deprecated ? (m.sunset_date ? `shuts down ${m.sunset_date}` : "deprecated") : "",
+          ].filter(Boolean),
+          group: engine ? (deprecated ? "Deprecated" : "Current") : on,
+          // Naming a model with no engine beside it would ask the wrong one.
+          fills: engine ? undefined : { engine: on },
+        },
+      ];
+    });
+}
 
 /**
  * Current models first, then deprecated ones (they run until their shutdown
@@ -198,9 +301,8 @@ export function modelChoices(body: { catalog?: CatalogEntry[]; models?: string[]
   for (const entry of body.catalog || []) {
     if (entry.status === "retired") continue;
     const rates = entry.pricing?.token_rates;
-    const price = rates
-      ? `${dollars(rates.input_per_1m)} in${rates.output_per_1m ? ` · ${dollars(rates.output_per_1m)} out` : ""} per 1M tokens`
-      : "No price listed";
+    const about = entry.description ? `${sentence(entry.description)} ` : "";
+    const price = about + (rates ? priceLine(rates.input_per_1m, rates.output_per_1m) : "No price listed");
     const deprecated = entry.status === "deprecated";
     seen.set(entry.model, {
       value: entry.model,
@@ -215,7 +317,7 @@ export function modelChoices(body: { catalog?: CatalogEntry[]; models?: string[]
       seen.set(model, {
         value: model,
         label: model,
-        description: "Listed by the provider, not priced: cost reads null",
+        description: "Listed by the provider, not priced: its cost reads unknown",
         group: "Not in the price list",
       });
   return [...seen.values()];

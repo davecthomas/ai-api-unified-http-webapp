@@ -11,9 +11,16 @@ export const META: Record<string, [title: string, summary: string]> = {
   structured: ["Structured output", "Schema-validated JSON; the schema is editable"],
   conversation: ["Conversation", "A chat with history kept in the page, and a tool loop it answers"],
   embeddings: ["Embeddings", "One vector per line of input"],
-  tokens: ["Count tokens", "The provider's own token count for a prompt"],
+  "embeddings-multimodal": ["Multimodal embeddings", "One vector for text, pictures, clips, and PDFs together"],
+  "embeddings-capabilities": ["Embedding limits", "What an embeddings model reads, its sizes, and its limits"],
+  tokens: ["Count tokens", "The provider's own token count for a prompt, files included"],
   route: ["Route by difficulty", "Pick a difficulty tier for a prompt without answering it"],
-  classification: ["Classification", "The sample's eleven cases, asked through /v1/structured; compare engines"],
+  "route-preview": ["Preview a route", "Which model a request would run on, and the most it could cost"],
+  "classify-choice": ["Pick one", "Which of your options fits a text, with a probability for each"],
+  "classify-predicate": ["Yes or no", "How likely a condition is to hold for a text"],
+  "classify-score": ["Place on a scale", "Where a text sits between your lowest level and your highest"],
+  "classify-capabilities": ["Classifier limits", "Which questions a classifier answers, and how much it takes"],
+  classification: ["Classification cases", "The sample's eleven cases, asked of classifiers and chat models; compare engines"],
   related: ["Related & rank", "Five related sentences ranked by cosine similarity, or two texts compared"],
 
   "batch-submit": ["Submit a batch", "Many prompts as one job, at batch pricing"],
@@ -27,6 +34,9 @@ export const META: Record<string, [title: string, summary: string]> = {
 
   voices: ["Voices", "The voice catalogue and what each engine supports"],
   speech: ["Text to speech", "Synthesize speech, play it, and transcribe it back"],
+  "speech-stream": ["Streamed speech", "Hear speech while it is still being made"],
+  "speech-dialogue": ["Dialogue", "A script for two voices, spoken as one clip"],
+  "speech-dialogue-stream": ["Streamed dialogue", "Hear a dialogue while it is still being made"],
   "transcription-engines": ["Transcription engines", "Engines that transcribe, and which this caller has keys for"],
   transcriptions: ["Speech to text", "Transcribe the microphone or a file, falling back across engines"],
   "s2s-capabilities": ["Speech-to-speech models", "A model's voices, rates, and features, before a session"],
@@ -53,7 +63,9 @@ export const META: Record<string, [title: string, summary: string]> = {
   "cache-clear": ["Clear the cache", "Drop every cached answer, or one operation's (admin key)"],
   health: ["Health", "Liveness and versions, sent with no key"],
   readyz: ["Readiness", "Startup finished, Redis reachable"],
-  models: ["Model catalog", "Every model with its lifecycle and price"],
+  models: ["Models by engine", "What one engine reports, and one model's window and features"],
+  catalog: ["Model catalog", "Every model for every capability, with prices and shutdown dates"],
+  "provider-organization": ["Provider account", "Whose account the gateway's provider key belongs to (admin key)"],
 };
 
 // "POST /v1/completions" → { method: "POST", path: "/v1/completions" }; a

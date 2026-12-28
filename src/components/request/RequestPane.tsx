@@ -2,8 +2,8 @@
 // and a Send button. A screen that is more than one request (a chat, a live
 // voice session, a comparison) draws itself.
 
-import { Suspense, useEffect, useState } from "react";
-import { Loader2, RotateCcw, Send, Sparkles } from "lucide-react";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { Loader2, RotateCcw, Send, Sparkles, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Kbd } from "@/components/ui/kbd";
@@ -21,11 +21,14 @@ export function RequestPane({ endpoint, switched = false }: { endpoint: Endpoint
   const resetForm = useForms((s) => s.resetForm);
   const Screen = endpoint.screen;
 
+  const running = useRef<AbortController | null>(null);
+
   const send = async () => {
     if (busy || Screen) return;
     setBusy(true);
+    running.current = new AbortController();
     try {
-      await run(endpoint);
+      await run(endpoint, running.current);
     } finally {
       setBusy(false);
     }
@@ -73,6 +76,12 @@ export function RequestPane({ endpoint, switched = false }: { endpoint: Endpoint
               >
                 {writing ? <Loader2 className="animate-spin" /> : <Sparkles />}
                 Sample {endpoint.generate.field}
+              </Button>
+            )}
+            {busy && (
+              <Button variant="outline" size="sm" onClick={() => running.current?.abort()}>
+                <Square />
+                Stop
               </Button>
             )}
             <Button size="sm" onClick={send} disabled={busy}>
