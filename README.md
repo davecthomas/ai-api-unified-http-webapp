@@ -4,7 +4,7 @@
 
 <h1 align="center">Sample Web App for ai-api-unified-http</h1>
 
-<p align="center"><code>ai-api-unified-http-webapp</code> 2.11.0</p>
+<p align="center"><code>ai-api-unified-http-webapp</code> 2.12.0</p>
 
 <p align="center">
   <strong>Web app sample showing use of the AI API Unified HTTP gateway.</strong><br>
@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="https://github.com/davecthomas/ai-api-unified-http-webapp/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/davecthomas/ai-api-unified-http-webapp/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <img alt="Version 2.11.0" src="https://img.shields.io/badge/version-2.11.0-6366f1">
+  <img alt="Version 2.12.0" src="https://img.shields.io/badge/version-2.12.0-6366f1">
   <a href="https://github.com/davecthomas/ai-api-unified-http"><img alt="Checked against gateway 3.9.0" src="https://img.shields.io/badge/gateway-3.9.0-0ea5e9"></a>
   <a href="https://pypi.org/project/ai-api-unified/"><img alt="ai-api-unified 4.32.1" src="https://img.shields.io/badge/ai--api--unified-4.32.1-3776ab?logo=python&logoColor=white"></a>
   <a href="https://github.com/davecthomas/ai-api-unified-http-webapp/commits/main"><img alt="Last commit" src="https://img.shields.io/github/last-commit/davecthomas/ai-api-unified-http-webapp"></a>
@@ -95,7 +95,7 @@ become views behind a switch.
 
 | Layer | Repository | Version checked against | Role |
 |---|---|---|---|
-| Console | [ai-api-unified-http-webapp](https://github.com/davecthomas/ai-api-unified-http-webapp) | **2.11.0** (this repo) | Exercises every gateway endpoint by hand, in a browser. |
+| Console | [ai-api-unified-http-webapp](https://github.com/davecthomas/ai-api-unified-http-webapp) | **2.12.0** (this repo) | Exercises every gateway endpoint by hand, in a browser. |
 | Service | [ai-api-unified-http](https://github.com/davecthomas/ai-api-unified-http) | **[3.9.0](https://github.com/davecthomas/ai-api-unified-http/tree/v3.9.0)** | Exposes the library over HTTP, with an OpenAPI spec and generated TypeScript clients. |
 | **Library** | **[ai-api-unified](https://github.com/davecthomas/ai-api-unified)** ([PyPI](https://pypi.org/project/ai-api-unified/)) | **4.32.1**, the version the gateway pins | **The product.** Everything above exists to show it working. |
 | Sample | [sample-ai-api-unified](https://github.com/davecthomas/sample-ai-api-unified) | **1.1.0** | A terminal app (Textual) that calls the library directly. This console follows its screens and cases. |
@@ -621,9 +621,14 @@ it had made, and the gateway's figure for it never arrives, so the page shows
 that cost as unknown. What you heard stays as a WAV file. The page offers only
 the models that report they can stream.
 
-**Dialogues.** A script is a list of lines, each with a speaker and an optional
-note on how to say it. Every name in the script gets a voice of its own, with a
-sample to hear. The model speaks the whole script in one take.
+**Several voices in one clip.** *Text to speech* and *Streamed speech* have a
+*Speakers* choice under the model: one voice, or several. With several, the form
+lists the speakers, up to as many as the model takes. Give each a name and a
+voice, and hear a sample of it. Then write the lines, pick who says each one, and
+add a note on how to say it if you like. The request goes to the dialogue route,
+and the model speaks the whole script in one take. If the chosen model has only
+one voice at a time, choosing several switches to one that takes more. The
+*Dialogue* and *Streamed dialogue* screens open the same script directly.
 
 **Live speech to speech.** The `WS /v1/speech-to-speech` tab holds a spoken
 conversation the way the sample console does, through the gateway: pick
@@ -793,7 +798,8 @@ gateway 3.9.0 and library 4.32.1. It adds twelve routes: the model catalogue,
 three classify routes and their limits, route preview, multimodal embeddings and
 embedding limits, the provider account, streamed speech, and two for dialogues.
 It reads the request record and shows an unknown cost as unknown. Nova Reel is
-gone, since Amazon shut it down.
+gone, since Amazon shut it down. `2.12.0` puts several speakers on Text to speech
+and Streamed speech, with a voice for each and a speaker for every line.
 
 Bump **minor** when you add a screen or field, **patch** for fixes and copy
 changes, and **major** if the console stops working against a service version it

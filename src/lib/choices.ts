@@ -149,7 +149,12 @@ export function voiceModelChoices(catalogue: VoiceCatalogue | null, needs?: stri
         caps.supports_multi_speaker ? `${Number(caps.max_speakers) || 2} speakers` : "",
         retires ? `retires ${retires}` : "",
       ].filter(Boolean),
-      disabled: needs && !caps[needs] ? `This model does not report ${needs.replace(/^supports_/, "").replaceAll("_", " ")}` : null,
+      disabled:
+        needs && !caps[needs]
+          ? needs === "supports_multi_speaker"
+            ? "This model speaks with one voice at a time"
+            : `This model does not report ${needs.replace(/^supports_/, "").replaceAll("_", " ")}`
+          : null,
     };
   });
 }

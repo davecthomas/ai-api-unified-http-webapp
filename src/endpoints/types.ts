@@ -23,7 +23,9 @@ export type FieldType =
   /** Named options with a description each, as rows to edit; held as JSON until the body is built. */
   | "pairs"
   /** A script for several voices: who says what, and which voice each speaker has; held as JSON until the body is built. */
-  | "dialogue";
+  | "dialogue"
+  /** One voice or several: whether a speech form takes a text or a script. */
+  | "speakers";
 
 export type Option = string | readonly [value: string, label: string];
 
@@ -149,6 +151,8 @@ export interface FieldSpec {
   pair?: { keys: readonly [string, string]; labels: readonly [string, string]; min: number; ordered?: boolean };
   /** Capability a speech model must report to be picked here. */
   needs?: string;
+  /** Another capability it must report instead, while a sibling field matches. */
+  needsWhile?: When & { needs: string };
   /** Fills the field's suggestions: voices, formats, model ids. */
   suggest?: () => Promise<Suggestion[]>;
   /** A fixed list of described values; the field becomes a picker. */
@@ -240,6 +244,8 @@ export interface EndpointSpec {
   generate?: GenerateSpec;
   /** Reads an SSE body in a format other than the gateway's own. */
   streamRender?: (response: Response, started: number, ctx: { request: Body | null; stop: () => void }) => Promise<Body | null>;
+  /** The form's values can move the request to another route, so the header shows the one it goes to now. */
+  movesRoute?: boolean;
   /** Shapes the request body from the form's values. */
   build?: (values: Values, body: Body) => Body;
   presets?: Preset[];

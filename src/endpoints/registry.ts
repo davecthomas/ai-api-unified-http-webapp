@@ -57,7 +57,7 @@ import { classifyResult } from "@/screens/classify-result";
 import * as openai from "@/screens/openai";
 import { cacheTables } from "@/screens/cache";
 import { offerRoundTrip, speechCapabilities, voiceCatalogue } from "@/screens/speech";
-import { dialogueProblem, toDialogueRequest } from "@/lib/dialogue";
+import { SEVERAL, dialogueProblem, toDialogueRequest } from "@/lib/dialogue";
 import { parseJson } from "@/lib/format";
 import { renderSpeechStream } from "@/lib/speech-stream";
 import { builtinAfter, checkBuiltinTools, withBuiltinTools } from "@/components/builtin/form";
@@ -120,11 +120,29 @@ const SPEECH_TEXTS = [
 ];
 const TONES = ["cheerful and upbeat", "calm and reassuring", "excited sports commentator", "serious news anchor", "whispering a secret"];
 
+const scriptField = (extra: Partial<FieldSpec> = {}): FieldSpec => ({
+  name: "script",
+  label: "Script",
+  type: "dialogue",
+  value: DIALOGUES[0].value,
+  templates: DIALOGUES,
+  ...extra,
+});
+
+// The speech screens take a text in one voice, or a script in several. A
+// script goes to the dialogue route, which takes neither a rate nor an emotion.
+const ONE_VOICE = [{ field: "speakers", test: /^one$/ }] as const;
+const SEVERAL_VOICES = [{ field: "speakers", test: /^several$/ }] as const;
+const speakersField = (): FieldSpec => ({ name: "speakers", type: "speakers", value: "one", pathOnly: true });
+const forSeveral = { field: "speakers", test: /^several$/, needs: "supports_multi_speaker" } as const;
+const speechProblem = (values: Values) => (values.speakers === SEVERAL ? dialogueProblem(values.script) : null);
+const buildSpeech = (values: Values, body: Body) => (values.speakers === SEVERAL ? buildDialogue(values, body) : body);
+
 // The two dialogue routes take the same script; only the stored one has a format.
 const dialogueFields = (): FieldSpec[] => [
   shared.speechEngine({ value: "google", options: SPEECH_STREAM_ENGINES, optional: false, followsProvider: false }),
   shared.speechModel({ needs: "supports_multi_speaker", hint: "Only models that speak for several people can be picked" }),
-  { name: "script", label: "Script", type: "dialogue", value: DIALOGUES[0].value, templates: DIALOGUES },
+  scriptField(),
   shared.voiceLocale(),
 ];
 
@@ -504,7 +522,7 @@ export const ENDPOINTS: EndpointSpec[] = [
         templates: CLASSIFY_CHOICES,
         pair: { keys: ["value", "description"], labels: ["Option", "When it fits"], min: 2 },
       },
-      { name: "instructions", type: "text", value: "", optional: true, placeholder: "Anything else the classifier should weigh" },
+      { name: "instructions", type: "text", value: "", optional: true, placeholder: "Extra guidance, if any" },
       shared.timeout(),
       shared.responseCache(),
     ],
@@ -560,7 +578,7 @@ export const ENDPOINTS: EndpointSpec[] = [
         templates: CLASSIFY_LEVELS,
         pair: { keys: ["label", "description"], labels: ["Level", "What it means"], min: 2, ordered: true },
       },
-      { name: "instructions", type: "text", value: "", optional: true, placeholder: "Anything else the classifier should weigh" },
+      { name: "instructions", type: "text", value: "", optional: true, placeholder: "Extra guidance, if any" },
       shared.timeout(),
       shared.responseCache(),
     ],
@@ -971,19 +989,26 @@ export const ENDPOINTS: EndpointSpec[] = [
     group: "voice",
     label: "POST /v1/speech",
     method: "POST",
-    path: () => "/v1/speech",
+    path: (v) => (v.speakers === SEVERAL ? "/v1/speech/dialogue" : "/v1/speech"),
+    movesRoute: true,
     tags: true,
     profile: true,
     media: "speech",
     fields: [
-      { name: "text", type: "textarea", value: FIRST_LINE, templates: SPEECH_TEXTS },
       shared.speechEngine(),
-      shared.speechModel({ hint: "Which of the engine's models speaks. The voices, formats, and options below follow it." }),
-      shared.voice(),
+      shared.speechModel({
+        hint: "Which of the engine's models speaks. The voices, formats, and options below follow it.",
+        needsWhile: forSeveral,
+      }),
+      speakersField(),
+      { name: "text", type: "textarea", value: FIRST_LINE, templates: SPEECH_TEXTS, when: ONE_VOICE },
+      shared.voice({ when: ONE_VOICE }),
+      scriptField({ when: SEVERAL_VOICES }),
       shared.voiceLocale(),
       shared.audioFormat(),
       {
         name: "speaking_rate",
+        when: ONE_VOICE,
         type: "number",
         value: "1.0",
         optional: true,
@@ -994,6 +1019,7 @@ export const ENDPOINTS: EndpointSpec[] = [
       },
       {
         name: "emotion_prompt",
+        when: ONE_VOICE,
         label: "Emotion",
         type: "text",
         value: "",
@@ -1010,6 +1036,7 @@ export const ENDPOINTS: EndpointSpec[] = [
       },
       {
         name: "use_ssml",
+        when: ONE_VOICE,
         label: "Text is SSML",
         type: "checkbox",
         value: false,
@@ -1022,11 +1049,14 @@ export const ENDPOINTS: EndpointSpec[] = [
         },
       },
     ],
+    validate: speechProblem,
+    build: buildSpeech,
     afterMedia: offerRoundTrip,
     note:
       "The gateway stores the clip like a generated image; the page fetches it with the same " +
       "progress bar, then plays inline. Transcribe it back to see how much " +
-      "of the text survives a trip through two engines.",
+      "of the text survives a trip through two engines. " +
+      "With several voices the script goes to POST /v1/speech/dialogue.",
   },
   {
     id: "speech-stream",
@@ -1034,18 +1064,28 @@ export const ENDPOINTS: EndpointSpec[] = [
     group: "voice",
     label: "POST /v1/speech/stream",
     method: "POST",
-    path: () => "/v1/speech/stream",
+    path: (v) => (v.speakers === SEVERAL ? "/v1/speech/dialogue/stream" : "/v1/speech/stream"),
+    movesRoute: true,
     tags: true,
     profile: true,
     streamRender: renderSpeechStream,
+    validate: speechProblem,
+    build: buildSpeech,
     fields: [
-      { name: "text", type: "textarea", value: SPEECH_TEXTS[2].value, templates: SPEECH_TEXTS },
       shared.speechEngine({ value: "google", options: SPEECH_STREAM_ENGINES, optional: false, followsProvider: false }),
-      shared.speechModel({ needs: "supports_audio_chunks", hint: "Only models that send audio as they make it can be picked" }),
-      shared.voice(),
+      shared.speechModel({
+        needs: "supports_audio_chunks",
+        needsWhile: forSeveral,
+        hint: "Only models that send audio as they make it can be picked",
+      }),
+      speakersField(),
+      { name: "text", type: "textarea", value: SPEECH_TEXTS[2].value, templates: SPEECH_TEXTS, when: ONE_VOICE },
+      shared.voice({ when: ONE_VOICE }),
+      scriptField({ when: SEVERAL_VOICES }),
       shared.voiceLocale(),
       {
         name: "emotion_prompt",
+        when: ONE_VOICE,
         label: "Emotion",
         type: "text",
         value: "",
@@ -1056,7 +1096,8 @@ export const ENDPOINTS: EndpointSpec[] = [
     ],
     note:
       "Speech plays while the provider is still making it, so the first word comes sooner than a whole clip would. Nothing is stored: the " +
-      "page keeps what it heard as a WAV file. Stop closes the connection, which ends the speech; audio already made is billed.",
+      "page keeps what it heard as a WAV file. Stop closes the connection, which ends the speech; audio already made is billed. " +
+      "With several voices the script goes to POST /v1/speech/dialogue/stream.",
   },
   {
     id: "speech-dialogue",
@@ -1070,6 +1111,7 @@ export const ENDPOINTS: EndpointSpec[] = [
     fields: [...dialogueFields(), { ...shared.audioFormat(), value: "" }],
     validate: (values) => dialogueProblem(values.script),
     build: buildDialogue,
+    afterMedia: offerRoundTrip,
     note:
       "Several voices in one clip, spoken together rather than cut from separate ones, so each line follows from the last. The gateway " +
       "stores it like any other clip.",
