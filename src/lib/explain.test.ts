@@ -55,3 +55,16 @@ describe("explaining a failure", () => {
     expect(explain(400, body({ error: "something_new", detail: "x" }))).toBe("");
   });
 });
+
+it("says speech ended early, only where the call was speech", () => {
+  const early = body({
+    error: "provider_error",
+    detail: "Gemini API TTS model x ended the speech early (MAX_TOKENS); its audio is incomplete.",
+  });
+  expect(explain(502, early, { speech: true })).toMatch(/stopped before the end of the text/);
+  expect(explain(502, early)).toBe("");
+  expect(explain(502, body({ error: "provider_error", detail: "HTTP 500" }), { speech: true })).toBe("");
+  expect(explain(422, body({ error: "provider_refused" }), { speech: true })).toMatch(/refused to speak/);
+  expect(explain(422, body({ error: "provider_refused" }))).toMatch(/declined to answer/);
+  expect(explain(200, body({ error: "stream_failed" }), { speech: true })).toMatch(/not the whole text/);
+});

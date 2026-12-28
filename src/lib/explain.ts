@@ -52,8 +52,22 @@ const BY_CODE: Record<string, string> = {
   method_not_allowed: "This gateway does not have the route in this form. It may be older than the console expects.",
 };
 
-export function explain(status: number, text: string): string {
+// Speech that stops before its text does is an error from gateway 3.10.0. The
+// audio already made is billed, so the failure has a cost.
+function speechEnded(code: string, text: string): string {
+  if (code === "provider_refused")
+    return "The provider refused to speak this text, or to finish it. Any audio it had made is billed. Change the wording and send it again.";
+  if (code === "stream_failed")
+    return "The speech was cut off, so what you heard is not the whole text. The audio already made is kept here, and it is billed.";
+  if (code === "provider_error" && /ended the speech early|incomplete/i.test(text))
+    return "The provider stopped before the end of the text, so the gateway sent no clip. The audio it had made is billed. Send it again, or send less text at once.";
+  return "";
+}
+
+export function explain(status: number, text: string, { speech = false } = {}): string {
   const code = errorCode(text);
+  const ended = speech && speechEnded(code, text);
+  if (ended) return ended;
   if (BY_CODE[code]) return BY_CODE[code];
   if (code === "forbidden" || (status === 403 && !code)) return forbidden(text);
   if (code === "service_unavailable" || (status === 503 && !code)) return unavailable(text);

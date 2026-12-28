@@ -14,7 +14,18 @@ const PHASE: Record<PlayerState["phase"], string> = {
   stopped: "Stopped",
 };
 
-export function StreamPlayer({ player, voices, onStop }: { player: PcmPlayer; voices: string; onStop: () => void }) {
+export function StreamPlayer({
+  player,
+  voices,
+  cutOff = false,
+  onStop,
+}: {
+  player: PcmPlayer;
+  voices: string;
+  /** The speech ended before its text did. */
+  cutOff?: boolean;
+  onStop: () => void;
+}) {
   const { phase, received, firstAudioMs } = useSyncExternalStore(player.subscribe, player.snapshot);
   const live = phase === "waiting" || phase === "playing";
   return (
@@ -33,6 +44,7 @@ export function StreamPlayer({ player, voices, onStop }: { player: PcmPlayer; vo
       </span>
       <div className="min-w-0 flex-1" aria-live="polite">
         <p className="text-sm font-medium">{PHASE[phase]}</p>
+        {cutOff && <p className="text-xs font-medium text-amber-600 dark:text-amber-400">Cut off: this is not the whole text</p>}
         <p className="text-xs break-words text-muted-foreground">
           {[
             voices,

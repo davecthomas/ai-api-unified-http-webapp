@@ -50,7 +50,11 @@ export function TranscriptResult({ body }: { body: Body }) {
           />
         </div>
       )}
-      {!priced && <Note>A transcript is not priced in dollars here; the gateway reports seconds or tokens where the provider does.</Note>}
+      {!priced && (
+        <Note>
+          The gateway sent no cost for this transcript, so it is unknown, not free. From gateway 3.10.0 most transcripts have one.
+        </Note>
+      )}
     </div>
   );
 }

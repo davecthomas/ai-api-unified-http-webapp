@@ -56,6 +56,7 @@ import {
 import { TOOLS, run } from "@/lib/tools";
 import { blobToBase64 } from "@/lib/voice";
 import { clock, pretty } from "@/lib/format";
+import { freshToday } from "@/lib/pricing";
 import { localeName } from "@/lib/choices";
 import { cn } from "@/lib/utils";
 import { connection, useConnection } from "@/stores/connection";
@@ -618,7 +619,7 @@ export function SpeechToSpeech(_props: ScreenProps) {
   const capsQuery = useQuery({
     queryKey: ["s2s-capabilities", base, settings.engine, model],
     queryFn: () => fetchCapabilities(settings.engine, model),
-    staleTime: 5 * 60_000,
+    staleTime: freshToday(5 * 60_000),
   });
   const caps = capsQuery.data ?? null;
 

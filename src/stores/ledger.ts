@@ -29,6 +29,8 @@ export interface LedgerEntry {
   model?: string | null;
   usd_cost?: string | number | null;
   usd_total?: string | number | null;
+  /** Some of the cost was priced from estimated tokens. */
+  estimated?: boolean;
   usd_saved?: string | number | null;
   tokens?: number | null;
   cache_hit?: boolean;
@@ -97,6 +99,7 @@ export function summarize(raw: unknown): Partial<LedgerEntry> {
     usd_saved: (body.usd_saved ?? null) as string | null,
     request_id: ((body.request_id ?? outcome.request_id ?? null) as string | null) || null,
     unpriced: isUnpriced(body, outcome),
+    estimated: Number(body.estimated_calls ?? outcome.estimated_calls ?? 0) > 0,
     tokens: tokensOf(body),
     cache_hit: body.cache_hit === true,
     fallback: body.served_by_fallback === true || outcome.served_by_fallback === true,

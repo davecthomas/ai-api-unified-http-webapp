@@ -5,12 +5,13 @@ import { useMemo, useState } from "react";
 import { ArrowUpRight, Check, Search, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { PriceFacts } from "@/components/app/PriceFacts";
 import { DataTable, type Column } from "@/components/app/DataTable";
 import { Note, Section } from "@/components/app/Section";
 import { Stat, StatGrid } from "@/components/app/Stat";
 import { Combobox } from "@/components/pickers/Combobox";
 import { Segmented } from "@/components/pickers/ChoiceButtons";
-import { priceLine, type Catalog, type CatalogEntry, type CatalogModel } from "@/lib/choices";
+import { costOfUse, type Catalog, type CatalogEntry, type CatalogModel } from "@/lib/choices";
 import { humanize } from "@/lib/format";
 import type { AfterContext, Body, Choice } from "@/endpoints/types";
 
@@ -77,9 +78,13 @@ const MODEL_COLUMNS: Column<CatalogModel>[] = [
             </Badge>
             <span className="font-mono break-all">{u.engines.join(", ")}</span>
             <span className="text-muted-foreground">
-              {priceLine(u.input_usd_per_1m_tokens, u.output_usd_per_1m_tokens)}
-              {u.speech?.supports_audio_chunks ? " streams speech" : ""}
-              {u.speech?.supports_multi_speaker ? `, ${u.speech.max_speakers} speakers` : ""}
+              {[
+                costOfUse(u),
+                u.speech?.supports_audio_chunks && "streams speech",
+                u.speech?.supports_multi_speaker && `${u.speech.max_speakers} speakers`,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             </span>
           </span>
         ))}
@@ -179,12 +184,9 @@ export function modelFacts(body: Body, { values }: AfterContext) {
   if (!caps) return null;
   const name = String(body.model ?? values.model ?? "");
   const entry = ((body.catalog as CatalogEntry[]) || []).find((m) => m.model === name);
-  const rates = entry?.pricing?.token_rates;
   return (
-    <Section
-      title={[body.engine, name || "default model"].filter(Boolean).join(" · ")}
-      description={[entry?.description, rates && priceLine(rates.input_per_1m, rates.output_per_1m)].filter(Boolean).join(" · ")}
-    >
+    <Section title={[body.engine, name || "default model"].filter(Boolean).join(" · ")} description={entry?.description}>
+      <PriceFacts pricing={entry?.pricing} />
       <StatGrid>
         <Stat label="Context" value={count(caps.context_window_length)} detail="tokens, in and out" />
         <Stat
@@ -217,6 +219,7 @@ export function embeddingFacts(body: Body) {
       </StatGrid>
       <List label="Reads" items={body.supported_data_types} />
       <List label="Recommended sizes" items={body.recommended_dimensions} />
+      <PriceFacts pricing={body.pricing} />
     </Section>
   );
 }
@@ -235,6 +238,7 @@ export function classifierFacts(body: Body) {
           detail="characters; the middle of a longer text is cut"
         />
       </StatGrid>
+      <PriceFacts pricing={body.pricing} />
     </Section>
   );
 }

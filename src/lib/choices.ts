@@ -3,6 +3,7 @@
 // short marks. So a picker never shows a bare identifier on its own.
 
 import type { Choice } from "@/endpoints/types";
+import { priceLine, priceSentence, type ModelPricing } from "@/lib/pricing";
 import type { Recent, RecentKind } from "@/stores/recents";
 
 // --- engines ----------------------------------------------------------------
@@ -57,6 +58,8 @@ export interface VoiceModel {
   description?: string;
   is_default?: boolean;
   capabilities?: Record<string, boolean | number>;
+  /** What it costs (gateway 3.10.0); null when no price is on record. */
+  pricing?: ModelPricing | null;
 }
 
 export interface VoiceCatalogue {
@@ -135,12 +138,13 @@ export function voiceModelChoices(catalogue: VoiceCatalogue | null, needs?: stri
     const retires = description.match(/shuts? (?:it )?down on (\d{4}-\d{2}-\d{2})/)?.[1];
     if (retires) description = description.replace(/^Deprecated:[^.]*\.\s*/, "");
     const caps = m.capabilities ?? {};
+    const price = m.pricing === null ? "No price on record" : priceSentence(m.pricing);
     const name = (m.display_name || m.name).replace(/^(OpenAI|Azure|Google|AWS|Amazon)\s+/, "").replace(/\s+model$/i, "");
     return {
       value: m.name,
       label: name,
       code: name.toLowerCase() === m.name.toLowerCase() ? undefined : m.name,
-      description: description || undefined,
+      description: [description && sentence(description), price && sentence(price)].filter(Boolean).join(" ") || undefined,
       badges: [
         m.is_default || m.name === catalogue.default_model ? "default" : "",
         caps.supports_emotion_control ? "emotion" : "",
@@ -210,7 +214,7 @@ export interface CatalogEntry {
   sunset_date?: string | null;
   recommended_replacement?: string | null;
   description?: string | null;
-  pricing?: { token_rates?: { input_per_1m: string; output_per_1m?: string | null } | null } | null;
+  pricing?: ModelPricing | null;
 }
 
 /** What GET /v1/catalog says a model can be used for, and on which engines. */
@@ -219,6 +223,8 @@ export interface CatalogUse {
   /** What the capability is for: the same sentence for every model. */
   purpose?: string;
   engines: string[];
+  /** The price in full; a gateway before 3.10.0 may send only the two token rates. */
+  pricing?: ModelPricing | null;
   input_usd_per_1m_tokens?: string | null;
   output_usd_per_1m_tokens?: string | null;
   speech?: { supports_audio_chunks?: boolean; supports_multi_speaker?: boolean; max_speakers?: number } | null;
@@ -252,12 +258,9 @@ export interface Catalog {
   descriptions_checked_on?: string | null;
 }
 
-const dollars = (s: string) => `$${Number(s).toLocaleString("en", { maximumFractionDigits: 3 })}`;
-
-export function priceLine(input?: string | null, output?: string | null): string {
-  if (!input) return "";
-  return `${dollars(input)} in${output ? ` · ${dollars(output)} out` : ""} per 1M tokens`;
-}
+/** What one use of a catalogued model costs, with any price announced for it. */
+export const costOfUse = (use: CatalogUse): string =>
+  priceSentence(use.pricing) || priceLine(use.input_usd_per_1m_tokens, use.output_usd_per_1m_tokens);
 
 const sentence = (s: string) => (/[.!?]$/.test(s) ? s : `${s}.`);
 
@@ -280,9 +283,7 @@ export function catalogModelChoices(catalog: Catalog | null, capability: string,
         {
           value: m.model,
           label: m.model,
-          description: [m.description && sentence(m.description), priceLine(use.input_usd_per_1m_tokens, use.output_usd_per_1m_tokens)]
-            .filter(Boolean)
-            .join(" "),
+          description: [m.description && sentence(m.description), costOfUse(use)].filter(Boolean).join(" "),
           badges: [
             defaults.get(on) === m.model ? "default" : "",
             deprecated ? (m.sunset_date ? `shuts down ${m.sunset_date}` : "deprecated") : "",
@@ -305,9 +306,8 @@ export function modelChoices(body: { catalog?: CatalogEntry[]; models?: string[]
   const seen = new Map<string, Choice>();
   for (const entry of body.catalog || []) {
     if (entry.status === "retired") continue;
-    const rates = entry.pricing?.token_rates;
     const about = entry.description ? `${sentence(entry.description)} ` : "";
-    const price = about + (rates ? priceLine(rates.input_per_1m, rates.output_per_1m) : "No price listed");
+    const price = about + (priceSentence(entry.pricing) || "No price listed");
     const deprecated = entry.status === "deprecated";
     seen.set(entry.model, {
       value: entry.model,

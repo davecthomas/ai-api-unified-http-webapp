@@ -107,7 +107,7 @@ export async function run(endpoint: EndpointSpec, controller = new AbortControll
     if (!endpoint.anonymous) record(endpoint, { path, status: response.status, body: parsed, ms: elapsed(), tags: sentTags });
     pane.result(response.status, elapsed());
     pane.write(toneFor(response.status), `${method} ${path} → HTTP ${response.status} (${elapsed()} ms)`, pretty(text));
-    pane.hint(explain(response.status, text));
+    pane.hint(explain(response.status, text, { speech: endpoint.id.startsWith("speech") }));
     pane.chips(parsed, headers);
     if (response.ok) noteRecents(endpoint.id, parsed, values);
     if (endpoint.after && (response.ok || endpoint.afterErrors) && parsed) {

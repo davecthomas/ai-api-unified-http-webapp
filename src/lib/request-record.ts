@@ -17,6 +17,8 @@ export interface RequestCall {
   output_tokens?: number | null;
   usd_cost?: string | null;
   billed?: boolean;
+  /** The library estimated the tokens, and so the cost (gateway 3.10.0). */
+  estimated?: boolean | null;
   served?: boolean;
   elapsed_ms?: number | null;
   route_tier?: string | null;

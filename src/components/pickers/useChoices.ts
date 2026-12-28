@@ -9,6 +9,7 @@ import { useRecents, type RecentKind } from "@/stores/recents";
 import { useActingAs, list } from "@/stores/context";
 import { applies, initial, useForms } from "@/stores/forms";
 import { fetchCatalog, fetchModels } from "@/lib/catalog";
+import { freshToday } from "@/lib/pricing";
 import { useTranscriptionEngines, voices, type TranscriptionEngines, type VoiceQuery } from "@/lib/voice";
 import {
   catalogModelChoices,
@@ -32,14 +33,14 @@ export function useModels(engine: string) {
     queryKey: ["models", base, engine],
     queryFn: () => fetchModels(base, engine),
     enabled: Boolean(engine) && engine !== "auto",
-    staleTime: 5 * 60_000,
+    staleTime: freshToday(5 * 60_000),
   });
 }
 
 /** Every engine and model the gateway knows, for every capability; "Not found" on a gateway before 3.1.0. */
 export function useCatalog(enabled = true) {
   const base = useBase();
-  return useQuery({ queryKey: ["catalog", base], queryFn: () => fetchCatalog(base), enabled, staleTime: 30 * 60_000 });
+  return useQuery({ queryKey: ["catalog", base], queryFn: () => fetchCatalog(base), enabled, staleTime: freshToday(30 * 60_000) });
 }
 
 /** One engine's voice catalogue for one speech model; "" asks for the deployment's defaults. */
@@ -49,7 +50,7 @@ export function useVoiceCatalogue(enabled = true, { engine = "", model = "", loc
     queryKey: ["voices", base, engine, model, locale, all],
     queryFn: () => voices({ engine, model, locale, all }),
     enabled,
-    staleTime: 5 * 60_000,
+    staleTime: freshToday(5 * 60_000),
   });
 }
 
