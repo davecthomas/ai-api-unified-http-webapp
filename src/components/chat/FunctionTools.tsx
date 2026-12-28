@@ -38,7 +38,7 @@ export function FunctionTools({ spec }: { spec: EndpointSpec }) {
         and the next turn sends the result back. The gateway carries the definitions and the calls, and runs nothing itself. These two run
         in this page.
       </p>
-      <div className="grid gap-2 @xl:grid-cols-2" role="group" aria-label="Your functions">
+      <div className="grid grid-cols-1 gap-2 @xl:grid-cols-2" role="group" aria-label="Your functions">
         {TOOLS.map((tool) => {
           const sample = SAMPLES[tool.name];
           return (

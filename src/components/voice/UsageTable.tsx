@@ -51,9 +51,9 @@ export function UsageTable({ usage }: { usage: Usage }) {
           <div className="text-[11px] text-muted-foreground">Cost so far</div>
           <div className="font-mono text-lg font-semibold tabular">
             {usage.usd_cost === null || usage.usd_cost === undefined ? (
-              <span className="text-sm text-amber-600 dark:text-amber-400">unpriced</span>
+              <span className="text-sm text-amber-600 dark:text-amber-400">unknown</span>
             ) : (
-              usd(usage.usd_cost) || "$0"
+              usd(usage.usd_cost)
             )}
           </div>
         </div>

@@ -19,7 +19,11 @@ export type FieldType =
   | "model"
   | "file"
   /** The model's built-in tools, as cards with their options; held as JSON until the body is built. */
-  | "builtin_tools";
+  | "builtin_tools"
+  /** Named options with a description each, as rows to edit; held as JSON until the body is built. */
+  | "pairs"
+  /** A script for several voices: who says what, and which voice each speaker has; held as JSON until the body is built. */
+  | "dialogue";
 
 export type Option = string | readonly [value: string, label: string];
 
@@ -85,6 +89,12 @@ export interface Gate {
   warn?: boolean;
 }
 
+/** A field that belongs to a request only while another field of the form holds a matching value. */
+export interface When {
+  field: string;
+  test: RegExp;
+}
+
 export interface Template {
   label: string;
   value: string;
@@ -126,6 +136,19 @@ export interface FieldSpec {
   defaultFor?: string;
   /** A fixed engine for a model field with no engine field. */
   engine?: string;
+  /**
+   * model fields: offer the catalogue's models for this capability, such as
+   * "embeddings". Without it the choices are the engine's completions models.
+   */
+  capability?: string;
+  /** Emptied when this field changes: a voice belongs to its engine. */
+  follows?: string;
+  /** Drawn and sent only while each of these holds. */
+  when?: readonly When[];
+  /** pairs fields: the two keys of each row, and the fewest rows. */
+  pair?: { keys: readonly [string, string]; labels: readonly [string, string]; min: number; ordered?: boolean };
+  /** Capability a speech model must report to be picked here. */
+  needs?: string;
   /** Fills the field's suggestions: voices, formats, model ids. */
   suggest?: () => Promise<Suggestion[]>;
   /** A fixed list of described values; the field becomes a picker. */
@@ -211,10 +234,12 @@ export interface EndpointSpec {
   validate?: (values: Values) => string | null;
   /** Something drawn after generated media has downloaded. */
   afterMedia?: (payload: Body, clip: { blob?: Blob; mime?: string; values: Values }) => ReactNode | void;
+  /** Takes the Acting-as tags but no `purpose`. */
+  noPurpose?: boolean;
   /** A button that has a model write a sample input. */
   generate?: GenerateSpec;
   /** Reads an SSE body in a format other than the gateway's own. */
-  streamRender?: (response: Response, started: number, ctx: { request: Body | null }) => Promise<Body | null>;
+  streamRender?: (response: Response, started: number, ctx: { request: Body | null; stop: () => void }) => Promise<Body | null>;
   /** Shapes the request body from the form's values. */
   build?: (values: Values, body: Body) => Body;
   presets?: Preset[];

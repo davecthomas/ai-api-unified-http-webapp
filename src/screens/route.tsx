@@ -2,8 +2,9 @@
 
 import { ArrowRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Note } from "@/components/app/Section";
-import { usd } from "@/lib/format";
+import { Note, Section } from "@/components/app/Section";
+import { Stat, StatGrid } from "@/components/app/Stat";
+import { money } from "@/lib/format";
 import type { Body } from "@/endpoints/types";
 
 export function routeResult(body: Body) {
@@ -39,8 +40,41 @@ export function routeResult(body: Body) {
         )}
       </div>
       <Note>
-        Classifying cost {usd(body.usd_cost) || "$0"}.{body.thinking ? ` The tier asks for thinking level ${body.thinking}.` : ""}
+        Classifying cost {money(body.usd_cost)}.{body.thinking ? ` The tier asks for thinking level ${body.thinking}.` : ""}
       </Note>
     </div>
+  );
+}
+
+/** POST /v1/route/preview: which model a request would run on, and the most it could cost. */
+export function previewResult(body: Body) {
+  if (!body.method || !body.engine) return null;
+  const confidence = typeof body.confidence === "number" ? body.confidence : null;
+  const measured = body.input_token_source === "provider";
+  return (
+    <Section
+      title={[body.engine, body.model ?? "the engine's default model"].join(" · ")}
+      description={
+        body.tier
+          ? `tier ${String(body.tier)}, chosen by ${String(body.method)}${confidence === null ? "" : ` at ${(confidence * 100).toFixed(0)}% confidence`}`
+          : "no router took part: the request names its engine, or none is configured"
+      }
+    >
+      <StatGrid>
+        <Stat label="At most" value={money(body.usd_max)} detail="input and the longest answer" tone="cost" />
+        <Stat label="Input alone" value={money(body.usd_input)} />
+        <Stat
+          label="Input tokens"
+          value={Number(body.input_tokens).toLocaleString()}
+          detail={measured ? "counted by the provider" : "estimated from length"}
+        />
+        <Stat label="Answer limit" value={Number(body.max_output_tokens).toLocaleString()} detail="tokens" />
+      </StatGrid>
+      <Note>
+        Nothing was answered. Previewing cost {money(body.usd_cost)}
+        {body.tier && body.method === "classifier" ? ", the router's classifier" : ""}.
+        {body.thinking ? ` It would run at thinking level ${String(body.thinking)}.` : ""}
+      </Note>
+    </Section>
   );
 }

@@ -4,7 +4,7 @@
 
 <h1 align="center">Sample Web App for ai-api-unified-http</h1>
 
-<p align="center"><code>ai-api-unified-http-webapp</code> 2.10.0</p>
+<p align="center"><code>ai-api-unified-http-webapp</code> 2.11.0</p>
 
 <p align="center">
   <strong>Web app sample showing use of the AI API Unified HTTP gateway.</strong><br>
@@ -14,9 +14,9 @@
 
 <p align="center">
   <a href="https://github.com/davecthomas/ai-api-unified-http-webapp/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/davecthomas/ai-api-unified-http-webapp/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <img alt="Version 2.10.0" src="https://img.shields.io/badge/version-2.10.0-6366f1">
-  <a href="https://github.com/davecthomas/ai-api-unified-http"><img alt="Checked against gateway 2.3.0" src="https://img.shields.io/badge/gateway-2.3.0-0ea5e9"></a>
-  <a href="https://pypi.org/project/ai-api-unified/"><img alt="ai-api-unified 4.17.0" src="https://img.shields.io/badge/ai--api--unified-4.17.0-3776ab?logo=python&logoColor=white"></a>
+  <img alt="Version 2.11.0" src="https://img.shields.io/badge/version-2.11.0-6366f1">
+  <a href="https://github.com/davecthomas/ai-api-unified-http"><img alt="Checked against gateway 3.9.0" src="https://img.shields.io/badge/gateway-3.9.0-0ea5e9"></a>
+  <a href="https://pypi.org/project/ai-api-unified/"><img alt="ai-api-unified 4.32.1" src="https://img.shields.io/badge/ai--api--unified-4.32.1-3776ab?logo=python&logoColor=white"></a>
   <a href="https://github.com/davecthomas/ai-api-unified-http-webapp/commits/main"><img alt="Last commit" src="https://img.shields.io/github/last-commit/davecthomas/ai-api-unified-http-webapp"></a>
   <br>
   <img alt="React 19" src="https://img.shields.io/badge/React-19-149eca?logo=react&logoColor=white">
@@ -45,9 +45,9 @@ you can hear, models with their prices, sizes and lengths as buttons. Every
 response names the engine that answered and what the call cost. It is the
 browser counterpart of the terminal
 [sample app](https://github.com/davecthomas/sample-ai-api-unified): the same
-cases and screens, reached through the gateway instead of the library.
+cases and screens, reached through the gateway.
 
-Checked against gateway **2.3.0** (library 4.17.0). The console reads the
+Checked against gateway **3.9.0** (library 4.32.1). The console reads the
 version of whatever you point it at and flags an older one.
 
 Built with [React 19](https://react.dev), [TypeScript](https://www.typescriptlang.org)
@@ -95,14 +95,14 @@ become views behind a switch.
 
 | Layer | Repository | Version checked against | Role |
 |---|---|---|---|
-| Console | [ai-api-unified-http-webapp](https://github.com/davecthomas/ai-api-unified-http-webapp) | **2.10.0** (this repo) | Exercises every gateway endpoint by hand, in a browser. |
-| Service | [ai-api-unified-http](https://github.com/davecthomas/ai-api-unified-http) | **[2.3.0](https://github.com/davecthomas/ai-api-unified-http/tree/v2.3.0)** | Exposes the library over HTTP, with an OpenAPI spec and generated TypeScript clients. |
-| **Library** | **[ai-api-unified](https://github.com/davecthomas/ai-api-unified)** ([PyPI](https://pypi.org/project/ai-api-unified/)) | **4.17.0**, the version the gateway pins | **The product.** Everything above exists to show it working. |
+| Console | [ai-api-unified-http-webapp](https://github.com/davecthomas/ai-api-unified-http-webapp) | **2.11.0** (this repo) | Exercises every gateway endpoint by hand, in a browser. |
+| Service | [ai-api-unified-http](https://github.com/davecthomas/ai-api-unified-http) | **[3.9.0](https://github.com/davecthomas/ai-api-unified-http/tree/v3.9.0)** | Exposes the library over HTTP, with an OpenAPI spec and generated TypeScript clients. |
+| **Library** | **[ai-api-unified](https://github.com/davecthomas/ai-api-unified)** ([PyPI](https://pypi.org/project/ai-api-unified/)) | **4.32.1**, the version the gateway pins | **The product.** Everything above exists to show it working. |
 | Sample | [sample-ai-api-unified](https://github.com/davecthomas/sample-ai-api-unified) | **1.1.0** | A terminal app (Textual) that calls the library directly. This console follows its screens and cases. |
 
 The layers are separate repos so each versions on its own, and so the service
-stays a lean wrapper rather than absorbing a sample consumer. An older gateway
-still works: the gateway status in the header turns amber below 2.3.0, and where a
+stays a lean wrapper. An older gateway
+still works: the gateway status in the header turns amber below 3.9.0, and where a
 route or method is missing the console says so (before 1.45.2, for one, a
 browser cannot send `PUT` or `DELETE`, so those tabs print the `curl` command).
 
@@ -155,8 +155,7 @@ elsewhere starts with the dev keys. Only the dev server reads the file, so
 make remote PROJECT=your-gcp-project-id
 ```
 
-`make remote` reads the base URL from the deployment rather than asking you to
-paste it, because a Cloud Run URL has a generated hash that nobody remembers
+`make remote` reads the base URL from the deployment, because a Cloud Run URL has a generated hash that nobody remembers
 and that changes when you recreate the service.
 
 The `make remote` target does not fetch the key. A deployed key spends real provider credits, so
@@ -233,20 +232,21 @@ Structured output, Conversation, Count tokens, Batches, Run grants, and
 Embeddings. Speech to speech runs on OpenAI Realtime, and Speech to text tries
 OpenAI alone. Videos keeps its own engine, because OpenAI shut down Sora on
 2026-09-24. Each model goes back to its engine's
-default. The switch lists Anthropic, OpenAI, Google, Amazon Bedrock, Azure
-OpenAI, and Voyage AI, each with how many screens it can serve.
+default. The switch lists Anthropic, OpenAI, Google, Amazon Bedrock, Azure,
+ElevenLabs, and Voyage AI, each with how many screens it can serve.
 
 A screen the provider has no engine for keeps its own. With Anthropic chosen,
-the sidebar dims the five screens Anthropic cannot serve and marks each
-*own*: Embeddings, Videos, and the three voice screens that take an engine.
+the sidebar dims the screens Anthropic cannot serve and marks each
+*own*, such as Embeddings, Videos, and Text to speech.
 Each engine field says whether the switch set it. A change there applies to
 that screen only, and a *Use …* link puts it back. The switch leaves batch
 lookups alone, since they must name the engine the batch ran on. *Each screen
 chooses* gives every screen back its own engine. The page remembers the
 choice.
 
-Images, voices, and text to speech take no engine, so they use the
-deployment's own. The OpenAI-compatible routes name the engine
+Images take no engine, so they use the deployment's own. Streamed speech and
+dialogues stay on Google, the only engine with models for them, and *Preview a
+route* stays on `auto`. The OpenAI-compatible routes name the engine
 inside the model (`claude:claude-haiku-5-5`).
 
 ### Built-in tools: web search and more
@@ -294,7 +294,8 @@ know is a picker, labeled in words with its API name beside it in small type:
 - **Voices** are cards with each voice's name, gender, and accent, and a
   play button that has the voice introduce itself (one short speech call,
   recorded like any other). Audio formats are cards that say what each trades:
-  compressed, lossless, or uncompressed, and the sample rate.
+  compressed, lossless, or uncompressed, and the sample rate. An engine that
+  lists each voice once per language shows it here once.
 - **Speech models** are cards in words (High Definition TTS, Standard TTS,
   GPT-4o Mini TTS) with the API name beside each. Each card marks the
   default, emotion control, and the shutdown date the gateway announces. The
@@ -305,11 +306,15 @@ know is a picker, labeled in words with its API name beside it in small type:
   beside it, priced per million tokens, with deprecated models marked by
   their shutdown date and retired ones left out. A model the library adds
   appears the day the gateway pins that library, with no change to this page.
-  Image, video, embedding, and speech-to-speech models are named lists;
-  picking a video or embedding model also sets its engine.
+  Video, embedding, classifier, and transcription models come the same way from
+  `GET /v1/catalog`, each with its description. Image and speech-to-speech
+  models are named lists.
 - **Sizes, lengths, and levels** are buttons or described cards: image size
   as Square, Landscape, Portrait (setting width and height), video length
   and aspect ratio, image quality, thinking level, retry policy, prompt cache.
+- **Fields that depend on another** appear when they apply. The router's
+  settings show with engine `auto`, and Veo's settings show with a Veo model.
+  A hidden field is never sent.
 - **Bounded numbers** are sliders: temperature, top P, speaking rate,
   number of images. One-click values sit under token limits, timeouts,
   spend limits, and lifetimes.
@@ -329,11 +334,18 @@ know is a picker, labeled in words with its API name beside it in small type:
 | Text | `POST /v1/completions` | Buffered, or SSE streaming; files and artifacts attached |
 | | `POST /v1/structured` | Schema-validated output; the schema is editable JSON |
 | | `POST /v1/conversations/turn` | A chat with history kept in the page; a tool loop the page answers; fail-fast; files in a turn |
-| | `POST /v1/embeddings` | One input per line, optional `input_type` |
-| | `POST /v1/tokens/count` | Provider-side token count |
-| | `POST /v1/route` | Pick a difficulty tier for a prompt without answering it |
-| | Classification | The sample's eleven cases, asked through `/v1/structured`; compare engines |
+| | `POST /v1/tokens/count` | Provider-side token count, system prompt and files included |
+| Embeddings | `POST /v1/embeddings` | One input per line, optional `input_type` |
+| | `POST /v1/embeddings/multimodal` | One vector for text, pictures, clips, and PDFs together |
+| | `GET /v1/embeddings/capabilities` | What an embeddings model reads, its sizes, and its limits |
 | | Related & rank | Five related sentences ranked by cosine similarity; or compare two texts |
+| Classify & route | `POST /v1/route` | Pick a difficulty tier for a prompt without answering it |
+| | `POST /v1/route/preview` | Which model a request would run on, and the most it could cost |
+| | `POST /v1/classify/choice` | Which of your options fits a text, with a probability for each |
+| | `POST /v1/classify/predicate` | How likely a condition is to hold for a text |
+| | `POST /v1/classify/score` | Where a text sits on a scale you define |
+| | `GET /v1/classify/capabilities` | Which questions a classifier answers, and how much it takes |
+| | Classification cases | The sample's eleven cases, asked of classifiers and chat models; compare engines |
 | Batches | `POST /v1/batches` | Submit many prompts as one job, at batch pricing |
 | | `GET /v1/batches/{id}` | Batch status and counts |
 | | `GET /v1/batches/{id}/results` | Per-request results, once ended |
@@ -343,6 +355,9 @@ know is a picker, labeled in words with its API name beside it in small type:
 | | `GET /v1/artifacts/{id}` | Download an artifact, optionally interrupted and resumed |
 | Voice | `GET /v1/voices` | Voice catalogue: the engine's models and what each supports |
 | | `POST /v1/speech` | Synthesize speech; plays inline; transcribe it back and score the match |
+| | `POST /v1/speech/stream` | Hear speech while it is still being made, and stop it |
+| | `POST /v1/speech/dialogue` | A script for two voices, spoken as one clip |
+| | `POST /v1/speech/dialogue/stream` | The same dialogue, played while it is made |
 | | `GET /v1/transcriptions/engines` | Engines that transcribe, and which this caller has keys for |
 | | `POST /v1/transcriptions` | Speech to text from the microphone or a file, falling back across engines |
 | | `GET /v1/speech-to-speech/capabilities` | A speech-to-speech model's voices, rates, and features |
@@ -365,11 +380,13 @@ know is a picker, labeled in words with its API name beside it in small type:
 | | `DELETE /v1/admin/cache` | Clear the cache, or one operation's entries |
 | | `GET /health` | Liveness and versions, sent with **no** key |
 | | `GET /readyz` | Readiness: startup finished, Redis reachable |
-| | `GET /v1/models` | Model catalog with lifecycle and pricing |
+| | `GET /v1/models` | One engine's models, and one model's window, thinking levels, and features |
+| | `GET /v1/catalog` | Every model for every capability, with descriptions, prices, and shutdown dates |
+| | `GET /v1/admin/provider-organization` | Whose account the gateway's provider key belongs to (admin key) |
 
 **Every knob the gateway takes is on the form.** The ones most calls leave
 alone (`thinking`, `temperature`, `retry_policy`, `request_timeout_seconds`,
-`fallback`, `prompt_cache`, image quality, video resolution, speech emotion)
+`fallback`, `cache`, `prompt_cache`, `provider_options`, image quality, video resolution, speech emotion)
 sit under a collapsed *More options*, so a form still opens on the fields that
 matter.
 
@@ -378,6 +395,16 @@ the engine and model that served the call, whether a fallback or the response
 cache did, the difficulty tier when routed, `usd_cost` and `usd_total`, tokens,
 cache writes, the thinking level, whether the engine applied the requested
 temperature, and the remaining rate-limit budget.
+
+**An unknown cost says so.** From gateway 3.7.0 a null `usd_cost` means the
+price is not known, and `0` means nothing was charged. The page shows the first
+as *unknown* everywhere, in totals too: `$0.02 + 1 unknown`.
+
+**The request record.** Under the chips, *Request record* gives the request's
+id and every provider call it made: the router's classifier, attempts that
+failed, and the one that answered, each with its tokens, time, and cost. A
+failed request has one as well. The id finds the same request in the gateway's
+logs and cost file.
 
 ### Phones and tablets
 
@@ -421,7 +448,10 @@ and says what the gateway would refuse, but still sends it, so you can see the r
 The same panel holds the older attribution headers (`X-Caller-Id`,
 `X-Session-Id`, `X-Workflow-Id`, `X-Team-Id`, `X-Project-Id`), which feed the
 gateway's cost rollups, and `X-Model-Profile`, sent only on the routes that
-take it. Everything in it persists in the browser's local storage.
+take it. *Purpose* is a label for what the calls are for. It goes in the
+request's `purpose` field, and only with the API key, because the gateway
+refuses it from a user token or a run grant. Everything in the panel persists in
+the browser's local storage.
 
 ### Observability by customer and project
 
@@ -466,8 +496,7 @@ deleting a model profile, revoking a run grant, and clearing the response
 cache run from the page like any other call. Gateways before 1.45.2 admit
 only `GET` and `POST` across origins, and the browser refuses the rest at the
 preflight; against one of those the page prints the same request as a `curl`
-command (key left as `$KEY`, or `$ADMIN_KEY` for operator routes) instead of
-failing silently.
+command (key left as `$KEY`, or `$ADMIN_KEY` for operator routes).
 
 ### The gateway badge
 
@@ -524,41 +553,42 @@ survives switching to another endpoint and back.
   sends them again, and the provider bills them again.
 - A turn that fails leaves no trace in the history, so you can send it again.
 
-**Classification, the sample's cases.** The Classification tab asks one
-narrow question of a batch of inputs: which option fits, yes or no, or where
+**Classification, the sample's cases.** The *Classification cases* tab asks a
+batch of inputs one narrow question: which option fits, yes or no, or where
 it sits on a scale. The eleven cases come from the sample console's
 own definitions (slang by decade, bank statement rows, sarcasm, pager-worthy
 log lines, spice levels, pump health, and four picture cases with the
-sample's original pictures). Each input is one `POST /v1/structured` whose
-schema allows only the case's answers. *Compare engines* asks Claude, Gemini,
-and OpenAI the same question, side by side, and counts the inputs they agree
-on. Type your own text to ask the case's question about it. Every input has
+sample's original pictures). *Compare engines* asks Gemini Decisions, Claude,
+Gemini, and OpenAI the same question, side by side, and counts the inputs they
+agree on. Type your own text to ask the case's question about it. Every input has
 its own run button, you can stop a running batch, and a scoreboard totals
 answers, cost, and latency. Where a case's own rules settle the answer (a
 1920s phrase, a falling chart), the console holds an expected answer and
 scores accuracy against it. Judgment calls, like whether a cat would knock
-something off a table, have none, and the screen says the key is the
-console's, not the sample's.
+something off a table, have none, and the screen says the console wrote the
+key.
 
-The library's dedicated classifier engines (Gemini Decisions, OpenAI
-Decisions, Jev) report calibrated probabilities, but gateway 1.46.0 uses them
-only inside routing and guardrails, with no route of their own, so these are
-hard answers from chat models and the tab says so. Pictures go to the model
-directly as media parts, where the sample describes them first because its
-classifier engines read only text.
+The dedicated classifiers (Gemini Decisions, OpenAI Decisions, Jev) answer
+through the classify routes, and each answer shows its probability. A chat model
+answers through `POST /v1/structured`, with a schema that allows only the case's
+answers and gives no probability. No classifier reads images, so the picture
+cases go to chat models alone.
+
+**Your own classifier.** *Pick one*, *Yes or no*, and *Place on a scale* take
+your options, condition, or levels as rows to edit, and draw a bar for each
+probability that comes back.
 
 **Related & rank.** Type a phrase; a chat model writes five sentences related
 to it to different degrees (as a list, through `/v1/structured`), one
 `POST /v1/embeddings` embeds the phrase and all five, and the page ranks them
-by cosine similarity, with a bar each. It is a hands-on view of what
-embedding distance measures. The writer's schema asks for exactly five
+by cosine similarity, with a bar each. The writer's schema asks for exactly five
 (`minItems` and `maxItems`), which Claude accepts from gateway 1.45.3 but
-reads as guidance rather than a rule, so the page counts what came back and
+reads as guidance, so the page counts what came back and
 says so in a note when it is not five.
 
 *Compare two texts*, below it, embeds a pair in one call and shows their
-cosine similarity, the sample's similarity pair. The sample also embeds
-pictures; gateway 1.46.0's embeddings route takes text only.
+cosine similarity, the sample's similarity pair. For pictures, clips, and PDFs,
+use *Multimodal embeddings* beside it.
 
 **Examples.** The structured tab has the sample's two examples, contact
 extraction and a trip plan, beside the default: one click fills the prompt
@@ -570,18 +600,30 @@ the sample's screens do. It is an ordinary tagged, priced call, and it shows
 in Observability.
 
 **Voice, both directions.** The speech tab offers the voices and audio formats
-from `GET /v1/voices` as cards, each voice with a sample to hear. A *Speech
-model* picker above them chooses the engine's model (gateway 1.46.0), and
-everything below it follows the choice. Emotion is open on GPT-4o Mini TTS
+from `GET /v1/voices` as cards, each voice with a sample to hear. An *Engine*
+picker (gateway 3.6.0) and a *Speech model* picker sit above them, and
+everything below follows the choice. Emotion is open on GPT-4o Mini TTS
 and warns on the HD and standard models, which refuse it, and each voice
 sample speaks with the chosen model. After a clip plays,
 *Transcribe it back* sends it to `POST /v1/transcriptions` and scores how many
 of the words came back, the sample console's speech-to-text round trip. The transcription tab records
 from the microphone (the browser's own `audio/webm;codecs=opus`, or
 `audio/mp4` on Safari, sent as is) or takes a file, and shows which engine
-heard it and any that failed first. The audio travels base64 in JSON, so it
+heard it and any that failed first. You can choose each engine's model, and
+which failures move on to the next engine. The audio travels base64 in JSON, so it
 counts against the gateway's general 1 MiB request limit: a minute of speech
 fits.
+
+**Speech while it is made.** *Streamed speech* and *Streamed dialogue* play
+each piece of audio as it arrives and say how soon the first one came. *Stop*
+closes the connection, which ends the speech. The provider still bills the audio
+it had made, and the gateway's figure for it never arrives, so the page shows
+that cost as unknown. What you heard stays as a WAV file. The page offers only
+the models that report they can stream.
+
+**Dialogues.** A script is a list of lines, each with a speaker and an optional
+note on how to say it. Every name in the script gets a voice of its own, with a
+sample to hear. The model speaks the whole script in one take.
 
 **Live speech to speech.** The `WS /v1/speech-to-speech` tab holds a spoken
 conversation the way the sample console does, through the gateway: pick
@@ -649,7 +691,8 @@ not admit it across origins, that tab prints the curl command with
 **Difficulty routing, classify only.** The route tab sends a router document
 and a prompt to `POST /v1/route`, and the answer names the tier, how it was
 chosen, the classifier's confidence, and the tier's candidates, without
-running them. The example router classifies with Google's Gemini Decisions
+running them. *Preview a route* asks the deployment's own router instead, and
+adds the most the request could cost. The example router classifies with Google's Gemini Decisions
 engine and falls back to Claude.
 
 **Completions can carry files.** Pick images, PDFs, or text files, which go
@@ -663,7 +706,7 @@ about it: that round trip is the demo.
 conversation turn as the model writes. Before that, only Claude did, and the
 others sent the turn whole when it finished. Until text arrives, the gateway
 sends an SSE comment every 15 seconds. The status line counts them, so a quiet
-stream reads as waiting rather than stuck. On a streamed turn,
+stream reads as waiting. On a streamed turn,
 `request_timeout_seconds` limits the wait for each piece, so a long answer can
 run past it.
 
@@ -671,24 +714,25 @@ run past it.
 arrived, the chat keeps that text and marks it cut off. It stays out of the
 history, and your message stays in the box to send again.
 
-**Two progress bars, because progress means two different things.** While a
+**Two progress bars.** While a
 video generates there are no bytes, so nothing can be measured: the service
 publishes a figure and says whether it measured it. The page draws the generating
 bar hatched and labels it *estimated* when that figure came from elapsed time rather
 than from the provider, so a guess never looks like a measurement. While an
-artifact downloads there is nothing to publish — `Content-Length` and the bytes
-read are the whole answer — so the page counts it itself.
+artifact downloads, the page counts the bytes read against `Content-Length`
+itself.
 
 **Tick "simulate a dropped transfer"** on the artifact tab to see the point of
 `Range`. The console aborts the download at the halfway mark, resumes it with
 `Range: bytes=N-`, then rejoins the two halves and compares them. Generation is
 the expensive half, and the caller has already paid for it by then, so a failed transfer has to
-be a re-download rather than a re-generation.
+be a re-download.
 
-**Batches take four tabs, because they are four calls.** Submit returns a
+**Batches take four tabs, one per call.** Submit returns a
 `batch_id`, and the status, results, and cancel tabs offer it back with its
 engine and model filled in. The engine travels with it every time, since a
-batch lives in one provider's account and the id alone does not say which.
+batch lives in one provider's account and the id alone does not say which. From
+gateway 3.0.0 a batch opens only for the key that submitted it.
 
 **Clearing the key shows the real 401.** The console always sends `GET /health` without
 one, so both the public and gated paths are visible.
@@ -744,7 +788,12 @@ tool panels and the options to one line each, built-in tools closed at first.
 message box sit above the tools and options. `2.10.0` follows gateway 2.3.0 and
 library 4.17.0. Videos offers Gemini Omni Flash and Nova Reel, since Sora and
 the Gemini API's Veo models are shut down. Images defaults to Nano Banana 3.
-Spend by group counts requests priced from estimated tokens.
+Spend by group counts requests priced from estimated tokens. `2.11.0` follows
+gateway 3.9.0 and library 4.32.1. It adds twelve routes: the model catalogue,
+three classify routes and their limits, route preview, multimodal embeddings and
+embedding limits, the provider account, streamed speech, and two for dialogues.
+It reads the request record and shows an unknown cost as unknown. Nova Reel is
+gone, since Amazon shut it down.
 
 Bump **minor** when you add a screen or field, **patch** for fixes and copy
 changes, and **major** if the console stops working against a service version it
@@ -789,7 +838,7 @@ response pane.
 A field declares what it holds and where its values come from, never which
 widget draws it: `choices` (a fixed, described list), `source` (a live
 catalogue such as `voices` or `recent-batches`), `range`, `quick`, or
-`templates`. `FieldControl` picks the control: buttons for a few short
+`templates`. `when` names the sibling field it depends on. `FieldControl` picks the control: buttons for a few short
 choices, cards when each needs a line of explanation, a searchable list
 otherwise. A choice can carry `fills`, other fields of the form it sets.
 
@@ -817,8 +866,11 @@ deduplicates them.
 | `src/lib/http.ts` | Credentials, attribution headers, tags, SSE reading, the ledger hook, cURL |
 | `src/lib/stream.ts` | Drawing the gateway's SSE streams as they arrive |
 | `src/lib/media.ts` | Artifact downloads with progress, images, video jobs, speech |
-| `src/lib/catalog.ts` | The model catalogue from `GET /v1/models` |
+| `src/lib/catalog.ts` | Models from `GET /v1/models` and `GET /v1/catalog` |
 | `src/lib/choices.ts` | Catalogues turned into described choices: voices, formats, models, engines, recent IDs |
+| `src/lib/request-record.ts` | The gateway's record of a request: its id and every provider call |
+| `src/lib/speech-stream.tsx`, `src/lib/pcm-player.ts` | Speech played as it arrives, and kept as a WAV file |
+| `src/lib/dialogue.ts` | A dialogue's script, and why the gateway would refuse it |
 | `src/lib/voice.ts` | The voice catalogue, voice samples, one transcription call |
 | `src/lib/realtime.ts` | The speech-to-speech socket, capture, and playback |
 | `src/lib/tools.ts` | The tools the console runs when a model calls them |

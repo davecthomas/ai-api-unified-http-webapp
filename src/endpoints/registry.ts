@@ -5,7 +5,7 @@
 // on EndpointSpec in ./types.
 
 import { lazyRetry } from "@/lib/lazy";
-import { ENGINES, EMBED_ENGINES, shared, promptCache } from "./fields";
+import { ENGINES, EMBED_ENGINES, SPEECH_STREAM_ENGINES, asAttachment, promptCache, shared, withAttachments } from "./fields";
 import {
   SYSTEM_PROMPTS,
   TEXT_PROMPTS,
@@ -19,8 +19,10 @@ import {
   IMAGE_SIZES,
   IMAGE_QUALITY,
   IMAGE_PROMPTS,
+  ASPECTS,
+  PEOPLE,
+  YES_NO,
   VIDEO_ENGINES,
-  VIDEO_MODELS,
   VIDEO_DURATIONS,
   ASPECT_RATIOS,
   RESOLUTIONS,
@@ -42,13 +44,22 @@ import {
   CAPABILITIES,
   PROFILES,
   CACHE_LIMITS,
+  CLASSIFY_CHOICES,
+  CLASSIFY_CONDITIONS,
+  CLASSIFY_LEVELS,
+  DIALOGUES,
 } from "./examples";
-import type { Body, EndpointSpec, FileData, FieldSpec, Group, Values } from "./types";
+import type { Body, EndpointSpec, FieldSpec, Group, Values } from "./types";
 import { costTable, offerGrantKey, offerUserToken } from "@/screens/access";
-import { routeResult } from "@/screens/route";
+import { previewResult, routeResult } from "@/screens/route";
+import { catalogTable, classifierFacts, embeddingFacts, modelFacts, multimodalVector, organizationFacts } from "@/screens/catalog";
+import { classifyResult } from "@/screens/classify-result";
 import * as openai from "@/screens/openai";
 import { cacheTables } from "@/screens/cache";
 import { offerRoundTrip, speechCapabilities, voiceCatalogue } from "@/screens/speech";
+import { dialogueProblem, toDialogueRequest } from "@/lib/dialogue";
+import { parseJson } from "@/lib/format";
+import { renderSpeechStream } from "@/lib/speech-stream";
 import { builtinAfter, checkBuiltinTools, withBuiltinTools } from "@/components/builtin/form";
 
 // The multi-call screens load when first opened, so the first paint includes
@@ -63,6 +74,8 @@ const SpeechToSpeech = lazyRetry(() => import("@/screens/speech-to-speech").then
 
 export const GROUPS: Group[] = [
   { id: "text", label: "Text" },
+  { id: "embed", label: "Embeddings" },
+  { id: "decide", label: "Classify & route" },
   { id: "batches", label: "Batches" },
   { id: "media", label: "Images & video" },
   { id: "voice", label: "Voice" },
@@ -75,34 +88,6 @@ export const GROUPS: Group[] = [
 // Rollup days are UTC, both ends included.
 const isoDay = (offset = 0) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
 
-const ROUTER_EXAMPLE = JSON.stringify(
-  {
-    tiers: [
-      {
-        name: "easy",
-        description: "A one-line answer, a lookup, or a small edit to one place.",
-        candidates: [{ engine: "claude", model: "claude-haiku-5-5" }],
-      },
-      {
-        name: "hard",
-        description: "Multi-step reasoning, design across modules, or long careful work.",
-        candidates: [
-          { engine: "claude", model: "claude-opus-5-5" },
-          { engine: "openai", model: "gpt-6.1-sol" },
-        ],
-      },
-    ],
-    default_tier: "easy",
-    classifier: {
-      engine: "google-gemini-decisions",
-      model: "gemini-decision-1",
-      fallbacks: [{ engine: "claude", model: "claude-haiku-5-5" }],
-    },
-  },
-  null,
-  2,
-);
-
 const PROFILE_EXAMPLE = JSON.stringify(
   {
     providers: { anthropic: { credential_ref: "user-42-anthropic" } },
@@ -112,6 +97,73 @@ const PROFILE_EXAMPLE = JSON.stringify(
   null,
   2,
 );
+
+/** A path with the query fields that hold something. */
+const withQuery = (path: string, values: Values, ...names: string[]) => {
+  const query = new URLSearchParams(names.filter((n) => values[n]).map((n) => [n, String(values[n])]));
+  return query.size ? `${path}?${query}` : path;
+};
+
+const FIRST_LINE = "The quick brown fox jumps over the lazy dog.";
+const SPEECH_TEXTS = [
+  { label: "Greeting", value: "Hi there! Thanks for calling. I can help you track an order, change a booking, or talk to a person." },
+  {
+    label: "News read",
+    value: "Good evening. Markets closed higher today as tech shares rallied, while oil prices slipped for a third straight session.",
+  },
+  {
+    label: "Story",
+    value: "The lighthouse keeper climbed the last of the spiral stairs, lit the lamp, and watched the fog roll in from the sea.",
+  },
+  { label: "Numbers & dates", value: "Your order 4471 ships on March 3rd, 2027, and costs $129.99, or about one hundred thirty dollars." },
+  { label: "Tongue twister", value: "She sells seashells by the seashore, and the shells she sells are surely seashells." },
+];
+const TONES = ["cheerful and upbeat", "calm and reassuring", "excited sports commentator", "serious news anchor", "whispering a secret"];
+
+// The two dialogue routes take the same script; only the stored one has a format.
+const dialogueFields = (): FieldSpec[] => [
+  shared.speechEngine({ value: "google", options: SPEECH_STREAM_ENGINES, optional: false, followsProvider: false }),
+  shared.speechModel({ needs: "supports_multi_speaker", hint: "Only models that speak for several people can be picked" }),
+  { name: "script", label: "Script", type: "dialogue", value: DIALOGUES[0].value, templates: DIALOGUES },
+  shared.voiceLocale(),
+];
+
+function buildDialogue(values: Values, body: Body): Body {
+  delete body.script;
+  return { ...body, ...toDialogueRequest(values.script) };
+}
+
+// What a classify route's rows hold, as the request's list.
+const rowsOf = (raw: unknown) => parseJson<Record<string, string>[]>(String(raw ?? "")) ?? [];
+
+function rowProblem(raw: unknown, key: string, what: string): string | null {
+  const rows = rowsOf(raw);
+  if (rows.length < 2) return `Give at least two ${what}.`;
+  if (rows.some((r) => !r[key]?.trim())) return `Every one of the ${what} needs a name.`;
+  const names = rows.map((r) => r[key].trim());
+  return new Set(names).size === names.length ? null : `Two of the ${what} have the same name.`;
+}
+
+const ON_VEO = [{ field: "model", test: /^veo/ }] as const;
+
+function buildVideo(values: Values, body: Body): Body {
+  for (const name of ["image", "last_frame_image"]) {
+    const file = asAttachment(values[name]);
+    if (file) body[name] = file;
+    else delete body[name];
+  }
+  const references = ((values.reference_images as unknown[] | null) || []).map(asAttachment);
+  if (references.length) body.reference_images = references;
+  else delete body.reference_images;
+  for (const name of ["generate_audio", "enhance_prompt"]) if (name in body) body[name] = body[name] === "true";
+  return body;
+}
+
+const CLASSIFY_NOTE =
+  "The decisions engines and Jev report calibrated probabilities; a chat engine is asked the same question and answers without them. " +
+  "A classifier that declines answers 200 with refused true. A user token needs the classification capability.";
+
+const NO_FALLBACK = " A call made with a run grant, or with a user token that lists models, never falls back to another model.";
 
 const batchQuery = (values: Values) =>
   `?engine=${encodeURIComponent(String(values.engine))}` + (values.model ? `&model=${encodeURIComponent(String(values.model))}` : "");
@@ -155,40 +207,18 @@ export const ENDPOINTS: EndpointSpec[] = [
       },
       { name: "stream", type: "checkbox", value: false, hint: "SSE, rendered as it arrives" },
       { name: "builtin_tools", type: "builtin_tools", value: "", optional: true },
-      {
-        name: "attach",
-        label: "Attach files",
-        type: "file",
-        multiple: true,
-        accept: "image/png,image/jpeg,image/gif,image/webp,application/pdf,text/*,.md,.json,.xml,.csv",
-        optional: true,
-        hint: "images, PDF, or text; sent base64",
-      },
-      {
-        name: "attach_artifact_id",
-        type: "text",
-        value: "",
-        optional: true,
-        hint: "an image, clip, or video this console generated: sent by reference, no re-upload",
-        label: "Attach a generated file",
-        source: "recent-artifacts",
-      },
+      shared.attach(),
+      shared.attachArtifact(),
       shared.maxTokens(),
       shared.timeout(),
       shared.thinking(),
+      ...shared.routing(),
       shared.fallback(),
+      shared.responseCache(),
       shared.cache(),
     ],
     build(values, body) {
-      const attachments: Record<string, unknown>[] = ((values.attach as FileData[] | null) || []).map((f) => ({
-        mime_type: f.mime_type,
-        data: f.data,
-      }));
-      if (values.attach_artifact_id) attachments.push({ artifact_id: values.attach_artifact_id });
-      delete body.attach;
-      delete body.attach_artifact_id;
-      if (attachments.length) body.attachments = attachments;
-      return promptCache(withBuiltinTools(values, body));
+      return promptCache(withBuiltinTools(values, withAttachments(values, body)));
     },
     validate: (values) => checkBuiltinTools(values),
     after: builtinAfter,
@@ -197,7 +227,8 @@ export const ENDPOINTS: EndpointSpec[] = [
       "With stream checked the response is SSE and renders as it arrives; " +
       "max_response_tokens and request_timeout_seconds are refused with 400 " +
       "while streaming. Attachments work on both paths: generate an image on " +
-      "the images tab, paste its artifact_id, and ask about it.",
+      "the images tab, pick it here, and ask about it." +
+      NO_FALLBACK,
   },
   {
     id: "structured",
@@ -277,8 +308,11 @@ export const ENDPOINTS: EndpointSpec[] = [
       shared.thinking(),
       shared.timeout(),
       shared.retry(),
+      ...shared.routing({ limits: true }),
       shared.fallback(),
+      shared.responseCache(),
       shared.cache(),
+      shared.providerOptions(),
     ],
     build: (_values, body) => promptCache(body),
     note:
@@ -297,7 +331,7 @@ export const ENDPOINTS: EndpointSpec[] = [
   },
   {
     id: "embeddings",
-    group: "text",
+    group: "embed",
     label: "POST /v1/embeddings",
     method: "POST",
     path: () => "/v1/embeddings",
@@ -305,7 +339,7 @@ export const ENDPOINTS: EndpointSpec[] = [
     profile: true,
     fields: [
       { name: "engine", type: "engine", options: EMBED_ENGINES, value: "google-gemini", followsProvider: true },
-      { name: "model", type: "text", value: "", optional: true, placeholder: "engine default" },
+      shared.catalogModel("embeddings", { placeholder: "engine default" }),
       { name: "inputs", type: "lines", value: "hello world\nthe second input", hint: "one input per line", templates: EMBEDDING_INPUTS },
       {
         name: "input_type",
@@ -316,8 +350,49 @@ export const ENDPOINTS: EndpointSpec[] = [
         hint: "query or document on Voyage; RETRIEVAL_QUERY / RETRIEVAL_DOCUMENT on Gemini. Forwarded unchanged",
         choices: INPUT_TYPES,
       },
+      shared.responseCache(),
     ],
-    note: "Index and search with the same input_type pairing: an index built " + "without it and searched with it returns worse matches.",
+    note: "Index and search with the same input_type pairing: an index built without it and searched with it returns worse matches.",
+  },
+  {
+    id: "embeddings-multimodal",
+    group: "embed",
+    label: "POST /v1/embeddings/multimodal",
+    method: "POST",
+    path: () => "/v1/embeddings/multimodal",
+    tags: true,
+    profile: true,
+    after: multimodalVector,
+    fields: [
+      { name: "engine", type: "engine", options: ["google-gemini"], value: "google-gemini" },
+      { name: "model", type: "text", value: "gemini-embedding-2", optional: true, quick: ["gemini-embedding-2"] },
+      { name: "text", type: "textarea", value: "A red bicycle against a white wall.", optional: true, templates: IMAGE_PROMPTS },
+      shared.attach({
+        accept: "image/png,image/jpeg,audio/*,video/mp4,video/quicktime,application/pdf",
+        hint: "up to 8 images, clips, videos, or PDFs; the model's own limits are under Embedding limits",
+      }),
+      shared.attachArtifact(),
+    ],
+    build: withAttachments,
+    validate: (values) =>
+      values.text || (values.attach as unknown[] | null)?.length || values.attach_artifact_id ? null : "Give some text, a file, or both.",
+    note:
+      "One vector for the text and every file together, in the same space as the model's text vectors, so a sentence can find a picture. " +
+      "Files sent inline count toward the gateway's request limit; a generated file goes by reference.",
+  },
+  {
+    id: "embeddings-capabilities",
+    group: "embed",
+    label: "GET /v1/embeddings/capabilities",
+    method: "GET",
+    profile: true,
+    path: (v) => withQuery("/v1/embeddings/capabilities", v, "engine", "model"),
+    after: embeddingFacts,
+    fields: [
+      { name: "engine", type: "engine", options: EMBED_ENGINES, value: "google-gemini", pathOnly: true, followsProvider: true },
+      shared.catalogModel("embeddings", { pathOnly: true, placeholder: "engine default" }),
+    ],
+    note: "Read from the library with no provider call, so it costs nothing. A limit the provider does not publish is null.",
   },
   {
     id: "tokens",
@@ -331,12 +406,16 @@ export const ENDPOINTS: EndpointSpec[] = [
       shared.engine(),
       shared.model(),
       { name: "prompt", type: "textarea", value: "How many tokens is this sentence?", templates: TEXT_PROMPTS },
+      { name: "system_prompt", type: "text", value: "", optional: true, quick: SYSTEM_PROMPTS },
+      shared.attach({ hint: "images, PDF, or text, counted with the prompt" }),
+      shared.attachArtifact(),
     ],
+    build: withAttachments,
   },
 
   {
     id: "route",
-    group: "text",
+    group: "decide",
     label: "POST /v1/route",
     method: "POST",
     path: () => "/v1/route",
@@ -353,7 +432,7 @@ export const ENDPOINTS: EndpointSpec[] = [
       {
         name: "router",
         type: "json",
-        value: ROUTER_EXAMPLE,
+        value: ROUTERS[0].value,
         rows: 14,
         hint: "the shape of router in models.json; the answer names candidates and never runs them",
         templates: ROUTERS,
@@ -376,8 +455,133 @@ export const ENDPOINTS: EndpointSpec[] = [
       "structured, or a turn to route and answer in one call instead.",
   },
   {
+    id: "route-preview",
+    group: "decide",
+    label: "POST /v1/route/preview",
+    method: "POST",
+    path: () => "/v1/route/preview",
+    tags: true,
+    profile: true,
+    after: previewResult,
+    fields: [
+      // The router is what there is to preview, so this one stays on auto.
+      { ...shared.engine("auto"), followsProvider: false },
+      shared.model(),
+      { name: "prompt", type: "textarea", value: "Name three primary colors.", templates: ROUTE_PROMPTS },
+      { name: "system_prompt", type: "text", value: "", optional: true, more: true, quick: SYSTEM_PROMPTS },
+      shared.maxTokens(),
+      {
+        name: "count_tokens",
+        type: "checkbox",
+        value: false,
+        hint: "ask the provider for the exact input count; otherwise it is estimated from length",
+      },
+      ...shared.routing({ limits: true }).filter((f) => f.name !== "pin"),
+      shared.fallback(),
+    ],
+    note:
+      "Which model a request would run on and the most it could cost, before anything runs. With engine auto and a router in the " +
+      "deployment, the classifier runs and is billed; naming a tier skips it.",
+  },
+  {
+    id: "classify-choice",
+    group: "decide",
+    label: "POST /v1/classify/choice",
+    method: "POST",
+    path: () => "/v1/classify/choice",
+    tags: true,
+    profile: true,
+    after: classifyResult,
+    fields: [
+      shared.classifyEngine(),
+      shared.catalogModel("classification"),
+      { name: "text", type: "textarea", value: "I was charged twice for my October invoice." },
+      {
+        name: "choices",
+        label: "Options",
+        type: "pairs",
+        value: CLASSIFY_CHOICES[0].value,
+        templates: CLASSIFY_CHOICES,
+        pair: { keys: ["value", "description"], labels: ["Option", "When it fits"], min: 2 },
+      },
+      { name: "instructions", type: "text", value: "", optional: true, placeholder: "Anything else the classifier should weigh" },
+      shared.timeout(),
+      shared.responseCache(),
+    ],
+    validate: (values) => rowProblem(values.choices, "value", "options"),
+    build: (values, body) => ({ ...body, choices: rowsOf(values.choices) }),
+    note: CLASSIFY_NOTE,
+  },
+  {
+    id: "classify-predicate",
+    group: "decide",
+    label: "POST /v1/classify/predicate",
+    method: "POST",
+    path: () => "/v1/classify/predicate",
+    tags: true,
+    profile: true,
+    after: classifyResult,
+    fields: [
+      shared.classifyEngine(),
+      shared.catalogModel("classification"),
+      {
+        name: "instructions",
+        label: "Condition",
+        type: "textarea",
+        rows: 2,
+        value: CLASSIFY_CONDITIONS[0].value,
+        templates: CLASSIFY_CONDITIONS,
+        hint: "a statement that is true or false of the text",
+      },
+      { name: "text", type: "textarea", value: "The headphones stopped working after two days. How do I return them?" },
+      shared.timeout(),
+      shared.responseCache(),
+    ],
+    note: "probability is how likely the condition is to hold; choose your own cutoff. " + CLASSIFY_NOTE,
+  },
+  {
+    id: "classify-score",
+    group: "decide",
+    label: "POST /v1/classify/score",
+    method: "POST",
+    path: () => "/v1/classify/score",
+    tags: true,
+    profile: true,
+    after: classifyResult,
+    fields: [
+      shared.classifyEngine(),
+      shared.catalogModel("classification"),
+      { name: "text", type: "textarea", value: "ERROR checkout-api: every request failing with 502 for four minutes" },
+      {
+        name: "levels",
+        label: "Levels, lowest first",
+        type: "pairs",
+        value: CLASSIFY_LEVELS[0].value,
+        templates: CLASSIFY_LEVELS,
+        pair: { keys: ["label", "description"], labels: ["Level", "What it means"], min: 2, ordered: true },
+      },
+      { name: "instructions", type: "text", value: "", optional: true, placeholder: "Anything else the classifier should weigh" },
+      shared.timeout(),
+      shared.responseCache(),
+    ],
+    validate: (values) => rowProblem(values.levels, "label", "levels"),
+    build: (values, body) => ({ ...body, levels: rowsOf(values.levels) }),
+    note: "score is the place on the scale from 0 to 1, between levels too. " + CLASSIFY_NOTE,
+  },
+  {
+    id: "classify-capabilities",
+    group: "decide",
+    label: "GET /v1/classify/capabilities",
+    method: "GET",
+    profile: true,
+    path: (v) => withQuery("/v1/classify/capabilities", v, "engine", "model"),
+    after: classifierFacts,
+    fields: [{ ...shared.classifyEngine(), pathOnly: true }, shared.catalogModel("classification", { pathOnly: true })],
+    note: "Which of the three questions a classifier answers, and how much it takes. No provider call, so it costs nothing.",
+  },
+  {
     id: "classification",
-    group: "text",
+    group: "decide",
     label: "Classification",
     method: "POST",
     tags: true,
@@ -386,7 +590,7 @@ export const ENDPOINTS: EndpointSpec[] = [
   },
   {
     id: "related",
-    group: "text",
+    group: "embed",
     label: "Related & rank",
     method: "POST",
     tags: true,
@@ -416,7 +620,7 @@ export const ENDPOINTS: EndpointSpec[] = [
           null,
           2,
         ),
-        hint: "custom_id unique per item; each may add system_prompt, max_response_tokens, prompt_cache",
+        hint: "custom_id unique per item; each may add system_prompt, max_response_tokens, prompt_cache, thinking",
         templates: BATCHES,
       },
     ],
@@ -424,7 +628,8 @@ export const ENDPOINTS: EndpointSpec[] = [
       "Batch runs at about half the interactive rate and returns in hours. " +
       "Copy the batch_id into the other batch tabs with the same engine, " +
       "because a batch lives in one provider's account. Tags go with the " +
-      "submission only.",
+      "submission only. A batch opens only for the application that submitted it: another key, or an id from before gateway 3.0.0, " +
+      "answers 404. Every batch route is a 503 on a deployment without HTTP_USER_TOKEN_SECRETS.",
   },
   {
     id: "batch-status",
@@ -445,7 +650,7 @@ export const ENDPOINTS: EndpointSpec[] = [
     note:
       "Correlate by custom_id: providers return results in their own order. " +
       "An item can fail while the batch ends normally, so read each item's " +
-      "status before its text.",
+      "status before its text. uncharged marks an item the provider did not bill.",
   },
   {
     id: "batch-cancel",
@@ -483,6 +688,27 @@ export const ENDPOINTS: EndpointSpec[] = [
         options: ["png", "jpeg", "webp"],
         value: "png",
         hint: "a request: Gemini answers in PNG or JPEG whatever you ask, and each image says which",
+      },
+      {
+        name: "aspect_ratio",
+        type: "select",
+        choices: ASPECTS,
+        display: "segmented",
+        value: "",
+        optional: true,
+        more: true,
+        hint: "Gemini only; left out, the ratio nearest width and height is used",
+      },
+      {
+        name: "person_generation",
+        label: "People",
+        type: "select",
+        choices: PEOPLE,
+        display: "segmented",
+        value: "",
+        optional: true,
+        more: true,
+        hint: "Gemini, and only from a gateway that signs in with a service account; others answer 400",
       },
       {
         name: "size",
@@ -543,7 +769,7 @@ export const ENDPOINTS: EndpointSpec[] = [
         choices: VIDEO_ENGINES,
         followsProvider: true,
       },
-      { name: "model", type: "text", value: "", optional: true, choices: VIDEO_MODELS, placeholder: "the engine's default model" },
+      shared.catalogModel("videos", { placeholder: "the engine's default model", hint: "Veo runs only on a gateway set up for Vertex AI" }),
       {
         name: "duration_seconds",
         type: "text",
@@ -552,7 +778,7 @@ export const ENDPOINTS: EndpointSpec[] = [
         label: "Length",
         choices: VIDEO_DURATIONS,
         display: "segmented",
-        hint: "Gemini Omni takes 3 to 15 seconds; Nova Reel multiples of 6",
+        hint: "Gemini Omni takes 3 to 15 seconds",
       },
       {
         name: "aspect_ratio",
@@ -575,13 +801,95 @@ export const ENDPOINTS: EndpointSpec[] = [
         display: "segmented",
       },
       {
-        name: "fps",
+        name: "image",
+        label: "First frame",
+        type: "file",
+        accept: "image/png,image/jpeg,image/webp",
+        optional: true,
+        more: true,
+        hint: "the clip starts from this picture",
+      },
+      {
+        name: "last_frame_image",
+        label: "Last frame",
+        type: "file",
+        accept: "image/png,image/jpeg,image/webp",
+        optional: true,
+        more: true,
+        hint: "where it ends; needs a first frame",
+      },
+      {
+        name: "reference_images",
+        type: "file",
+        multiple: true,
+        accept: "image/png,image/jpeg,image/webp",
+        optional: true,
+        more: true,
+        hint: "people, things, or a style to keep; Omni takes up to 6",
+      },
+      { name: "fps", type: "number", value: "", optional: true, more: true, label: "Frames per second" },
+      {
+        name: "num_videos",
+        label: "Number of videos",
         type: "number",
         value: "",
         optional: true,
         more: true,
-        label: "Frames per second",
-        hint: "Nova Reel takes only 24",
+        range: { min: 1, max: 4, step: 1 },
+        placeholder: "1",
+        when: ON_VEO,
+      },
+      {
+        name: "negative_prompt",
+        label: "Keep out",
+        type: "text",
+        value: "",
+        optional: true,
+        more: true,
+        when: ON_VEO,
+        hint: "what the video must not show",
+      },
+      {
+        name: "generate_audio",
+        label: "Sound",
+        type: "select",
+        choices: YES_NO,
+        display: "segmented",
+        value: "",
+        optional: true,
+        more: true,
+        when: ON_VEO,
+      },
+      {
+        name: "enhance_prompt",
+        label: "Let Veo rewrite the prompt",
+        type: "select",
+        choices: YES_NO,
+        display: "segmented",
+        value: "",
+        optional: true,
+        more: true,
+        when: ON_VEO,
+      },
+      {
+        name: "person_generation",
+        label: "People",
+        type: "select",
+        choices: PEOPLE.slice(0, 2),
+        display: "segmented",
+        value: "",
+        optional: true,
+        more: true,
+        when: ON_VEO,
+      },
+      {
+        name: "compression_quality",
+        type: "select",
+        options: [["", "(not sent)"], "OPTIMIZED", "LOSSLESS"],
+        value: "",
+        optional: true,
+        more: true,
+        when: ON_VEO,
       },
       {
         name: "seed",
@@ -589,14 +897,18 @@ export const ENDPOINTS: EndpointSpec[] = [
         value: "",
         optional: true,
         more: true,
-        hint: "Nova Reel: the same seed and prompt give a similar clip. Gemini Omni refuses it",
+        when: ON_VEO,
+        hint: "the same seed and prompt give a similar clip",
       },
       { name: "output_format", type: "select", options: ["mp4", "webm", "mov"], value: "mp4", more: true },
     ],
+    validate: (values) => (values.last_frame_image && !values.image ? "A last frame needs a first frame as well." : null),
+    build: buildVideo,
     note:
       "Video takes minutes, so it is a job. This page follows the progress " +
       "stream while it generates, then downloads with a second bar. The " +
-      "first bar says 'estimated' when the provider reports no figure.",
+      "first bar says 'estimated' when the provider reports no figure. A setting the engine refuses is a 400 at once, before anything is billed. " +
+      "Choose a Veo model to see the settings only Veo takes.",
   },
   {
     id: "artifact",
@@ -622,13 +934,9 @@ export const ENDPOINTS: EndpointSpec[] = [
     label: "GET /v1/voices",
     method: "GET",
     profile: true,
-    path: (v) => {
-      const query = new URLSearchParams();
-      if (v.model) query.set("model", String(v.model));
-      if (v.locale) query.set("locale", String(v.locale));
-      return "/v1/voices" + (query.size ? `?${query}` : "");
-    },
+    path: (v) => withQuery("/v1/voices", v, "engine", "model", "locale", "offset"),
     fields: [
+      shared.speechEngine({ pathOnly: true }),
       shared.speechModel({ pathOnly: true, hint: "Each model reports its own voices and capabilities" }),
       {
         name: "locale",
@@ -639,6 +947,16 @@ export const ENDPOINTS: EndpointSpec[] = [
         hint: "e.g. en-US; an engine can publish thousands of voices",
         label: "Language",
         source: "locales",
+        follows: "engine",
+      },
+      {
+        name: "offset",
+        type: "number",
+        value: "",
+        optional: true,
+        pathOnly: true,
+        more: true,
+        hint: "where to start in a long list: the last page's next_offset (gateway 3.9.0)",
       },
     ],
     after: voiceCatalogue,
@@ -658,42 +976,12 @@ export const ENDPOINTS: EndpointSpec[] = [
     profile: true,
     media: "speech",
     fields: [
-      {
-        name: "text",
-        type: "textarea",
-        value: "The quick brown fox jumps over the lazy dog.",
-        templates: [
-          {
-            label: "Greeting",
-            value: "Hi there! Thanks for calling. I can help you track an order, change a booking, or talk to a person.",
-          },
-          {
-            label: "News read",
-            value:
-              "Good evening. Markets closed higher today as tech shares rallied, while oil prices slipped for a third straight session.",
-          },
-          {
-            label: "Story",
-            value: "The lighthouse keeper climbed the last of the spiral stairs, lit the lamp, and watched the fog roll in from the sea.",
-          },
-          {
-            label: "Numbers & dates",
-            value: "Your order 4471 ships on March 3rd, 2027, and costs $129.99, or about one hundred thirty dollars.",
-          },
-          { label: "Tongue twister", value: "She sells seashells by the seashore, and the shells she sells are surely seashells." },
-        ],
-      },
+      { name: "text", type: "textarea", value: FIRST_LINE, templates: SPEECH_TEXTS },
+      shared.speechEngine(),
       shared.speechModel({ hint: "Which of the engine's models speaks. The voices, formats, and options below follow it." }),
-      { name: "voice_id", label: "Voice", type: "text", value: "", optional: true, source: "voices", display: "voices" },
-      {
-        name: "audio_format",
-        label: "Audio format & quality",
-        type: "text",
-        value: "mp3_24000",
-        optional: true,
-        source: "audio-formats",
-        display: "cards",
-      },
+      shared.voice(),
+      shared.voiceLocale(),
+      shared.audioFormat(),
       {
         name: "speaking_rate",
         type: "number",
@@ -711,7 +999,7 @@ export const ENDPOINTS: EndpointSpec[] = [
         value: "",
         optional: true,
         placeholder: "Type any tone, or pick one below",
-        quick: ["cheerful and upbeat", "calm and reassuring", "excited sports commentator", "serious news anchor", "whispering a secret"],
+        quick: TONES,
         gate: {
           source: "voice-capabilities",
           flag: "supports_emotion_control",
@@ -739,6 +1027,66 @@ export const ENDPOINTS: EndpointSpec[] = [
       "The gateway stores the clip like a generated image; the page fetches it with the same " +
       "progress bar, then plays inline. Transcribe it back to see how much " +
       "of the text survives a trip through two engines.",
+  },
+  {
+    id: "speech-stream",
+    generate: { field: "text", ask: "Write four natural spoken sentences of a short story, under 70 words." },
+    group: "voice",
+    label: "POST /v1/speech/stream",
+    method: "POST",
+    path: () => "/v1/speech/stream",
+    tags: true,
+    profile: true,
+    streamRender: renderSpeechStream,
+    fields: [
+      { name: "text", type: "textarea", value: SPEECH_TEXTS[2].value, templates: SPEECH_TEXTS },
+      shared.speechEngine({ value: "google", options: SPEECH_STREAM_ENGINES, optional: false, followsProvider: false }),
+      shared.speechModel({ needs: "supports_audio_chunks", hint: "Only models that send audio as they make it can be picked" }),
+      shared.voice(),
+      shared.voiceLocale(),
+      {
+        name: "emotion_prompt",
+        label: "Emotion",
+        type: "text",
+        value: "",
+        optional: true,
+        placeholder: "Type any tone, or pick one below",
+        quick: TONES,
+      },
+    ],
+    note:
+      "Speech plays while the provider is still making it, so the first word comes sooner than a whole clip would. Nothing is stored: the " +
+      "page keeps what it heard as a WAV file. Stop closes the connection, which ends the speech; audio already made is billed.",
+  },
+  {
+    id: "speech-dialogue",
+    group: "voice",
+    label: "POST /v1/speech/dialogue",
+    method: "POST",
+    path: () => "/v1/speech/dialogue",
+    tags: true,
+    profile: true,
+    media: "speech",
+    fields: [...dialogueFields(), { ...shared.audioFormat(), value: "" }],
+    validate: (values) => dialogueProblem(values.script),
+    build: buildDialogue,
+    note:
+      "Several voices in one clip, spoken together rather than cut from separate ones, so each line follows from the last. The gateway " +
+      "stores it like any other clip.",
+  },
+  {
+    id: "speech-dialogue-stream",
+    group: "voice",
+    label: "POST /v1/speech/dialogue/stream",
+    method: "POST",
+    path: () => "/v1/speech/dialogue/stream",
+    tags: true,
+    profile: true,
+    streamRender: renderSpeechStream,
+    fields: dialogueFields(),
+    validate: (values) => dialogueProblem(values.script),
+    build: buildDialogue,
+    note: "The same dialogue, playing while it is made. Nothing is stored, and Stop ends it; audio already made is billed.",
   },
   {
     id: "transcription-engines",
@@ -1096,7 +1444,8 @@ export const ENDPOINTS: EndpointSpec[] = [
     note:
       "The gateway's own per-day spend counters, in Redis. An API key sees " +
       "only its own label's spend; an admin key sees every key. 503 " +
-      "cost_rollup_unavailable means the gateway runs without HTTP_REDIS_URL.",
+      "cost_rollup_unavailable means the gateway runs without HTTP_REDIS_URL. Speech, batches, and transcriptions count here from " +
+      "gateway 3.6.0 and 3.7.0; earlier days leave them out.",
   },
 
   // --- Access --------------------------------------------------------------
@@ -1108,6 +1457,7 @@ export const ENDPOINTS: EndpointSpec[] = [
     method: "POST",
     path: () => "/v1/run-grants",
     tags: true,
+    noPurpose: true,
     after: offerGrantKey,
     fields: [
       { name: "run_id", type: "text", value: "run-42", source: "recent-runs" },
@@ -1134,7 +1484,7 @@ export const ENDPOINTS: EndpointSpec[] = [
       "engine and model, until the spend limit, the TTL, or a revoke. The " +
       "Acting as tags become the grant's own and go on every turn's cost " +
       "event. Asking again for a live run_id with the same terms returns a " +
-      "new key for the same grant.",
+      "new key for the same grant. A turn on a grant never falls back to another model.",
   },
   {
     id: "grant-read",
@@ -1195,7 +1545,7 @@ export const ENDPOINTS: EndpointSpec[] = [
       "place of its API key. The gateway enforces the user, the " +
       "capabilities, the models, and the lifetime, whatever the browser " +
       "sends. Mint one, then switch the page onto it and watch a route " +
-      "outside its capabilities answer 403.",
+      "outside its capabilities answer 403. A token that lists models never falls back to one outside its call.",
   },
   {
     id: "user-token-revoke",
@@ -1334,7 +1684,53 @@ export const ENDPOINTS: EndpointSpec[] = [
     group: "service",
     label: "GET /v1/models",
     method: "GET",
-    path: (v) => `/v1/models?engine=${encodeURIComponent(String(v.engine ?? ""))}`,
+    path: (v) => withQuery("/v1/models", v, "engine", "model"),
+    after: modelFacts,
+    fields: [
+      {
+        name: "engine",
+        type: "engine",
+        options: ENGINES.filter((e) => e !== "auto"),
+        value: "claude",
+        pathOnly: true,
+        followsProvider: true,
+      },
+      {
+        name: "model",
+        type: "model",
+        value: "",
+        optional: true,
+        pathOnly: true,
+        hint: "whose window, thinking levels, and features to describe",
+      },
+    ],
+    note:
+      "engine is required: listing every engine would build a client per " +
+      "engine on one request. 'models' is what the provider reports and " +
+      "'catalog' is the library's registry; a model can be in one and not " +
+      "the other.",
+  },
+  {
+    id: "catalog",
+    issuer: true,
+    group: "service",
+    label: "GET /v1/catalog",
+    method: "GET",
+    path: () => "/v1/catalog",
+    after: catalogTable,
+    fields: [],
+    note:
+      "Every engine and model the gateway's library knows, for every capability, with descriptions, prices, and shutdown dates. It says " +
+      "what exists, not which keys this deployment holds. It takes the API key only; a user token gets a 403.",
+  },
+  {
+    id: "provider-organization",
+    admin: true,
+    group: "service",
+    label: "GET /v1/admin/provider-organization",
+    method: "GET",
+    path: (v) => withQuery("/v1/admin/provider-organization", v, "engine"),
+    after: organizationFacts,
     fields: [
       {
         name: "engine",
@@ -1346,9 +1742,7 @@ export const ENDPOINTS: EndpointSpec[] = [
       },
     ],
     note:
-      "engine is required: listing every engine would build a client per " +
-      "engine on one request. 'models' is what the provider reports and " +
-      "'catalog' is the library's registry; a model can be in one and not " +
-      "the other.",
+      "Which provider account the gateway's own key belongs to, with the admin key. When the provider will not say, requirement names " +
+      "what it needs.",
   },
 ];

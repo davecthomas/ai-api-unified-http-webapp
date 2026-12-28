@@ -60,8 +60,11 @@ const FIELDS: FieldSpec[] = [
   { name: "include_thinking", type: "checkbox", value: false, more: true, hint: "return the model's reasoning as thinking_text" },
   shared.timeout(),
   shared.retry(),
+  ...shared.routing({ limits: true }),
   shared.fallback(),
+  shared.responseCache(),
   shared.cache(),
+  shared.providerOptions(),
   {
     name: "tool_choice",
     label: "Force a tool",
@@ -81,7 +84,7 @@ const FIELDS: FieldSpec[] = [
     more: true,
     rows: 6,
     templates: TOOL_TEMPLATES,
-    hint: "a list of {name, description, input_schema}; their calls wait for results you type",
+    hint: "a list of {name, description, input_schema}; their calls wait for results you type. Add defer_loading: true to leave a tool out of the prompt until the model searches for it",
   },
 ];
 
@@ -102,7 +105,7 @@ const BUILTIN = FIELDS.find((f) => f.name === "builtin_tools")!;
 
 function Prompts({ spec }: { spec: EndpointSpec }) {
   return (
-    <div className="grid gap-3 @lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-3 @lg:grid-cols-2">
       {FIELDS.filter((f) => TOP.has(f.name)).map((f) => (
         <div key={f.name} className={cn(f.name === "system_prompt" && "@lg:col-span-2")}>
           <FieldControl endpoint={spec} field={{ ...f, hint: undefined }} />
@@ -127,9 +130,9 @@ function ToolsAndOptions({ spec }: { spec: EndpointSpec }) {
         title="More options"
         summary={<span className="font-mono">{options.map((f) => f.label || humanize(f.name)).join(", ")}</span>}
       >
-        <div className="grid gap-4 @xl:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 @xl:grid-cols-2">
           {options.map((f) => (
-            <div key={f.name} className={cn((isWide(f) || f.name === "thinking") && "@xl:col-span-2")}>
+            <div key={f.name} className={cn("empty:hidden", (isWide(f) || f.name === "thinking") && "@xl:col-span-2")}>
               <FieldControl
                 endpoint={spec}
                 field={

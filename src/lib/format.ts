@@ -35,6 +35,32 @@ export function usd(value: unknown): string {
   return `$${fixed}`;
 }
 
+/**
+ * A cost to show on its own. The gateway sends null when it could not price a
+ * call and "0" only when nothing was charged, so a missing cost is never $0.
+ */
+export function money(value: unknown): string {
+  return usd(value) || "unknown";
+}
+
+/** Several costs as one: what is known, and how many are not. */
+export function sumMoney(values: readonly unknown[]): { usd: number; unknown: number } {
+  let known = 0;
+  let missing = 0;
+  for (const value of values) {
+    const n = value === null || value === undefined || value === "" ? NaN : Number(value);
+    if (Number.isFinite(n)) known += n;
+    else missing += 1;
+  }
+  return { usd: known, unknown: missing };
+}
+
+/** "$0.02", "$0.02 + 1 unknown", or "unknown" when none of them is known. */
+export function moneyLine({ usd: known, unknown }: { usd: number; unknown: number }): string {
+  if (!unknown) return usd(known);
+  return known ? `${usd(known)} + ${unknown} unknown` : "unknown";
+}
+
 export function clock(seconds: number): string {
   return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 }

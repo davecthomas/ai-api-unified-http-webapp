@@ -11,6 +11,7 @@ import { CopyButton } from "@/components/app/CopyButton";
 import { MethodBadge } from "@/components/app/MethodBadge";
 import { ChipRow } from "./ChipRow";
 import { JsonView } from "./JsonView";
+import { RecordPanel } from "./RecordPanel";
 import { pretty } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -142,6 +143,7 @@ export function ResponsePanel({ switched = false }: { switched?: boolean }) {
                   <span className="whitespace-pre-wrap">{r.hint}</span>
                 </div>
               )}
+              {r.record && <RecordPanel key={r.record.requestId ?? ""} record={r.record} />}
               {r.body && (
                 <div className="group relative rounded-lg border bg-muted/30">
                   <div className="absolute top-1.5 right-1.5 opacity-0 transition-opacity group-hover:opacity-100">

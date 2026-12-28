@@ -4,7 +4,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { connection, useConnection } from "@/stores/connection";
-import { json, record, send, withTags } from "@/lib/http";
+import { json, record, send, withTags, responseHeaders, type ResponseHeaders } from "@/lib/http";
 import { errorDetail } from "@/lib/errors";
 import { parseJson } from "@/lib/format";
 import type { Body } from "@/endpoints/types";
@@ -14,17 +14,50 @@ import { fetchArtifact } from "@/lib/media";
 const VOICES = { id: "voices", label: "GET /v1/voices", profile: true } as const;
 const TRANSCRIBE = { id: "transcriptions", label: "POST /v1/transcriptions", tags: true, profile: true } as const;
 
-// One request per base URL and speech model, shared by every field that asks.
-// Each model reports its own voices and capabilities (gateway 1.46.0). Only
-// an answer is kept: a failure is forgotten, so the next ask tries again.
+/** Which voice catalogue: an engine's, for one of its models and one language. "" is the deployment's default. */
+export interface VoiceQuery {
+  engine?: string;
+  model?: string;
+  locale?: string;
+  /** Every page of the list, not only the first; a gateway before 3.9.0 sends just the one. */
+  all?: boolean;
+}
+
+const voicesPath = (query: Record<string, string>) => {
+  const params = new URLSearchParams(Object.entries(query).filter(([, v]) => v));
+  return `/v1/voices${params.size ? `?${params}` : ""}`;
+};
+
+// One request per base URL and query, shared by every field that asks. Each
+// model reports its own voices and capabilities (gateway 1.46.0), and each
+// engine its own models (3.6.0). Only an answer is kept: a failure is
+// forgotten, so the next ask tries again.
 const catalogues = new Map<string, Promise<VoiceCatalogue>>();
 
-export function voices(model = ""): Promise<VoiceCatalogue> {
-  const key = `${connection.base()}|${model}`;
+// A list this long is a gateway repeating itself, not one worth reading on.
+const MAX_PAGES = 40;
+
+async function readVoices(query: Record<string, string>, all: boolean): Promise<VoiceCatalogue> {
+  const page = async (offset: number) =>
+    json<VoiceCatalogue>(await send(VOICES, { method: "GET", path: voicesPath({ ...query, offset: offset ? String(offset) : "" }) }));
+  const first = await page(0);
+  if (!all) return first;
+  const listed = [...first.voices];
+  let next = first.next_offset;
+  for (let n = 1; next && n < MAX_PAGES; n += 1) {
+    const more = await page(next);
+    listed.push(...more.voices);
+    next = more.next_offset;
+  }
+  return { ...first, voices: listed };
+}
+
+export function voices({ engine = "", model = "", locale = "", all = Boolean(locale) }: VoiceQuery = {}): Promise<VoiceCatalogue> {
+  const query = { engine, model, locale };
+  const key = `${connection.base()}|${voicesPath(query)}|${all}`;
   let catalogue = catalogues.get(key);
   if (!catalogue) {
-    const path = "/v1/voices" + (model ? `?model=${encodeURIComponent(model)}` : "");
-    catalogue = send(VOICES, { method: "GET", path }).then((r) => json<VoiceCatalogue>(r));
+    catalogue = readVoices(query, all);
     catalogue.catch(() => catalogues.delete(key));
     catalogues.set(key, catalogue);
   }
@@ -56,8 +89,8 @@ const samples = new Map<string, Promise<string>>();
  * is synthesised once per gateway and kept for the session. Its call is
  * recorded like any other, so its cost shows in Observability.
  */
-export function previewVoice(voiceId: string, name: string, model = ""): Promise<string> {
-  const key = `${connection.base()}|${model}|${voiceId}`;
+export function previewVoice(voiceId: string, name: string, { engine = "", model = "" }: VoiceQuery = {}): Promise<string> {
+  const key = `${connection.base()}|${engine}|${model}|${voiceId}`;
   let clip = samples.get(key);
   if (!clip) {
     clip = (async () => {
@@ -65,7 +98,7 @@ export function previewVoice(voiceId: string, name: string, model = ""): Promise
       const body: Body = withTags(SPEECH, {
         text: `Hi, I'm ${name}. This is how I sound when I read your text aloud.`,
         voice_id: voiceId,
-        audio_format: "mp3_24000",
+        ...(engine ? { engine } : {}),
         ...(model ? { model } : {}),
       });
       const response = await send(SPEECH, { path: "/v1/speech", body });
@@ -102,12 +135,23 @@ export interface Transcribed {
   body: Body | string | null;
   ms: number;
   sent: Body;
+  headers: ResponseHeaders;
+}
+
+export interface TranscribeOptions {
+  mime?: string;
+  language?: string;
+  engines?: string[];
+  /** The model each engine transcribes with, by engine; one left out uses its default. */
+  models?: Record<string, string>;
+  /** The failures that move on to the next engine; leave out for the library's own list. */
+  fallbackReasons?: string[];
 }
 
 /** One POST /v1/transcriptions, recorded in the ledger. */
 export async function transcribe(
   blob: Blob,
-  { mime, language, engines }: { mime?: string; language?: string; engines?: string[] } = {},
+  { mime, language, engines, models, fallbackReasons }: TranscribeOptions = {},
 ): Promise<Transcribed> {
   const body: Body = withTags(TRANSCRIBE, {
     audio_base64: await blobToBase64(blob),
@@ -115,6 +159,8 @@ export async function transcribe(
   } as Body);
   if (language) body.language = language;
   if (engines?.length) body.engines = engines;
+  if (models && Object.keys(models).length) body.models = models;
+  if (fallbackReasons) body.fallback_reasons = fallbackReasons;
   const started = performance.now();
   const response = await send(TRANSCRIBE, { method: "POST", path: "/v1/transcriptions", body });
   const text = await response.text();
@@ -127,7 +173,7 @@ export async function transcribe(
     ms,
     tags: (body.tags as Record<string, string>) || null,
   });
-  return { ok: response.ok, status: response.status, body: parsed ?? text, ms, sent: body };
+  return { ok: response.ok, status: response.status, body: parsed ?? text, ms, sent: body, headers: responseHeaders(response) };
 }
 
 // How much of the original came back, word for word, by longest common

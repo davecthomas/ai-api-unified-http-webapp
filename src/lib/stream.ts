@@ -8,7 +8,7 @@
 // in-band and is still a failure. Buffering first would show a finished
 // answer and prove nothing about streaming.
 
-import { events } from "@/lib/http";
+import { events, responseHeaders } from "@/lib/http";
 import { pretty } from "@/lib/format";
 import { pane } from "@/stores/response";
 import type { Body } from "@/endpoints/types";
@@ -50,7 +50,7 @@ export async function renderStream(
       done = d;
       pane.status("ok", `stream complete → ${d.chunks ?? chunks} chunks, ${ms} ms`);
       pane.result(response.status, ms);
-      pane.chips(d);
+      pane.chips(d, responseHeaders(response));
       if (turn) {
         pane.out(
           (d.thinking_text ? `[thinking]\n${d.thinking_text}\n\n[answer]\n` : "") +
@@ -62,6 +62,8 @@ export async function renderStream(
       done = { ...d, error: d.error || "stream_error" };
       pane.status("err", `stream failed after ${d.chunks_delivered ?? chunks} chunks`);
       pane.out(`${text}\n\n--- ${d.error} ---\n${d.detail || ""}`);
+      // What the provider billed before the stream broke.
+      pane.chips(done, responseHeaders(response));
     }
   }
   return done;

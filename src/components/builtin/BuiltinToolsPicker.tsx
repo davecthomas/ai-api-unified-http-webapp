@@ -220,7 +220,7 @@ function ToolOptions({
         </div>
       )}
       {options.length > 0 && (
-        <div className="grid gap-3 @xl:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 @xl:grid-cols-2">
           {options.map((option) => (
             <div key={option.name} className={cn(option.type === "object" && "@xl:col-span-2")}>
               <OptionField
@@ -272,7 +272,7 @@ function YoursGroup({ children }: { children: React.ReactNode }) {
         The model asks for one, and the chat waits while you type the result, such as a command's output. Nothing runs on this page or on
         the gateway.
       </p>
-      <div className="grid gap-2 @xl:grid-cols-2" role="group" aria-label="Tools you run">
+      <div className="grid grid-cols-1 gap-2 @xl:grid-cols-2" role="group" aria-label="Tools you run">
         {children}
       </div>
     </div>
@@ -386,7 +386,7 @@ export function BuiltinToolsPicker({
     );
   } else if (query.isLoading) {
     body = (
-      <div className="grid gap-2 @xl:grid-cols-2" aria-label="Loading the model's tools">
+      <div className="grid grid-cols-1 gap-2 @xl:grid-cols-2" aria-label="Loading the model's tools">
         {[0, 1, 2, 3].map((i) => (
           <Skeleton key={i} className="h-[72px] rounded-lg" />
         ))}
@@ -419,7 +419,7 @@ export function BuiltinToolsPicker({
           </p>
         </Notice>
         {siblingQuery.isLoading ? (
-          <div className="grid gap-2 @xl:grid-cols-2" aria-label="Loading OpenAI's tools">
+          <div className="grid grid-cols-1 gap-2 @xl:grid-cols-2" aria-label="Loading OpenAI's tools">
             {[0, 1].map((i) => (
               <Skeleton key={i} className="h-[72px] rounded-lg" />
             ))}
@@ -427,7 +427,7 @@ export function BuiltinToolsPicker({
         ) : theirs.length || theirsYours.length ? (
           <>
             {theirs.length > 0 && (
-              <div className="grid gap-2 @xl:grid-cols-2" role="group" aria-label="Built-in tools">
+              <div className="grid grid-cols-1 gap-2 @xl:grid-cols-2" role="group" aria-label="Built-in tools">
                 {theirs.map((spec) => (
                   <ToolCard key={spec.kind} spec={spec} on={false} onToggle={() => adopt(spec)} />
                 ))}
@@ -466,7 +466,7 @@ export function BuiltinToolsPicker({
     body = (
       <div className="space-y-3">
         {offered.length > 0 && (
-          <div className="grid gap-2 @xl:grid-cols-2" role="group" aria-label="Built-in tools">
+          <div className="grid grid-cols-1 gap-2 @xl:grid-cols-2" role="group" aria-label="Built-in tools">
             {offered.map((spec) => (
               <ToolCard key={spec.kind} spec={spec} on={Boolean(selection[spec.kind])} onToggle={() => toggle(spec)} />
             ))}

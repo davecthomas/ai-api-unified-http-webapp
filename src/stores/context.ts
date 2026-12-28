@@ -66,6 +66,8 @@ export interface ContextValues extends Record<HeaderKey, string> {
   project: string;
   extra: string;
   profile: string;
+  /** What the calls are for: `purpose`, a field of its own on their cost events. */
+  purpose: string;
   mirror: boolean;
 }
 
@@ -87,6 +89,7 @@ export const useActingAs = create<ContextState>()(
       teamId: "",
       projectId: "",
       profile: "",
+      purpose: "",
       mirror: true,
       update: (patch) => set(patch),
     }),
@@ -139,6 +142,7 @@ export function problemsOf(v: ContextValues): string[] {
     const problem = checkTag(name, value);
     if (problem) found.push(problem);
   }
+  if (v.purpose.trim().length > 128) found.push("the purpose is over 128 characters");
   return found;
 }
 
@@ -165,6 +169,7 @@ export const actingAs = {
   problems: () => problemsOf(useActingAs.getState()),
   headers: () => attributionHeadersOf(useActingAs.getState()),
   profile: () => useActingAs.getState().profile.trim() || null,
+  purpose: () => useActingAs.getState().purpose.trim() || null,
   customers: () => list(useActingAs.getState().customers),
   projects: () => list(useActingAs.getState().projects),
   setProfile: (profile: string | null) => useActingAs.getState().update({ profile: profile || "" }),

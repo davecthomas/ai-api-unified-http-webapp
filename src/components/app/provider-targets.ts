@@ -9,7 +9,7 @@ import { S2S_ENGINES, followProvider as followSpeechToSpeech } from "@/screens/s
 import { TRANSCRIPTION_ENGINES, followProvider as followTranscription } from "@/screens/transcription";
 import { RELATED_ENGINES } from "@/screens/related";
 import { engineFor, offeredEngines } from "@/lib/providers";
-import { initial, useForms, type Raw } from "@/stores/forms";
+import { dependents, initial, useForms, type Raw } from "@/stores/forms";
 import { useUi } from "@/stores/ui";
 import type { FieldSpec } from "@/endpoints/types";
 
@@ -36,6 +36,7 @@ function fieldTargets(endpoint: string, fields: readonly FieldSpec[]): Target[] 
       offered: offeredEngines(field),
       follow: (engine) => {
         const values: Record<string, Raw> = { [field.name]: engine ?? initial(field) };
+        Object.assign(values, dependents(fields, field.name));
         for (const model of modelsOf(fields, field.name)) values[model.name] = initial(model);
         useForms.getState().setValues(endpoint, values);
       },

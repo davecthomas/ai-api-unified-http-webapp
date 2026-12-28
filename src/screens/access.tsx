@@ -7,7 +7,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DataTable, type Column } from "@/components/app/DataTable";
 import { Note, Section } from "@/components/app/Section";
-import { usd } from "@/lib/format";
+import { money, usd } from "@/lib/format";
 import { useConnection } from "@/stores/connection";
 import { useUi } from "@/stores/ui";
 import type { Body } from "@/endpoints/types";
@@ -37,7 +37,7 @@ export function costTable(body: Body) {
     { label: "estimated", value: (g) => g.estimated_requests ?? "—", numeric: true },
     { label: "input tokens", value: (g) => Number(g.input_tokens).toLocaleString(), numeric: true },
     { label: "output tokens", value: (g) => Number(g.output_tokens).toLocaleString(), numeric: true },
-    { label: "spend", value: (g) => usd(g.usd) || "$0", numeric: true },
+    { label: "spend", value: (g) => money(g.usd), numeric: true },
   ];
   return (
     <Section title={`Spend by ${body.group_by}`} description={`${body.from} to ${body.to}, UTC days`}>
@@ -86,8 +86,8 @@ export function offerGrantKey(body: Body) {
     if (!body.run_id) return null;
     return (
       <Note>
-        Run {String(body.run_id)} has spent {usd(body.spent_usd) || "$0"} of {usd(body.spend_limit_usd)}. The page shows the grant key once,
-        when the gateway issues it; ask again with the same terms for another.
+        Run {String(body.run_id)} has spent {money(body.spent_usd)} of {usd(body.spend_limit_usd)}. The page shows the grant key once, when
+        the gateway issues it; ask again with the same terms for another.
       </Note>
     );
   }

@@ -10,7 +10,7 @@
 // comments while an engine that does not stream natively works.
 
 import { connection } from "@/stores/connection";
-import { events, headersFor, json, send } from "@/lib/http";
+import { events, headersFor, json, responseHeaders, send } from "@/lib/http";
 import { pretty } from "@/lib/format";
 import { pane } from "@/stores/response";
 import { Answer, CodeBlock, Disclosure } from "@/components/app/CodeBlock";
@@ -384,9 +384,10 @@ export async function renderStream(
   } else {
     pane.status("ok", `stream complete → ${frames} frames, ${keepalives} keepalive(s), ${ms} ms`);
     pane.result(response.status, ms);
-    pane.chips(final || {});
     if (toolCalls.length) pane.out(`${text}\n\n--- tool calls ---\n${pretty(toolCalls)}`);
   }
+  // On a failure too: what the provider billed, and the request's id.
+  pane.chips(final || failure || {}, responseHeaders(response));
   const outcome = final?.ai_api_unified;
   pane.extra(
     <div className="space-y-3">

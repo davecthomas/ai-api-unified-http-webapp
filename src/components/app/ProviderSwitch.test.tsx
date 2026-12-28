@@ -103,6 +103,7 @@ describe("the sidebar", () => {
   it("shows the provider at the top and marks what it cannot serve", () => {
     stubGateway();
     useUi.getState().open("completions");
+    useUi.getState().setNavGroup("embed", true);
     applyProvider("anthropic");
     wrap(<App />);
     expect(screen.getByRole("button", { name: /^Provider: Anthropic/ })).toBeInTheDocument();

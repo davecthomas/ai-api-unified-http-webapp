@@ -120,6 +120,7 @@ export interface SessionOptions {
   tools: ToolSpec[];
   tool_choice: string;
   tags: Tags | null;
+  purpose?: string | null;
   /** Runs a tool the model calls; the page answers every call itself. */
   runTool: (name: string, input: Record<string, unknown>) => ToolOutcome;
 }
@@ -196,6 +197,7 @@ export function buildStartFrame(o: SessionOptions): Record<string, unknown> {
   if (o.tools.length) start.tools = o.tools;
   if (o.tool_choice && o.tools.some((t) => t.name === o.tool_choice)) start.tool_choice = o.tool_choice;
   if (o.tags) start.tags = o.tags;
+  if (o.purpose) start.purpose = o.purpose;
   return start;
 }
 

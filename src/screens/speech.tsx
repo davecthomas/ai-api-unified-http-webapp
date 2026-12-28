@@ -114,6 +114,15 @@ function CapabilityBadges({ caps }: { caps: Record<string, unknown> }) {
   );
 }
 
+/** How many voices came, and how many entries there are: a voice counts once per language it speaks. */
+function voicesLine(catalogue: VoiceCatalogue): string {
+  const unique = new Set(catalogue.voices.map((v) => v.voice_id)).size;
+  const total = catalogue.total_voices ?? catalogue.voices.length;
+  const listed = `${unique} voice${unique === 1 ? "" : "s"}`;
+  if (total <= catalogue.voices.length) return listed;
+  return `${listed} on this page, of ${total.toLocaleString()} voice and language pairs${catalogue.next_offset ? ` (next page: offset ${catalogue.next_offset})` : ""}`;
+}
+
 /**
  * GET /v1/voices drawn for reading: what the described model supports, and
  * every model the engine offers with what sets each apart.
@@ -131,7 +140,7 @@ export function voiceCatalogue(body: Body) {
     <>
       <Section
         title={[catalogue.engine, catalogue.model].filter(Boolean).join(" · ") || "Voices"}
-        description={`${catalogue.voices.length} voices · default ${catalogue.default_voice_id ?? "none"}, ${catalogue.default_audio_format ?? "any format"}${rate}`}
+        description={`${voicesLine(catalogue)} · default ${catalogue.default_voice_id ?? "none"}, ${catalogue.default_audio_format ?? "any format"}${rate}`}
       >
         <CapabilityBadges caps={caps} />
       </Section>

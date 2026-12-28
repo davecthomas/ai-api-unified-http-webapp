@@ -8,6 +8,7 @@ const base: ContextValues = {
   extra: "",
   mirror: false,
   profile: "",
+  purpose: "",
   callerId: "",
   sessionId: "",
   workflowId: "",

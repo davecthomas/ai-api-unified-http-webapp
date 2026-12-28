@@ -102,9 +102,9 @@ describe("speech model (gateway 1.46.0)", () => {
   function renderSpeech(extra: object = {}) {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, enabled: false } } });
     const base = useConnection.getState().baseUrl.trim().replace(/\/$/, "");
-    client.setQueryData(["voices", base, ""], catalogue("tts-1-hd", extra));
-    client.setQueryData(["voices", base, "tts-1-hd"], catalogue("tts-1-hd", extra));
-    client.setQueryData(["voices", base, "gpt-4o-mini-tts"], catalogue("gpt-4o-mini-tts", extra));
+    client.setQueryData(["voices", base, "", "", "", false], catalogue("tts-1-hd", extra));
+    client.setQueryData(["voices", base, "", "tts-1-hd", "", false], catalogue("tts-1-hd", extra));
+    client.setQueryData(["voices", base, "", "gpt-4o-mini-tts", "", false], catalogue("gpt-4o-mini-tts", extra));
     return render(
       <QueryClientProvider client={client}>
         <TooltipProvider>
@@ -150,7 +150,7 @@ describe("speech model on an older gateway", () => {
   it("is left out when the catalogue offers no models", () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, enabled: false } } });
     const base = useConnection.getState().baseUrl.trim().replace(/\/$/, "");
-    client.setQueryData(["voices", base, ""], { engine: "openai", voices: [], audio_formats: [], capabilities: {} });
+    client.setQueryData(["voices", base, "", "", "", false], { engine: "openai", voices: [], audio_formats: [], capabilities: {} });
     render(
       <QueryClientProvider client={client}>
         <TooltipProvider>

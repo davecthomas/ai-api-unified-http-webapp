@@ -80,6 +80,7 @@ export function ActingAs() {
         />
       </div>
       {ctx.profile && <p className="truncate font-mono text-[11px] text-muted-foreground">profile {ctx.profile}</p>}
+      {ctx.purpose.trim() && <p className="truncate font-mono text-[11px] text-muted-foreground">purpose {ctx.purpose.trim()}</p>}
       {problems.length > 0 && (
         <p className="text-[11px] text-amber-600 dark:text-amber-400">The gateway will refuse a tag. Open the settings to fix it.</p>
       )}

@@ -66,6 +66,9 @@ export function noteRecents(endpoint: string, body: Body | null, values: Record<
     case "speech":
       artifact(body.artifact, `speech · ${String(body.voice_id || values.voice_id || "default voice")} · ${clip(values.text)}`);
       break;
+    case "speech-dialogue":
+      artifact(body.artifact, `dialogue · ${Object.keys((body.speaker_voices as Body | undefined) ?? {}).join(" and ")}`);
+      break;
     case "videos": {
       const id = str(body.job_id);
       if (id) add({ kind: "video", id, label: `video · ${clip(values.prompt)}` });

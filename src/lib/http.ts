@@ -8,7 +8,10 @@ import { parseJson } from "@/lib/format";
 import { HttpError } from "@/lib/errors";
 import type { Body, EndpointSpec } from "@/endpoints/types";
 
-type Routing = Pick<EndpointSpec, "anonymous" | "admin" | "issuer" | "profile" | "tags" | "method"> & { id?: string; label?: string };
+type Routing = Pick<EndpointSpec, "anonymous" | "admin" | "issuer" | "profile" | "tags" | "method" | "noPurpose"> & {
+  id?: string;
+  label?: string;
+};
 
 export function headersFor(endpoint: Routing, { json = false } = {}): Record<string, string> {
   const headers: Record<string, string> = {};
@@ -33,12 +36,16 @@ export function headersFor(endpoint: Routing, { json = false } = {}): Record<str
 // Tags go in the body on the native routes and as OpenAI `metadata` on the
 // OpenAI-compatible ones, which is where gateway 1.45 reads them.
 export function withTags<T extends Body | null>(endpoint: Routing, body: T): T {
-  const tags = actingAs.tags();
-  if (!body || !tags) return body;
+  if (!body) return body;
   // A run grant attributes its turns from the tags it was issued with. The
   // gateway refuses a turn that sends one of those names again.
   const held = connection.held();
   if (held && held.kind === "run grant") return body;
+  // Only the gateway's own API key may state what a call is for.
+  const purpose = actingAs.purpose();
+  if (purpose && !held && endpoint.tags === true && !endpoint.noPurpose && !body.purpose) body.purpose = purpose;
+  const tags = actingAs.tags();
+  if (!tags) return body;
   if (endpoint.tags === "metadata") {
     if (!body.metadata) body.metadata = Object.fromEntries(Object.entries(tags).map(([k, v]) => [k, String(v)]));
   } else if (endpoint.tags && !body.tags) {
@@ -75,7 +82,7 @@ export async function json<T>(response: Response): Promise<T> {
   return (await response.json()) as T;
 }
 
-const BASE64_KEYS = new Set(["data", "audio_base64", "file_data", "image_url"]);
+const BASE64_KEYS = new Set(["data", "audio_base64", "file_data", "image_url", "audio"]);
 
 // Base64 bodies are huge and unreadable; show their size instead.
 export function redact<T>(body: T): T {
@@ -106,6 +113,7 @@ export interface ResponseHeaders {
   limit: string | null;
   remaining: string | null;
   retryAfter: string | null;
+  requestId: string | null;
 }
 
 export function responseHeaders(response: Response): ResponseHeaders {
@@ -115,6 +123,7 @@ export function responseHeaders(response: Response): ResponseHeaders {
     limit: get("x-ratelimit-limit"),
     remaining: get("x-ratelimit-remaining"),
     retryAfter: get("retry-after"),
+    requestId: get("x-request-id"),
   };
 }
 

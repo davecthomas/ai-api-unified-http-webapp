@@ -120,6 +120,7 @@ export function buildPayload(spec: EndpointSpec, overrides: Body): Body {
   const values = readValues(spec);
   const out = promptCache(withBuiltinTools(values, compact(values, ["message", "attach", "page_tools", "tools", "builtin_tools"])));
   out.system_prompt ??= DEFAULT_SYSTEM;
+  if (out.provider_options) out.provider_options = JSON.parse(String(out.provider_options));
   const own = values.tools ? (JSON.parse(String(values.tools)) as tools.ToolSpec[]) : null;
   const offered = [...(own || []), ...tools.picked(values.page_tools)];
   if (offered.length) out.tools = offered;

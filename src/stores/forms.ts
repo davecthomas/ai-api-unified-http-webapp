@@ -47,6 +47,22 @@ export function initial(field: FieldSpec): Raw {
   return typeof field.value === "object" ? JSON.stringify(field.value, null, 2) : String(field.value);
 }
 
+/** Whether every `when` of a field holds, reading its siblings through `valueOf`. */
+export function applies(field: FieldSpec, valueOf: (name: string) => Raw): boolean {
+  return (field.when ?? []).every(({ field: name, test }) => test.test(String(valueOf(name) ?? "")));
+}
+
+/**
+ * What to empty when a field changes: a model is one of its engine's, and a
+ * voice too. A value left over from another engine would be refused.
+ */
+export function dependents(fields: readonly FieldSpec[], changed: string): Record<string, Raw> {
+  const emptied = fields.filter(
+    (f) => f.name !== changed && (f.follows === changed || (f.type === "model" && (f.engineField ?? "engine") === changed)),
+  );
+  return Object.fromEntries(emptied.map((f) => [f.name, ""]));
+}
+
 export function rawOf(endpoint: EndpointSpec, field: FieldSpec): Raw {
   const held = useForms.getState().forms[endpoint.id];
   return held && Object.hasOwn(held, field.name) ? held[field.name] : initial(field);
@@ -79,7 +95,13 @@ export function read(field: FieldSpec, raw: Raw): unknown {
 
 export function readValues(endpoint: EndpointSpec): Values {
   const values: Values = {};
-  for (const field of endpoint.fields || []) values[field.name] = read(field, rawOf(endpoint, field));
+  const fields = endpoint.fields || [];
+  const valueOf = (name: string) => {
+    const field = fields.find((f) => f.name === name);
+    return field ? rawOf(endpoint, field) : "";
+  };
+  // A field that does not apply is not sent, whatever it still holds.
+  for (const field of fields) values[field.name] = applies(field, valueOf) ? read(field, rawOf(endpoint, field)) : null;
   return values;
 }
 

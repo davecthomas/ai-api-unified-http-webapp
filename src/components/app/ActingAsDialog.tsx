@@ -52,6 +52,12 @@ export function ActingAsDialog() {
             <Text id="customers" label="Customers" hint="comma-separated; offered in the sidebar" />
             <Text id="projects" label="Projects" hint="comma-separated; offered in the sidebar" />
           </div>
+          <Text
+            id="purpose"
+            label="Purpose"
+            hint="what these calls are for: a short fixed label, its own field on each cost event. Sent only with the API key"
+            placeholder="summarize_ticket"
+          />
           <Text id="extra" label="More tags" hint="name=value, comma-separated" placeholder="feature=summaries, ab_bucket=b" />
           <div className="flex items-start gap-3 rounded-lg border p-3">
             <Switch id="ctx-mirror" checked={ctx.mirror} onCheckedChange={(mirror) => ctx.update({ mirror })} />
@@ -70,6 +76,7 @@ export function ActingAsDialog() {
           <Text id="profile" label="X-Model-Profile" hint="a profile registered under this key; sent only on the routes that take it" />
           <div className="space-y-1 rounded-lg bg-muted/50 p-3 font-mono text-[11.5px] leading-relaxed">
             <p>tags {tags ? JSON.stringify(tags) : "none"}</p>
+            {ctx.purpose.trim() && <p>purpose {ctx.purpose.trim()}</p>}
             {Object.keys(headers).length > 0 && (
               <p>
                 headers{" "}

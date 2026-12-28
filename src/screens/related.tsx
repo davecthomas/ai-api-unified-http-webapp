@@ -27,7 +27,7 @@ import { useUi } from "@/stores/ui";
 import { EMBED_MODELS } from "./picker-presets";
 import { EMBED_ENGINES } from "@/endpoints/fields";
 import { errorDetail, HttpError } from "@/lib/errors";
-import { parseJson, usd } from "@/lib/format";
+import { money, parseJson } from "@/lib/format";
 import { curlFor, record, redact, send, withTags } from "@/lib/http";
 import { cn } from "@/lib/utils";
 import { pane } from "@/stores/response";
@@ -301,7 +301,7 @@ export function Related({ endpoint }: ScreenProps) {
       pane.extra(<Ranked phrase={v} ranked={ranked} vectors={vectors} miscount={miscount} />);
       pane.write(
         miscount ? "warn" : "ok",
-        `ranked in ${Math.round(performance.now() - started)} ms · writing cost ${usd(written.usd_cost) || "$0"}`,
+        `ranked in ${Math.round(performance.now() - started)} ms · writing cost ${money(written.usd_cost)}`,
         JSON.stringify(
           {
             sentences,
@@ -483,7 +483,7 @@ export function Related({ endpoint }: ScreenProps) {
               }}
             />
           </div>
-          <div className="grid gap-4 @xl:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 @xl:grid-cols-2">
             <LabeledField id="rp-a" label="Text A">
               <Input id="rp-a" value={textA} onChange={(e) => setTextA(e.target.value)} className="text-[13px]" />
             </LabeledField>
@@ -499,7 +499,7 @@ export function Related({ endpoint }: ScreenProps) {
         </TabsContent>
       </Tabs>
 
-      <Note>The sample console also embeds pictures (Multimodal); the gateway's embeddings route takes text only.</Note>
+      <Note>This screen compares text. Multimodal embeddings, beside it in the sidebar, takes pictures, clips, and PDFs too.</Note>
     </div>
   );
 }
