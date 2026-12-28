@@ -36,6 +36,8 @@ export interface RequestRecord {
   unpriced: number;
   estimated: number;
   calls: RequestCall[];
+  /** Whether the answer listed its calls at all; without the list, their number is not known. */
+  listed: boolean;
 }
 
 type Loose = Record<string, unknown>;
@@ -62,6 +64,7 @@ export function requestRecord(body: unknown, headerId?: string | null): RequestR
     unpriced: count(at("unpriced_calls")),
     estimated: count(at("estimated_calls")),
     calls: Array.isArray(calls) ? (calls as RequestCall[]) : [],
+    listed: Array.isArray(calls),
   };
 }
 

@@ -483,7 +483,7 @@ export function Related({ endpoint }: ScreenProps) {
               }}
             />
           </div>
-          <div className="grid gap-4 @xl:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 @xl:grid-cols-2">
             <LabeledField id="rp-a" label="Text A">
               <Input id="rp-a" value={textA} onChange={(e) => setTextA(e.target.value)} className="text-[13px]" />
             </LabeledField>

@@ -464,7 +464,8 @@ export const ENDPOINTS: EndpointSpec[] = [
     profile: true,
     after: previewResult,
     fields: [
-      shared.engine("auto"),
+      // The router is what there is to preview, so this one stays on auto.
+      { ...shared.engine("auto"), followsProvider: false },
       shared.model(),
       { name: "prompt", type: "textarea", value: "Name three primary colors.", templates: ROUTE_PROMPTS },
       { name: "system_prompt", type: "text", value: "", optional: true, more: true, quick: SYSTEM_PROMPTS },

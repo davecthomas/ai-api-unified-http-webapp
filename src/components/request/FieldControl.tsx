@@ -35,10 +35,11 @@ export function isWide(field: FieldSpec): boolean {
     field.display === "cards"
   )
     return true;
-  // A row of buttons whose words will not fit half the form takes the whole width.
+  // A row of buttons that will not fit half the form takes the whole width.
   if (field.display === "segmented") {
     const labels = field.choices?.map((c) => c.label) ?? optionPairs(field.options).map(([, l]) => l);
-    return labels.join("").length + (field.optional ? 7 : 0) > 26;
+    const buttons = labels.length + (field.optional ? 1 : 0);
+    return buttons > 5 || labels.join("").length + (field.optional ? 7 : 0) > 26;
   }
   return false;
 }
@@ -265,7 +266,7 @@ export function FieldControl({ endpoint, field }: { endpoint: EndpointSpec; fiel
           className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-input px-3 py-2.5 text-sm text-muted-foreground hover:border-primary/50 hover:text-foreground"
         >
           <Paperclip className="size-4" />
-          {files.length ? `${files.length} file(s) attached, choose again to replace` : "Choose files…"}
+          {files.length ? `${files.length} file(s) attached, choose again to replace` : field.multiple ? "Choose files…" : "Choose a file…"}
           <input
             id={id}
             type="file"

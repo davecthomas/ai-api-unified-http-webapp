@@ -40,12 +40,12 @@ export function Segmented({ id, value, onChange, choices, noneLabel, disabled }:
       className="w-full flex-wrap"
     >
       {all.map((c) => (
-        <Why key={c.value || "__none__"} reason={c.disabled} className="flex-1">
+        <Why key={c.value || "__none__"} reason={c.disabled} className="flex-auto">
           <ToggleGroupItem
             value={c.value || "__none__"}
             disabled={Boolean(c.disabled)}
             title={c.description}
-            className={cn("h-9 flex-1 px-3 text-[13px]", !c.value && "text-muted-foreground")}
+            className={cn("h-9 flex-auto px-3 text-[13px]", !c.value && "text-muted-foreground")}
           >
             {c.label}
           </ToggleGroupItem>
@@ -69,7 +69,7 @@ export function ChoiceCards({ id, value, onChange, choices, noneLabel, disabled 
       ]
     : choices;
   return (
-    <div id={id} role="radiogroup" className="grid gap-2 @md:grid-cols-2 @3xl:grid-cols-3">
+    <div id={id} role="radiogroup" className="grid grid-cols-1 gap-2 @md:grid-cols-2 @3xl:grid-cols-3">
       {all.map((c) => {
         const on = c.value === value;
         return (

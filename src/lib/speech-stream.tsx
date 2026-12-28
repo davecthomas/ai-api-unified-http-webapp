@@ -13,6 +13,7 @@ import { kb, pretty } from "@/lib/format";
 import { events, responseHeaders } from "@/lib/http";
 import { fromBase64, PcmPlayer } from "@/lib/pcm-player";
 import { pane } from "@/stores/response";
+import { useUi } from "@/stores/ui";
 import type { Body } from "@/endpoints/types";
 
 const DEFAULT_RATE = 24_000;
@@ -43,6 +44,12 @@ export async function renderSpeechStream(response: Response, started: number, { 
   };
   const draw = (voices: string) => pane.extra(<StreamPlayer player={player} voices={voices} onStop={halt} />);
 
+  // Leaving the screen ends the speech: nobody can see its Stop button any more.
+  const screen = useUi.getState().active;
+  const left = () => useUi.getState().active !== screen;
+  const unwatch = useUi.subscribe(() => left() && halt());
+  void player.settled.then(unwatch);
+
   pane.status("pending", "stream open, waiting for the first audio…");
   draw("");
   try {
@@ -66,10 +73,11 @@ export async function renderSpeechStream(response: Response, started: number, { 
       throw error;
     }
     player.stop();
+    const cut = { engine: opened.engine, model: opened.model, usd_cost: null };
+    if (left()) return cut;
     keep(player, opened);
     pane.status("muted", `stopped after ${player.snapshot().received.toFixed(1)} s of speech`);
     // The gateway's record went with the connection, so the page cannot say what it cost.
-    const cut = { engine: opened.engine, model: opened.model, usd_cost: null };
     pane.chips(cut, responseHeaders(response));
     pane.hint("Stopping closed the connection, so the gateway's cost for this never arrived. The speech already made is billed.");
     return cut;

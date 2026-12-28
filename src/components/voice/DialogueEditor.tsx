@@ -64,7 +64,7 @@ export function DialogueEditor({
       {field.templates && <TemplateChips templates={field.templates} value={value} onPick={(v) => onChange(v)} />}
 
       {speakers.length > 0 && (
-        <div className="grid gap-2 @lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-2 @lg:grid-cols-2">
           {speakers.map((speaker, i) => {
             const voice = dialogue.speaker_voices[speaker] ?? "";
             const picked = voices.find((v) => v.value === voice);

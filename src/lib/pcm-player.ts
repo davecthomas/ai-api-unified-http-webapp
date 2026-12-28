@@ -24,6 +24,13 @@ export class PcmPlayer {
   private state: PlayerState = { phase: "waiting", received: 0, firstAudioMs: null };
   private readonly listeners = new Set<() => void>();
 
+  /** Resolves once the speech has ended, on its own or by Stop. */
+  readonly settled = new Promise<void>((resolve) => {
+    this.listeners.add(() => {
+      if (this.state.phase === "finished" || this.state.phase === "stopped") resolve();
+    });
+  });
+
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);

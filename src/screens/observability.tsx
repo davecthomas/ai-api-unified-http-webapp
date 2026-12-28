@@ -349,7 +349,7 @@ export function Observability(_props: ScreenProps) {
   return (
     <div className="@container space-y-6">
       <div className="space-y-3">
-        <div className="grid gap-3 @3xl:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 @3xl:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor="obs-period" className="text-xs">
               Period
@@ -363,7 +363,7 @@ export function Observability(_props: ScreenProps) {
             <Segmented id="obs-show" value={filters.show} onChange={(v) => update({ show: v as Show })} choices={SHOW_CHOICES} />
           </div>
         </div>
-        <div className="grid gap-3 @md:grid-cols-2 @3xl:grid-cols-5">
+        <div className="grid grid-cols-1 gap-3 @md:grid-cols-2 @3xl:grid-cols-5">
           <FacetFilter
             id="obs-customer"
             label="Customer"
@@ -419,7 +419,7 @@ export function Observability(_props: ScreenProps) {
         />
       </div>
 
-      <div className="grid gap-6 @3xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 @3xl:grid-cols-2">
         <Section title="By customer">
           <DataTable columns={totalColumns("customer", spent)} rows={totals(selected, "customer_id")} empty="No calls in this selection." />
         </Section>

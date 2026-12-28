@@ -149,7 +149,7 @@ function EnginePicker({
   onChange: (engines: string[]) => void;
 }) {
   return (
-    <div className="grid gap-2 @md:grid-cols-2">
+    <div className="grid grid-cols-1 gap-2 @md:grid-cols-2">
       {known.map((engine) => {
         const index = picked.indexOf(engine);
         const keyed = available.has(engine);
@@ -212,7 +212,7 @@ function EngineModels({
 }) {
   const catalog = useCatalog();
   return (
-    <div className="grid gap-3 @md:grid-cols-2">
+    <div className="grid grid-cols-1 gap-3 @md:grid-cols-2">
       {engines.map((engine) => (
         <div key={engine} className="min-w-0 space-y-1">
           <label htmlFor={`tr-model-${engine}`} className="text-xs text-muted-foreground">
@@ -431,7 +431,7 @@ export function Transcription({ endpoint }: ScreenProps) {
         <p className="text-xs text-muted-foreground">Pick one, then record yourself reading it and compare what comes back.</p>
       </div>
 
-      <div className="grid gap-4 @lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 @lg:grid-cols-2">
         <LabeledField
           id="tr-language"
           label="Language"

@@ -31,9 +31,13 @@ const COLUMNS: Column<RequestCall>[] = [
     label: "call",
     value: (c) => (
       <span className="flex flex-col gap-0.5 whitespace-normal">
-        <span className="font-mono text-xs break-all">{[c.provider_engine, c.model].filter(Boolean).join(" · ") || "?"}</span>
+        <span className="font-mono text-xs [overflow-wrap:anywhere]">
+          {[c.provider_engine, c.model].filter(Boolean).join(" · ") || "?"}
+        </span>
         {c.provider_reported_model && c.provider_reported_model !== c.model && (
-          <span className="font-mono text-[10.5px] break-all text-muted-foreground">answered as {c.provider_reported_model}</span>
+          <span className="font-mono text-[10.5px] [overflow-wrap:anywhere] text-muted-foreground">
+            answered as {c.provider_reported_model}
+          </span>
         )}
         <span className="flex flex-wrap gap-1">
           {c.role === "classifier" && (
@@ -69,15 +73,15 @@ function Fact({ name, value }: { name: string; value: string | null }) {
   return (
     <>
       <dt className="text-muted-foreground">{name}</dt>
-      <dd className="font-mono break-all">{value}</dd>
+      <dd className="font-mono [overflow-wrap:anywhere]">{value}</dd>
     </>
   );
 }
 
 /** Key it by request id, so each request opens or folds by what it holds. */
 export function RecordPanel({ record }: { record: RequestRecord }) {
-  const { calls, requestId } = record;
-  const summary = calls.length ? `${calls.length} provider call${calls.length === 1 ? "" : "s"}` : "no provider call";
+  const { calls, requestId, listed } = record;
+  const summary = !listed ? "" : calls.length ? `${calls.length} provider call${calls.length === 1 ? "" : "s"}` : "no provider call";
   const open = calls.length > 1 || calls.some((c) => c.outcome === "error");
   return (
     <Collapsible defaultOpen={open} className="group/record rounded-lg border bg-card/40">
@@ -88,7 +92,8 @@ export function RecordPanel({ record }: { record: RequestRecord }) {
           <span className="shrink-0">Request record</span>
           <span className="truncate font-normal text-muted-foreground">
             {summary}
-            {requestId && <span className="font-mono"> · {requestId}</span>}
+            {summary && requestId && " · "}
+            {requestId && <span className="font-mono">{requestId}</span>}
           </span>
         </CollapsibleTrigger>
         {requestId && <CopyButton text={requestId} label="Copy request id" />}

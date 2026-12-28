@@ -483,7 +483,14 @@ export function Classification({ endpoint }: ScreenProps) {
   const catalog = useCatalog(decides(picked.engine));
 
   // Leaving the screen stops a run, so it cannot write into another tab's pane.
-  useEffect(() => () => controller.current?.abort(), []);
+  const left = useRef(false);
+  useEffect(() => {
+    left.current = false;
+    return () => {
+      left.current = true;
+      controller.current?.abort();
+    };
+  }, []);
 
   const c = CASES.find((x) => x.key === caseKey) ?? CASES[0];
   const pictures = pictured(c);
@@ -505,7 +512,7 @@ export function Classification({ endpoint }: ScreenProps) {
     const title = `${c.title} — ${opts.engine}${opts.model ? ` · ${opts.model}` : ""}`;
     setSingle((s) => ({ ...s, ...Object.fromEntries(keys.map((k) => [k, "pending" as Cell])) }));
     pane.write("pending", `Classifying ${targets.length} input${targets.length === 1 ? "" : "s"} on ${opts.engine}…`, "");
-    const draw = () => pane.extra(<SingleReport c={c} items={targets} cells={[...local]} title={title} />);
+    const draw = () => !left.current && pane.extra(<SingleReport c={c} items={targets} cells={[...local]} title={title} />);
     draw();
     const signal = controller.current!.signal;
     let shown = false;
@@ -538,7 +545,7 @@ export function Classification({ endpoint }: ScreenProps) {
     const keys = targets.map((item) => keyOf(c, item));
     setCompare((s) => ({ ...s, ...Object.fromEntries(keys.map((k, i) => [k, [...local[i]]])) }));
     pane.write("pending", `Asking ${compared.length} engines about ${targets.length} input${targets.length === 1 ? "" : "s"}…`, "");
-    const draw = () => pane.extra(<CompareReport c={c} items={targets} grid={local.map((r) => [...r])} />);
+    const draw = () => !left.current && pane.extra(<CompareReport c={c} items={targets} grid={local.map((r) => [...r])} />);
     draw();
     const signal = controller.current!.signal;
     let shown = false;
@@ -568,6 +575,7 @@ export function Classification({ endpoint }: ScreenProps) {
     for (const row of local) row.forEach((cell, j) => cell === "pending" && (row[j] = undefined));
     setCompare((s) => ({ ...s, ...Object.fromEntries(keys.map((k, i) => [k, [...local[i]]])) }));
     draw();
+    if (left.current) return;
     const flat = local.flat();
     const ms = Math.round(performance.now() - started);
     const failed = flat.filter((x) => isOutcome(x) && x.error).length;
@@ -604,6 +612,7 @@ export function Classification({ endpoint }: ScreenProps) {
   ) {
     local.forEach((cell, i) => cell === "pending" && (local[i] = undefined));
     set((s) => ({ ...s, ...Object.fromEntries(keys.map((k, i) => [k, local[i]])) }));
+    if (left.current) return;
     const done = local.filter(isOutcome);
     const failed = done.filter((x) => x.error).length;
     const ms = Math.round(performance.now() - started);
@@ -643,7 +652,7 @@ export function Classification({ endpoint }: ScreenProps) {
       if (which === "single") await runSingle(targets);
       else await runCompare(targets);
     } catch (error) {
-      pane.fail("Classification", error);
+      if (!left.current) pane.fail("Classification", error);
     } finally {
       setBusy(false);
     }
@@ -694,7 +703,7 @@ export function Classification({ endpoint }: ScreenProps) {
         title="Case"
         description="The sample console's eleven cases. Each input is one call that can answer only with the case's options."
       >
-        <div className="grid gap-2 @lg:grid-cols-2 @3xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-2 @lg:grid-cols-2 @3xl:grid-cols-3">
           {CASES.map((x) => {
             const pics = x.items.filter((i) => i.image);
             const selected = x.key === caseKey;
@@ -769,7 +778,7 @@ export function Classification({ endpoint }: ScreenProps) {
         </CardContent>
       </Card>
 
-      <div className="grid gap-4 @xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 @xl:grid-cols-3">
         <LabeledField id="cl-engine" label="Engine" apiName="engine">
           <EngineInput
             id="cl-engine"

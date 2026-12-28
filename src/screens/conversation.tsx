@@ -105,7 +105,7 @@ const BUILTIN = FIELDS.find((f) => f.name === "builtin_tools")!;
 
 function Prompts({ spec }: { spec: EndpointSpec }) {
   return (
-    <div className="grid gap-3 @lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-3 @lg:grid-cols-2">
       {FIELDS.filter((f) => TOP.has(f.name)).map((f) => (
         <div key={f.name} className={cn(f.name === "system_prompt" && "@lg:col-span-2")}>
           <FieldControl endpoint={spec} field={{ ...f, hint: undefined }} />
@@ -130,7 +130,7 @@ function ToolsAndOptions({ spec }: { spec: EndpointSpec }) {
         title="More options"
         summary={<span className="font-mono">{options.map((f) => f.label || humanize(f.name)).join(", ")}</span>}
       >
-        <div className="grid gap-4 @xl:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 @xl:grid-cols-2">
           {options.map((f) => (
             <div key={f.name} className={cn("empty:hidden", (isWide(f) || f.name === "thinking") && "@xl:col-span-2")}>
               <FieldControl

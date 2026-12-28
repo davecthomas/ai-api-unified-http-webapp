@@ -43,8 +43,8 @@ const MODEL_COLUMNS: Column<CatalogModel>[] = [
   {
     label: "model",
     value: (m) => (
-      <span className="flex flex-col items-start gap-1 whitespace-normal">
-        <code className="text-xs break-all">{m.model}</code>
+      <span className="flex min-w-36 flex-col items-start gap-1 whitespace-normal">
+        <code className="text-xs [overflow-wrap:anywhere]">{m.model}</code>
         <span className="text-[11px] text-muted-foreground">{m.provider}</span>
         <StatusBadge model={m} />
       </span>
@@ -109,7 +109,7 @@ function CatalogTable({ catalog }: { catalog: Catalog }) {
       title={`${catalog.models.length} models on ${catalog.engines.length} engines`}
       description={`library ${catalog.library_version}${catalog.descriptions_checked_on ? `, descriptions checked ${catalog.descriptions_checked_on}` : ""}`}
     >
-      <div className="grid gap-2 @lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-2 @lg:grid-cols-2">
         <div className="relative">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input

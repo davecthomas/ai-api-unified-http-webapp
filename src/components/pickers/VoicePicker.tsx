@@ -50,7 +50,7 @@ export function VoicePicker({ id, value, onChange, choices, loading, preview = t
 
   if (loading && !choices.length) {
     return (
-      <div className="grid gap-2 @md:grid-cols-2 @3xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-2 @md:grid-cols-2 @3xl:grid-cols-3">
         {Array.from({ length: 6 }, (_, i) => (
           <Skeleton key={i} className="h-16 rounded-lg" />
         ))}
@@ -116,7 +116,10 @@ export function VoicePicker({ id, value, onChange, choices, loading, preview = t
         </div>
       )}
 
-      <div role="radiogroup" className={cn("grid gap-2 @md:grid-cols-2 @3xl:grid-cols-3", big && "max-h-96 overflow-y-auto pr-1")}>
+      <div
+        role="radiogroup"
+        className={cn("grid grid-cols-1 gap-2 @md:grid-cols-2 @3xl:grid-cols-3", big && "max-h-96 overflow-y-auto pr-1")}
+      >
         {shown.map((c) => {
           const on = c.value === value;
           const busy = sampler.loading === c.value;

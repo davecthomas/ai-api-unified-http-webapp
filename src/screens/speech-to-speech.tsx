@@ -843,7 +843,7 @@ export function SpeechToSpeech(_props: ScreenProps) {
               />
             </Setting>
 
-            <div className="grid gap-4 @3xl:grid-cols-[2fr_1fr]">
+            <div className="grid grid-cols-1 gap-4 @3xl:grid-cols-[2fr_1fr]">
               <Setting id="ss-turn" label="When your turn ends" apiName="turn_detection">
                 <ChoiceCards id="ss-turn" value={turn} onChange={(turn_detection) => update({ turn_detection })} choices={turnChoices} />
               </Setting>
@@ -884,7 +884,7 @@ export function SpeechToSpeech(_props: ScreenProps) {
 
             <div className="space-y-3">
               <p className="text-xs font-medium text-muted-foreground">Context and sampling</p>
-              <div className="grid gap-4 @lg:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 @lg:grid-cols-2">
                 <Setting
                   id="ss-overflow"
                   label="When the context fills up"
@@ -963,7 +963,7 @@ export function SpeechToSpeech(_props: ScreenProps) {
 
             <div className="space-y-3">
               <p className="text-xs font-medium text-muted-foreground">Tools the page runs</p>
-              <div className="grid gap-3 @lg:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 @lg:grid-cols-2">
                 {TOOLS.map((tool) => (
                   <SwitchRow
                     key={tool.name}
