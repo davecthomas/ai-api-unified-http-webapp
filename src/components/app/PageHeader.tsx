@@ -7,10 +7,13 @@ import { CopyButton } from "./CopyButton";
 import { GROUPS } from "@/endpoints/registry";
 import { route, summary, title } from "@/endpoints/meta";
 import { connection } from "@/stores/connection";
+import { readValues, useForms } from "@/stores/forms";
 import type { EndpointSpec } from "@/endpoints/types";
 
 export function PageHeader({ endpoint }: { endpoint: EndpointSpec }) {
-  const { method, path } = route(endpoint);
+  const declared = route(endpoint);
+  const { method } = declared;
+  const path = useForms(() => (endpoint.movesRoute && endpoint.path ? endpoint.path(readValues(endpoint)) : declared.path));
   const group = GROUPS.find((g) => g.id === endpoint.group);
   const isRoute = method !== "FLOW" && method !== "VIEW";
 

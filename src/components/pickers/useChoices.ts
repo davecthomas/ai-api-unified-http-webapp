@@ -115,6 +115,8 @@ export function useChoices(endpoint: EndpointSpec, field: FieldSpec): { choices:
   const catalog = useCatalog(Boolean(field.capability));
   const wantsVoices = source === "voices" || source === "audio-formats" || source === "locales" || source === "voice-models";
   const query = useVoiceQuery(endpoint);
+  const condition = useSibling(endpoint, field.needsWhile?.field ?? "");
+  const needs = field.needsWhile?.test.test(condition) ? field.needsWhile.needs : field.needs;
   const catalogue = useVoiceCatalogue(wantsVoices && source !== "voices", {
     engine: query.engine,
     model: query.model,
@@ -137,7 +139,7 @@ export function useChoices(endpoint: EndpointSpec, field: FieldSpec): { choices:
   if (field.type === "model") return { choices: models.data ?? [], loading: models.isFetching };
   if (field.type === "engine") return { choices: engineChoices(optionPairs(field.options).map(([v]) => v)), loading: false };
   if (source === "voices") return { choices: voiceChoices(spoken.data ?? null), loading: spoken.isFetching };
-  if (source === "voice-models") return { choices: voiceModelChoices(catalogue.data ?? null, field.needs), loading: catalogue.isFetching };
+  if (source === "voice-models") return { choices: voiceModelChoices(catalogue.data ?? null, needs), loading: catalogue.isFetching };
   if (source === "audio-formats") return { choices: formatChoices(catalogue.data ?? null), loading: catalogue.isFetching };
   if (source === "locales") return { choices: localeChoices(catalogue.data ?? null), loading: catalogue.isFetching };
   if (source === "transcription-engines") return { choices: transcriptionChoices(transcription.data), loading: transcription.isFetching };

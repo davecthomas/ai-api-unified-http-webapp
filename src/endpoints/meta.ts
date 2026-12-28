@@ -33,8 +33,8 @@ export const META: Record<string, [title: string, summary: string]> = {
   artifact: ["Download an artifact", "Fetch stored media, optionally interrupted and resumed"],
 
   voices: ["Voices", "The voice catalogue and what each engine supports"],
-  speech: ["Text to speech", "Synthesize speech, play it, and transcribe it back"],
-  "speech-stream": ["Streamed speech", "Hear speech while it is still being made"],
+  speech: ["Text to speech", "One voice or several, played back and transcribed"],
+  "speech-stream": ["Streamed speech", "Hear one voice or several while the speech is still being made"],
   "speech-dialogue": ["Dialogue", "A script for two voices, spoken as one clip"],
   "speech-dialogue-stream": ["Streamed dialogue", "Hear a dialogue while it is still being made"],
   "transcription-engines": ["Transcription engines", "Engines that transcribe, and which this caller has keys for"],

@@ -12,14 +12,19 @@ import { EndpointForm } from "./EndpointForm";
 import { run } from "@/lib/runner";
 import { generate } from "@/lib/generate";
 import { useForms } from "@/stores/forms";
+import { useApplies } from "@/components/pickers/useChoices";
 import { cn } from "@/lib/utils";
-import type { EndpointSpec } from "@/endpoints/types";
+import type { EndpointSpec, FieldSpec } from "@/endpoints/types";
+
+const NO_FIELD: FieldSpec = { name: "", type: "text" };
 
 export function RequestPane({ endpoint, switched = false }: { endpoint: EndpointSpec; switched?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [writing, setWriting] = useState(false);
   const resetForm = useForms((s) => s.resetForm);
   const Screen = endpoint.screen;
+  // A sample goes into one field, so there is none to write while the form leaves that field out.
+  const writes = useApplies(endpoint, endpoint.fields?.find((f) => f.name === endpoint.generate?.field) ?? NO_FIELD);
 
   const running = useRef<AbortController | null>(null);
 
@@ -60,7 +65,7 @@ export function RequestPane({ endpoint, switched = false }: { endpoint: Endpoint
               </TooltipTrigger>
               <TooltipContent>Reset to the defaults</TooltipContent>
             </Tooltip>
-            {endpoint.generate && (
+            {endpoint.generate && writes && (
               <Button
                 variant="outline"
                 size="sm"

@@ -61,6 +61,27 @@ describe("request shapes", () => {
     expect(dialogue).not.toHaveProperty("voice_locale");
   });
 
+  it("sends one voice to the speech route, and several to the dialogue route", () => {
+    for (const [id, route] of [
+      ["speech", "/v1/speech"],
+      ["speech-stream", "/v1/speech/stream"],
+    ]) {
+      const { path, validate } = endpoint(id);
+      const one = bodyOf(id, { voice_id: "Kore", emotion_prompt: "calm" });
+      expect(one).toMatchObject({ text: expect.any(String), voice_id: "Kore", emotion_prompt: "calm" });
+      for (const name of ["speakers", "script", "turns"]) expect(one).not.toHaveProperty(name);
+      expect(path!({ speakers: "one" })).toBe(route);
+
+      const several = bodyOf(id, { speakers: "several", engine: "google", voice_id: "Kore", emotion_prompt: "calm" });
+      expect(several).toMatchObject({ engine: "google", speaker_voices: { Maya: "Kore", Leo: "Puck" } });
+      for (const name of ["speakers", "script", "text", "voice_id", "emotion_prompt", "speaking_rate", "use_ssml"])
+        expect(several).not.toHaveProperty(name);
+      expect(path!({ speakers: "several" })).toBe(route.replace("/speech", "/speech/dialogue"));
+      expect(validate!({ speakers: "several", script: "" })).toMatch(/at least one line/);
+      expect(validate!({ speakers: "one" })).toBeNull();
+    }
+  });
+
   it("refuses options with no name, or the same name twice", () => {
     const check = (rows: object[]) => endpoint("classify-choice").validate!({ choices: JSON.stringify(rows) });
     expect(check([{ value: "a" }])).toMatch(/at least two/);

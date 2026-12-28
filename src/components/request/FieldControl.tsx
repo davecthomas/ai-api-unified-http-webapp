@@ -17,6 +17,7 @@ import { VoicePicker } from "@/components/pickers/VoicePicker";
 import { QuickValues, RangeField, TemplateChips, optionPairs } from "@/components/pickers/ValueHelpers";
 import { useApplies, useChoices, useGate, useRange, useVoiceQuery } from "@/components/pickers/useChoices";
 import { DialogueEditor } from "@/components/voice/DialogueEditor";
+import { SpeakersField } from "@/components/voice/SpeakersField";
 import { LabeledField } from "./LabeledField";
 import { PairsEditor } from "./PairsEditor";
 import { readFiles } from "@/lib/files";
@@ -30,7 +31,7 @@ import type { Choice, EndpointSpec, FieldSpec, FileData } from "@/endpoints/type
 
 export function isWide(field: FieldSpec): boolean {
   if (
-    ["textarea", "json", "lines", "file", "builtin_tools", "pairs", "dialogue"].includes(field.type) ||
+    ["textarea", "json", "lines", "file", "builtin_tools", "pairs", "dialogue", "speakers"].includes(field.type) ||
     field.display === "voices" ||
     field.display === "cards"
   )
@@ -257,6 +258,8 @@ export function FieldControl({ endpoint, field }: { endpoint: EndpointSpec; fiel
     );
   } else if (field.type === "dialogue") {
     control = <DialogueEditor endpoint={endpoint} field={field} id={id} value={text} onChange={(v) => setRaw(v)} />;
+  } else if (field.type === "speakers") {
+    control = <SpeakersField endpoint={endpoint} field={field} id={id} value={text} onChange={(v) => setRaw(v)} />;
   } else if (field.type === "file") {
     const files = (raw as FileData[]) || [];
     control = (
