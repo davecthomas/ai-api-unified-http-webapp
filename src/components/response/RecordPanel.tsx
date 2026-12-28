@@ -17,6 +17,14 @@ function Cost({ call }: { call: RequestCall }) {
     return (
       <>
         {usd(price)}
+        {call.estimated && (
+          <span
+            className="block text-[10.5px] text-amber-600 dark:text-amber-400"
+            title="The provider did not report its tokens in full, so the library estimated them"
+          >
+            estimated
+          </span>
+        )}
         {(call.unpriced_requests ?? 0) > 0 && (
           <span className="block text-[10.5px] text-amber-600 dark:text-amber-400">+{call.unpriced_requests} unknown</span>
         )}

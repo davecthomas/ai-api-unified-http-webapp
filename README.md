@@ -4,7 +4,7 @@
 
 <h1 align="center">Sample Web App for ai-api-unified-http</h1>
 
-<p align="center"><code>ai-api-unified-http-webapp</code> 2.12.0</p>
+<p align="center"><code>ai-api-unified-http-webapp</code> 2.13.0</p>
 
 <p align="center">
   <strong>Web app sample showing use of the AI API Unified HTTP gateway.</strong><br>
@@ -14,9 +14,9 @@
 
 <p align="center">
   <a href="https://github.com/davecthomas/ai-api-unified-http-webapp/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/davecthomas/ai-api-unified-http-webapp/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <img alt="Version 2.12.0" src="https://img.shields.io/badge/version-2.12.0-6366f1">
-  <a href="https://github.com/davecthomas/ai-api-unified-http"><img alt="Checked against gateway 3.9.0" src="https://img.shields.io/badge/gateway-3.9.0-0ea5e9"></a>
-  <a href="https://pypi.org/project/ai-api-unified/"><img alt="ai-api-unified 4.32.1" src="https://img.shields.io/badge/ai--api--unified-4.32.1-3776ab?logo=python&logoColor=white"></a>
+  <img alt="Version 2.13.0" src="https://img.shields.io/badge/version-2.13.0-6366f1">
+  <a href="https://github.com/davecthomas/ai-api-unified-http"><img alt="Checked against gateway 3.10.0" src="https://img.shields.io/badge/gateway-3.10.0-0ea5e9"></a>
+  <a href="https://pypi.org/project/ai-api-unified/"><img alt="ai-api-unified 4.33.0" src="https://img.shields.io/badge/ai--api--unified-4.33.0-3776ab?logo=python&logoColor=white"></a>
   <a href="https://github.com/davecthomas/ai-api-unified-http-webapp/commits/main"><img alt="Last commit" src="https://img.shields.io/github/last-commit/davecthomas/ai-api-unified-http-webapp"></a>
   <br>
   <img alt="React 19" src="https://img.shields.io/badge/React-19-149eca?logo=react&logoColor=white">
@@ -47,7 +47,7 @@ browser counterpart of the terminal
 [sample app](https://github.com/davecthomas/sample-ai-api-unified): the same
 cases and screens, reached through the gateway.
 
-Checked against gateway **3.9.0** (library 4.32.1). The console reads the
+Checked against gateway **3.10.0** (library 4.33.0). The console reads the
 version of whatever you point it at and flags an older one.
 
 Built with [React 19](https://react.dev), [TypeScript](https://www.typescriptlang.org)
@@ -95,14 +95,14 @@ become views behind a switch.
 
 | Layer | Repository | Version checked against | Role |
 |---|---|---|---|
-| Console | [ai-api-unified-http-webapp](https://github.com/davecthomas/ai-api-unified-http-webapp) | **2.12.0** (this repo) | Exercises every gateway endpoint by hand, in a browser. |
-| Service | [ai-api-unified-http](https://github.com/davecthomas/ai-api-unified-http) | **[3.9.0](https://github.com/davecthomas/ai-api-unified-http/tree/v3.9.0)** | Exposes the library over HTTP, with an OpenAPI spec and generated TypeScript clients. |
-| **Library** | **[ai-api-unified](https://github.com/davecthomas/ai-api-unified)** ([PyPI](https://pypi.org/project/ai-api-unified/)) | **4.32.1**, the version the gateway pins | **The product.** Everything above exists to show it working. |
+| Console | [ai-api-unified-http-webapp](https://github.com/davecthomas/ai-api-unified-http-webapp) | **2.13.0** (this repo) | Exercises every gateway endpoint by hand, in a browser. |
+| Service | [ai-api-unified-http](https://github.com/davecthomas/ai-api-unified-http) | **[3.10.0](https://github.com/davecthomas/ai-api-unified-http/tree/v3.10.0)** | Exposes the library over HTTP, with an OpenAPI spec and generated TypeScript clients. |
+| **Library** | **[ai-api-unified](https://github.com/davecthomas/ai-api-unified)** ([PyPI](https://pypi.org/project/ai-api-unified/)) | **4.33.0**, the version the gateway pins | **The product.** Everything above exists to show it working. |
 | Sample | [sample-ai-api-unified](https://github.com/davecthomas/sample-ai-api-unified) | **1.1.0** | A terminal app (Textual) that calls the library directly. This console follows its screens and cases. |
 
 The layers are separate repos so each versions on its own, and so the service
 stays a lean wrapper. An older gateway
-still works: the gateway status in the header turns amber below 3.9.0, and where a
+still works: the gateway status in the header turns amber below 3.10.0, and where a
 route or method is missing the console says so (before 1.45.2, for one, a
 browser cannot send `PUT` or `DELETE`, so those tabs print the `curl` command).
 
@@ -398,7 +398,14 @@ temperature, and the remaining rate-limit budget.
 
 **An unknown cost says so.** From gateway 3.7.0 a null `usd_cost` means the
 price is not known, and `0` means nothing was charged. The page shows the first
-as *unknown* everywhere, in totals too: `$0.02 + 1 unknown`.
+as *unknown* everywhere, in totals too: `$0.02 + 1 unknown`. When the library
+had to estimate a call's tokens, the page marks the cost as estimated.
+
+**Prices, in the unit the provider bills.** From gateway 3.10.0 a price can be
+per token, character, minute, second, or image. Model pickers, speech model
+cards, and the limits screens show it that way, along with any price the
+provider has announced and the day it starts. Prices change at the start of a
+UTC day, so the page keeps them no longer than that.
 
 **The request record.** Under the chips, *Request record* gives the request's
 id and every provider call it made: the router's classifier, attempts that
@@ -619,7 +626,9 @@ each piece of audio as it arrives and say how soon the first one came. *Stop*
 closes the connection, which ends the speech. The provider still bills the audio
 it had made, and the gateway's figure for it never arrives, so the page shows
 that cost as unknown. What you heard stays as a WAV file. The page offers only
-the models that report they can stream.
+the models that report they can stream. If the provider ends the speech before
+the text does (an error from gateway 3.10.0), the page says it was cut off and
+marks the clip, so part of a speech never passes for all of it.
 
 **Several voices in one clip.** *Text to speech* and *Streamed speech* have a
 *Speakers* choice under the model: one voice, or several. With several, the form
@@ -800,6 +809,9 @@ embedding limits, the provider account, streamed speech, and two for dialogues.
 It reads the request record and shows an unknown cost as unknown. Nova Reel is
 gone, since Amazon shut it down. `2.12.0` puts several speakers on Text to speech
 and Streamed speech, with a voice for each and a speaker for every line.
+`2.13.0` follows gateway 3.10.0 and library 4.33.0: speech and transcripts have a
+cost, estimated costs are marked, prices show in the provider's own unit with any
+announced change, and speech that ends early says so.
 
 Bump **minor** when you add a screen or field, **patch** for fixes and copy
 changes, and **major** if the console stops working against a service version it
@@ -874,6 +886,7 @@ deduplicates them.
 | `src/lib/media.ts` | Artifact downloads with progress, images, video jobs, speech |
 | `src/lib/catalog.ts` | Models from `GET /v1/models` and `GET /v1/catalog` |
 | `src/lib/choices.ts` | Catalogues turned into described choices: voices, formats, models, engines, recent IDs |
+| `src/lib/pricing.ts` | A price in words, whatever unit it is in, and how long to keep one |
 | `src/lib/request-record.ts` | The gateway's record of a request: its id and every provider call |
 | `src/lib/speech-stream.tsx`, `src/lib/pcm-player.ts` | Speech played as it arrives, and kept as a WAV file |
 | `src/lib/dialogue.ts` | A dialogue's script, and why the gateway would refuse it |

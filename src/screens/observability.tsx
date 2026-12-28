@@ -89,8 +89,9 @@ function failed(entry: LedgerEntry): boolean {
   return entry.status >= 400 || Boolean(entry.error);
 }
 
-function priced(entry: LedgerEntry): boolean {
-  return entry.usd_cost !== null && entry.usd_cost !== undefined;
+// A failure has no usd_cost, and a usd_total above zero when it was billed.
+export function priced(entry: Pick<LedgerEntry, "usd_cost" | "usd_total">): boolean {
+  return (entry.usd_cost !== null && entry.usd_cost !== undefined) || Number(entry.usd_total ?? 0) > 0;
 }
 
 function shown(entry: LedgerEntry, show: Show): boolean {
@@ -226,7 +227,8 @@ const CALL_COLUMNS: Column<LedgerEntry>[] = [
     label: "spend",
     value: (e) => {
       const value = e.usd_total ?? e.usd_cost;
-      if (value !== null && value !== undefined) return usd(value);
+      if (value !== null && value !== undefined)
+        return e.estimated ? <span title="Priced from estimated tokens">≈ {usd(value)}</span> : usd(value);
       return unknownCost(e) ? <span className="text-amber-600 dark:text-amber-400">unknown</span> : "";
     },
     numeric: true,

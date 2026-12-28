@@ -7,6 +7,7 @@ import { connection, useConnection } from "@/stores/connection";
 import { json, record, send, withTags, responseHeaders, type ResponseHeaders } from "@/lib/http";
 import { errorDetail } from "@/lib/errors";
 import { parseJson } from "@/lib/format";
+import { utcDay } from "@/lib/pricing";
 import type { Body } from "@/endpoints/types";
 import type { VoiceCatalogue } from "@/lib/choices";
 import { fetchArtifact } from "@/lib/media";
@@ -54,7 +55,8 @@ async function readVoices(query: Record<string, string>, all: boolean): Promise<
 
 export function voices({ engine = "", model = "", locale = "", all = Boolean(locale) }: VoiceQuery = {}): Promise<VoiceCatalogue> {
   const query = { engine, model, locale };
-  const key = `${connection.base()}|${voicesPath(query)}|${all}`;
+  // The models' prices come with it, and can change when the UTC day does.
+  const key = `${connection.base()}|${utcDay()}|${voicesPath(query)}|${all}`;
   let catalogue = catalogues.get(key);
   if (!catalogue) {
     catalogue = readVoices(query, all);

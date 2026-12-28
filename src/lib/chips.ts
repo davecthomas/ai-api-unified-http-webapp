@@ -71,11 +71,13 @@ export function chipsFor(body: unknown, headers: Partial<ResponseHeaders> = {}):
   else if (failed && at("unpriced_calls") > 0) add("failed, cost unknown", "warn", "a billed call has no price on record");
   else if (total !== undefined && total !== null && Number(total) !== Number(cost))
     add(`total ${usd(total)}`, "cost", "usd_total: every call the request made");
-  if (Number(at("usd_wasted")) > 0)
+  // A failure wasted all it cost, which its own chip already says.
+  if (!failed && Number(at("usd_wasted")) > 0)
     add(`${usd(at("usd_wasted"))} wasted`, "warn", "usd_wasted: billed for answers the request did not return, part of the total");
   if (Number(at("usd_classifier")) > 0)
     add(`classifier ${usd(at("usd_classifier"))}`, "cost", "usd_classifier: what the router's own calls cost, part of the total");
-  if (at("estimated_calls") > 0) add("cost estimated", "warn", "priced from estimated tokens: a stream closed before the usage arrived");
+  if (at("estimated_calls") > 0)
+    add("cost estimated", "warn", "estimated_calls: the provider did not report its tokens in full, so the library estimated them");
   const usage: Loose | undefined = b.usage;
   if (usage) {
     const tokens = usage.total_tokens || (usage.input_tokens || 0) + (usage.output_tokens || 0);

@@ -7,6 +7,7 @@ import { Check, Loader2, RefreshCcw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { DataTable } from "@/components/app/DataTable";
+import { PriceFacts } from "@/components/app/PriceFacts";
 import { Note, Section } from "@/components/app/Section";
 import { spokenText } from "@/lib/dialogue";
 import { transcribe, wordMatch } from "@/lib/voice";
@@ -189,6 +190,7 @@ export function speechCapabilities(body: Body) {
       description={`${voices.length} voices · input ${(body.input_sample_rates as number[]).join("/")} Hz, output ${(body.output_sample_rates as number[]).join("/")} Hz · context ${Number(body.context_window_length).toLocaleString()} tokens`}
     >
       <CapabilityBadges caps={body} />
+      <PriceFacts pricing={body.pricing} />
       <DataTable
         columns={[
           { label: "voice", value: (v: Voice) => <code className="text-xs">{v.voice_id}</code> },

@@ -3,7 +3,8 @@
 //
 // `start` names the voice and the sample rate, each `audio` event holds raw
 // PCM in base64, and `done` carries the request's record. A failure after the
-// first audio arrives in-band as `error`, with what had been billed. Closing
+// first audio arrives in-band as `error`, with what had been billed; from
+// gateway 3.10.0 that includes speech that stops before its text does. Closing
 // the connection stops the speech, and what was already made is still billed.
 
 import { StreamPlayer } from "@/components/voice/StreamPlayer";
@@ -42,7 +43,8 @@ export async function renderSpeechStream(response: Response, started: number, { 
     player.stop();
     stop();
   };
-  const draw = (voices: string) => pane.extra(<StreamPlayer player={player} voices={voices} onStop={halt} />);
+  const draw = (voices: string, cutOff = false) =>
+    pane.extra(<StreamPlayer player={player} voices={voices} cutOff={cutOff} onStop={halt} />);
 
   // Leaving the screen ends the speech: nobody can see its Stop button any more.
   const screen = useUi.getState().active;
@@ -83,14 +85,26 @@ export async function renderSpeechStream(response: Response, started: number, { 
     return cut;
   }
 
+  // An error event does not name who was speaking, and the start event did.
+  const result: Body = {
+    engine: opened.engine,
+    model: opened.model,
+    ...(ended ?? { error: "stream_failed", detail: "The stream closed with no done event." }),
+  };
+  // What arrived still plays to its end, but it must not pass for the whole text.
+  const cutOff = Boolean(result.error) && player.snapshot().received > 0;
   player.end();
-  keep(player, opened);
+  keep(player, opened, cutOff);
   const { received, firstAudioMs } = player.snapshot();
-  const result = ended ?? { error: "stream_failed", detail: "The stream closed with no done event." };
   pane.result(response.status, elapsed());
   if (result.error) {
-    pane.write("err", `stream failed after ${received.toFixed(1)} s of speech`, pretty(result));
-    pane.hint(explain(response.status, JSON.stringify(result)));
+    pane.write(
+      "err",
+      cutOff ? `the speech was cut off after ${received.toFixed(1)} s, before the end of the text` : "the stream failed before any speech",
+      pretty(result),
+    );
+    pane.hint(explain(response.status, JSON.stringify(result), { speech: cutOff || result.error === "provider_refused" }));
+    if (cutOff) draw(voicesOf(opened), true);
   } else {
     pane.write(
       "ok",
@@ -102,12 +116,14 @@ export async function renderSpeechStream(response: Response, started: number, { 
   return result;
 }
 
-function keep(player: PcmPlayer, opened: Body) {
+function keep(player: PcmPlayer, opened: Body, cutOff = false) {
   const clip = player.wav();
   if (clip)
     pane.preview(
       clip,
       clip.type,
-      [voicesOf(opened), opened.model, kb(clip.size), `${player.snapshot().received.toFixed(1)}s`].filter(Boolean).join(" · "),
+      [cutOff && "cut off", voicesOf(opened), opened.model, kb(clip.size), `${player.snapshot().received.toFixed(1)}s`]
+        .filter(Boolean)
+        .join(" · "),
     );
 }
